@@ -28,18 +28,34 @@ enum Felt {
         n <= 0 ? 0 : CGFloat(n) * S * tile + CGFloat(n - 1) * S * gap
     }
 
-    /* What is left of the board for one seat's row, once the seats to either side have
-       their own band -- a tile's depth in from their edge -- and a tile of air besides.
-       The air is for the decorations, which are drawn outside the tile they belong to: a
-       ring 3pt beyond its edges, the NEW tab a third of a tile above its own. */
-    static func clear(side S: CGFloat) -> CGFloat {
-        S - 2 * (S * inset + S * tile * aspect) - 2 * S * tile
+    /* How far in from its own edge a seat's tiles reach. One row ordinarily; two when
+       it has sets or flowers face up, since what is open is hung off the hand towards
+       the middle of the felt. That is the band the seats either side must stay out of. */
+    static func band(deep: Bool, side S: CGFloat) -> CGFloat {
+        S * inset + (deep ? 2 * S * tile * aspect + S * rowGap : S * tile * aspect)
     }
 
-    /// what a row of `n` is drawn at, so that it never reaches its neighbours
-    static func fit(_ n: Int, side S: CGFloat) -> CGFloat {
+    /* What is left of the board for one seat's row, once the seats to either side have
+       their own band and a tile of air besides. The air is for the decorations, which
+       are drawn outside the tile they belong to: a ring 3pt beyond its edges, the NEW
+       tab a third of a tile above its own. */
+    static func clear(side S: CGFloat, deepNeighbour: Bool = false) -> CGFloat {
+        S - 2 * band(deep: deepNeighbour, side: S) - 2 * S * tile
+    }
+
+    /* What a row of `n` is drawn at, so that it never reaches its neighbours.
+       `neighbour` is the most either of the seats beside it has face up. A seat with
+       anything open stands two rows deep rather than one, and a row worked out against
+       the shallower band ran into the corner that second row occupies -- four sets and
+       a flower at two neighbouring seats and the two rows crossed each other. But the
+       deeper band only matters if that second row is long enough to reach the corner in
+       the first place, which a flower or two is not; measured at full size rather than
+       the size it ends up drawn at, so the answer cannot depend on which seat is worked
+       out first. */
+    static func fit(_ n: Int, side S: CGFloat, neighbour: Int = 0) -> CGFloat {
+        let deep = row(neighbour, side: S) / 2 > S / 2 - band(deep: true, side: S)
         let natural = row(n, side: S)
-        let clear = clear(side: S)
+        let clear = clear(side: S, deepNeighbour: deep)
         return natural > clear && natural > 0 ? clear / natural : 1
     }
 }

@@ -121,6 +121,69 @@ check(Felt.fit(8, side: S) == 1, "a short row is drawn at the page's own size")
 check(Felt.fit(14, side: S) < 1, "a full hand is what the page draws too wide, so it shrinks")
 check(Felt.fit(20, side: S) < Felt.fit(14, side: S), "a longer row shrinks further")
 
+/* And no two tiles on the whole felt may ever meet. The rule above only holds a row off
+   the seats beside it at their ordinary depth; a seat with sets or flowers face up
+   stands a second row deeper, and two such seats next to each other used to cross at
+   the corner between them. Every box that carries tiles is laid out here and measured
+   against every other, over every way the four seats can be holding.
+   The boxes are the ones TableView draws: a seat's hand at `inset` from its edge, what
+   it has open one row further in, and its four discards out at `riverOut`/`riverSide`. */
+struct Box { let x0, y0, x1, y1: CGFloat; let what: String }
+func lay(_ cx: CGFloat, _ cy: CGFloat, _ w: CGFloat, _ h: CGFloat,
+         _ p: Int, _ what: String) -> Box {
+    /// a quarter turn swaps the box's axes; the seat across the table does not
+    let (W, H) = p % 2 == 0 ? (w, h) : (h, w)
+    return Box(x0: cx - W/2, y0: cy - H/2, x1: cx + W/2, y1: cy + H/2, what: what)
+}
+func meet(_ a: Box, _ b: Box) -> CGFloat {
+    let w = min(a.x1, b.x1) - max(a.x0, b.x0), h = min(a.y1, b.y1) - max(a.y0, b.y0)
+    return w > 0 && h > 0 ? min(w, h) : 0
+}
+func felt(hands: [Int], opens: [Int]) -> [Box] {
+    let tileH = S * Felt.tile * Felt.aspect
+    let insetC = S * Felt.inset + tileH / 2
+    var out: [Box] = []
+    for p in 0..<4 {
+        let open = opens[p]
+        let deep = open > 0 ? (tileH + S * Felt.rowGap) / 2 : 0
+        let d = insetC + deep
+        let f = Felt.fit(max(hands[p], open), side: S,
+                         neighbour: max(opens[(p + 3) % 4], opens[(p + 1) % 4]))
+        let (cx, cy): (CGFloat, CGFloat) = switch p {
+        case 0: (S/2, S - d); case 1: (S - d, S/2); case 2: (S/2, d); default: (d, S/2) }
+        /// the hand keeps its place and what is open hangs off it towards the middle
+        let out_: CGFloat = p < 2 ? 1 : -1
+        let step: (CGFloat, CGFloat) = p % 2 == 0 ? (0, out_) : (out_, 0)
+        out.append(lay(cx + step.0 * deep * f, cy + step.1 * deep * f,
+                       Felt.row(hands[p], side: S) * f, tileH * f, p, "seat \(p) hand"))
+        if open > 0 {
+            out.append(lay(cx - step.0 * deep * f, cy - step.1 * deep * f,
+                           Felt.row(open, side: S) * f, tileH * f, p, "seat \(p) open"))
+        }
+        let (rx, ry): (CGFloat, CGFloat) = switch p {
+        case 0: (S/2, S/2 + S * Felt.riverOut); case 1: (S/2 + S * Felt.riverSide, S/2)
+        case 2: (S/2, S/2 - S * Felt.riverOut); default: (S/2 - S * Felt.riverSide, S/2) }
+        out.append(lay(rx, ry, Felt.row(4, side: S) + 2 * S * Felt.riverPad,
+                       tileH + 2 * S * Felt.riverPad, p, "seat \(p) river"))
+    }
+    return out
+}
+var worst: CGFloat = 0, worstAt = ""
+let spread = [0, 3, 6, 9, 12, 14, 17, 20]
+for a in spread { for b in spread { for c in spread { for d in spread {
+    for hand in [13, 14] {
+        let boxes = felt(hands: [Int](repeating: hand, count: 4), opens: [a, b, c, d])
+        for i in 0..<boxes.count {
+            for j in (i + 1)..<boxes.count where meet(boxes[i], boxes[j]) > worst {
+                worst = meet(boxes[i], boxes[j])
+                worstAt = "\(boxes[i].what) on \(boxes[j].what), open [\(a) \(b) \(c) \(d)]"
+            }
+        }
+    }
+} } } }
+check(worst == 0, worst == 0 ? "no two tiles on the felt ever meet"
+                             : "tiles overlap by \(worst): \(worstAt)")
+
 // ---- the knock, which is the page's and has to stay the page's
 /* A tile going down is a soft knock on felt, not a click: the energy sits down at the
    slab's own 265Hz once the strike has gone. The app shipped a 2.4kHz resonator here for

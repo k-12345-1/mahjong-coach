@@ -101,3 +101,13 @@ if grep -q "string: word)" MahjongGPT/Engine/Sound.swift; then
 if ! grep -q 'Mahjong' MahjongGPT/Engine/Sound.swift; then
   echo "FAIL: nothing announces mahjong"; exit 1; fi
 echo "a win is called as mahjong"
+
+# The hand is closed out the way the page closes it: the felt darkens, the win is called
+# once over the board, and then each hand is lifted into one row with its wind and faan.
+if ! grep -q 'struct Curtain' MahjongGPT/Views/Curtain.swift \
+   || ! grep -q 'Curtain(table:' MahjongGPT/Views/TableView.swift; then
+  echo "FAIL: the end of a hand is no longer played out on the table"; exit 1; fi
+if ! grep -q 'r.mark' MahjongGPT/Views/Curtain.swift \
+   || ! grep -q 'faan' MahjongGPT/Views/Curtain.swift; then
+  echo "FAIL: a lifted hand no longer says whose wind it is or what it was worth"; exit 1; fi
+echo "a hand is closed out as the page closes it"

@@ -21,10 +21,22 @@ func corner(_ width: CGFloat) -> CGFloat { width * 0.025 }
 /// the hero's own corner, which the stylesheet gives a 16px floor
 let heroCorner: CGFloat = 16
 
+/* How far the screen's elements stand clear of the device's own edges. The rounded
+   corners, the island and the home indicator all live in that margin, and turned
+   sideways they are on the long sides, where the game is widest. Whatever the device
+   reserves for itself wins wherever it asks for more than this. */
+func margin(_ size: CGSize, _ safe: EdgeInsets) -> EdgeInsets {
+    let gap = min(size.width, size.height) * 0.045
+    return EdgeInsets(top: max(gap, safe.top), leading: max(gap, safe.leading),
+                      bottom: max(gap, safe.bottom), trailing: max(gap, safe.trailing))
+}
+
 struct RootView: View {
     @Environment(Table.self) private var table
     @State private var screen: Screen = .home
     @State private var menuOpen = false
+    /// the turn-your-screen card that stands in front of the game for its first five seconds
+    @State private var opening = true
     /// whether the menu is showing its five links or what the fifth one opens
     @State private var menuSettings = false
     @State private var settingsOpen = false
@@ -36,30 +48,44 @@ struct RootView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let w = geo.size.width, h = geo.size.height
+            let full = geo.size
+            let edge = margin(full, geo.safeAreaInsets)
+            let w = full.width - edge.leading - edge.trailing
+            let h = full.height - edge.top - edge.bottom
             ZStack(alignment: .topTrailing) {
                 /* The hero stands on the flat lacquer; everything else has the grain
-                   over it, exactly as the two stylesheets have it. */
+                   over it, exactly as the two stylesheets have it. The ground is not
+                   inset -- only the things standing on it are. */
                 Color.clear.lacquerGround(grain: screen != .home)
 
-                switch screen {
-                case .home: HeroView(width: w, height: h)
-                case .play: TableView(settingsOpen: $settingsOpen)
-                case .learn: LearnView(state: $learn, width: w)
-                case .chat: ChatView(state: $chat, width: w)
-                }
+                ZStack(alignment: .topTrailing) {
+                    switch screen {
+                    case .home: HeroView(width: w, height: h)
+                    case .play: TableView(settingsOpen: $settingsOpen)
+                    case .learn: LearnView(state: $learn, width: w)
+                    case .chat: ChatView(state: $chat, width: w)
+                    }
 
-                if screen == .home {
-                    bar([.menu]) { _ in menuOpen = true }
-                        .padding(.top, heroCorner).padding(.trailing, heroCorner)
-                } else {
-                    topBar
-                        .padding(.top, corner(w)).padding(.trailing, corner(w))
+                    if screen == .home {
+                        bar([.menu]) { _ in menuOpen = true }
+                            .padding(.top, heroCorner).padding(.trailing, heroCorner)
+                    } else {
+                        topBar
+                            .padding(.top, corner(w)).padding(.trailing, corner(w))
+                    }
                 }
+                .frame(width: w, height: h)
+                .padding(edge)
             }
-            .frame(width: w, height: h)
+            .frame(width: full.width, height: full.height)
             .overlay { if settingsOpen { SettingsCard { settingsOpen = false } } }
-            .overlay { if menuOpen { menu(width: w, height: h) } }
+            .overlay { if menuOpen { menu(width: full.width, height: full.height, edge: edge) } }
+            /* Last, so it stands over all of it: the screen turns before the game opens. */
+            .overlay { if opening { opener(size: full) } }
+        }
+        .task {
+            try? await Task.sleep(for: .seconds(5))
+            withAnimation(.easeOut(duration: 0.45)) { opening = false }
         }
         .onAppear { Sound.load(); soundLevel = Sound.level }
         /* the menu always opens on its list, however it was left */
@@ -148,6 +174,21 @@ struct RootView: View {
         }
     }
 
+    // MARK: - the way in
+
+    /* Five seconds of lacquer with a phone turning on it, then the name. The game only
+       ever stands sideways, so the turn is the first thing it asks for. */
+    private func opener(size: CGSize) -> some View {
+        ZStack {
+            Color.clear.lacquerGround(grain: false)
+            Glyph(paths: Icon.rotate, strokeWidth: 1.5, size: min(size.width, size.height) * 0.26)
+                .foregroundStyle(.white)
+        }
+        .frame(width: size.width, height: size.height)
+        .accessibilityElement()
+        .accessibilityLabel("Turn your device sideways. MahjongGPT opens in a moment.")
+    }
+
     // MARK: - the full-screen menu
 
     private func link(_ title: String, size: CGFloat,
@@ -159,7 +200,7 @@ struct RootView: View {
             .foregroundStyle(.white)
     }
 
-    private func menu(width w: CGFloat, height h: CGFloat) -> some View {
+    private func menu(width w: CGFloat, height h: CGFloat, edge: EdgeInsets) -> some View {
         /* The menu's words are the page's title. In landscape the short side is the height,
            so the size is taken mostly off it -- bigger than the old 9vh cap, which shrank the
            words when the screen turned. */
@@ -191,7 +232,8 @@ struct RootView: View {
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
+            /* the links keep the same distance from the edge as everything else */
+            .padding(.leading, edge.leading + 16).padding(.trailing, edge.trailing + 16)
 
             Button { menuOpen = false } label: {
                 Glyph(paths: Icon.close, size: 44 * 0.42)
@@ -199,7 +241,7 @@ struct RootView: View {
                     .background(.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             .foregroundStyle(Lacquer.ink)
-            .padding(.top, heroCorner).padding(.trailing, heroCorner)
+            .padding(.top, edge.top + heroCorner).padding(.trailing, edge.trailing + heroCorner)
             .accessibilityLabel("Close menu")
         }
     }

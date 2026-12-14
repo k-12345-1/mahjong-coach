@@ -67,14 +67,21 @@ All remaining flags are **App Store Connect / backend**, not code:
 5. **Price tier = $2.99** — set in Pricing and Availability. A paid-upfront app
    needs **no** StoreKit / in-app-purchase code (and this app has none — correct).
 
-6. **`UIRequiresFullScreen` is deprecated as of iPadOS 26** — it still works
-   today, so it stays: it keeps the app off iPad multitasking and always full
-   screen. iPad now declares all four orientations, so the window is always the
-   device's own size and the lacquer reaches every edge in portrait as well as
-   landscape; it also clears 2.4.1 on its own, without leaning on the key.
-   iPhone stays landscape-only, which never letterboxes. Apps built against the
-   iOS 27 SDK lose the opt-out and are resized instead, so a later version has
-   to cope with a resizable window.
+6. **`UIRequiresFullScreen` is deprecated as of iPadOS 26** — it still works, and
+   App Review *requires* it of an app that does not support all four orientations
+   (2.4.1), so it stays. Both devices are landscape-only by design. On iPhone that
+   never letterboxes: the app simply renders sideways however the phone is held.
+   On iPad, held in portrait, the system letterboxes the landscape window with
+   black bars above and below — verified on an iPad Pro 13-inch. Those bars are
+   the system's compatibility frame, outside the app's window, so nothing in the
+   app can colour them; it is the accepted cost of landscape-only here. Apps built
+   against the iOS 27 SDK lose the opt-out and are resized instead, so a later
+   version has to cope with a resizable window.
+
+7. **The opening card runs on launch, not on sign-in** — five seconds of a
+   turn-your-screen glyph before the hero. Accounts are unconfigured in this
+   build, so launch is the only way in; if accounts ship, decide then whether the
+   card belongs after authentication instead.
 
 ## RESOLVED
 

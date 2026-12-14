@@ -73,3 +73,31 @@ if ! grep -q 'guard let buffer = pick()' MahjongGPT/Engine/Sound.swift; then
   exit 1
 fi
 echo "the engine starts before a tile is reached for"
+
+# The table must not play on behind your back. Every wait it takes goes through after(),
+# which keeps the move as well as the clock, so a cancelled timer can be picked up again
+# -- a bare Task with a sleep in it would lose the move and the hand would stall.
+if awk '/turnTask = Task \{/ { if (prev !~ /pending = step/) bad=1 } { prev=$0 } END { exit !bad }' \
+     MahjongGPT/Engine/Table.swift; then
+  echo "FAIL: a turn is timed outside after() -- pausing the table would lose that move"; exit 1; fi
+if ! grep -q 'func pause()' MahjongGPT/Engine/Table.swift \
+   || ! grep -q 'func resume()' MahjongGPT/Engine/Table.swift; then
+  echo "FAIL: the table can no longer be put down and picked up"; exit 1; fi
+if ! grep -q 'table.pause()' MahjongGPT/Views/RootView.swift; then
+  echo "FAIL: leaving the Play screen no longer stops the table"; exit 1; fi
+echo "the table stands still while you are not at it"
+
+# The rotate card is advice for someone holding the phone upright, not a loading screen:
+# it may never go back to standing for a fixed count on every launch.
+if grep -q 'Task.sleep(for: .seconds(5))' MahjongGPT/Views/RootView.swift; then
+  echo "FAIL: the opening card is back on a five-second timer"; exit 1; fi
+if ! grep -q 'orientation.isPortrait' MahjongGPT/Views/RootView.swift; then
+  echo "FAIL: the opening card is shown without asking how the phone is held"; exit 1; fi
+echo "the rotate card waits for a phone that is upright, and nobody else"
+
+# A win is called the way it is called across a table, not named after the button.
+if grep -q "string: word)" MahjongGPT/Engine/Sound.swift; then
+  echo "FAIL: say() speaks the bare word again -- a win would announce 'Win'"; exit 1; fi
+if ! grep -q 'Mahjong' MahjongGPT/Engine/Sound.swift; then
+  echo "FAIL: nothing announces mahjong"; exit 1; fi
+echo "a win is called as mahjong"

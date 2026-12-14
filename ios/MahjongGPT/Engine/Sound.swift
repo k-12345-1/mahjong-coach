@@ -153,11 +153,37 @@ enum Sound {
     }
 
     /// the call said out loud, the way it is at a table
+    /* The calls themselves, as the page speaks them. A device with a Cantonese voice
+       says the call: 上, 碰, 槓, and 麻雀 for a win. With no such voice the word is said
+       in English -- and there the win is "Mahjong", which is what is called across a
+       real table. The app had been announcing it as "Win", which is the name of the
+       button, not the call. */
+    private static let calls = ["Chow": "\u{4e0a}", "Pung": "\u{78b0}",
+                                "Kong": "\u{69d3}", "Win": "\u{9ebb}\u{96c0}"]
+
+    /* The page lists the women's voices by name, the device not labelling them: Sinji
+       speaks Cantonese, Tingting and Meijia Mandarin. Cantonese first, since these are
+       Cantonese calls, and any Chinese voice before none at all. */
+    private static let voice: AVSpeechSynthesisVoice? = {
+        let all = AVSpeechSynthesisVoice.speechVoices()
+        let cantonese = all.filter { $0.language.hasPrefix("zh-HK") }
+        let chinese = cantonese.isEmpty ? all.filter { $0.language.hasPrefix("zh") } : cantonese
+        let women = try? Regex("(?i)sin-?ji|ting-?ting|mei-?jia|xiao|yun-?yun|hui-?hui")
+        return chinese.first { v in women.map { v.name.contains($0) } ?? false } ?? chinese.first
+    }()
+
     static func say(_ word: String) {
         guard level > 0 else { return }
-        let line = AVSpeechUtterance(string: word)
+        let spoken = voice != nil ? (calls[word] ?? word)
+                                  : (word == "Win" ? "Mahjong" : word)
+        let line = AVSpeechUtterance(string: spoken)
+        if let voice { line.voice = voice }
         line.rate = 0.46
+        /// a shade above the voice's own, as the page asks for
+        line.pitchMultiplier = 1.04
         line.volume = level == 1 ? 0.5 : 0.9
+        /// a second call cuts the first off rather than queueing behind it, as on the page
+        speech.stopSpeaking(at: .immediate)
         speech.speak(line)
     }
 }

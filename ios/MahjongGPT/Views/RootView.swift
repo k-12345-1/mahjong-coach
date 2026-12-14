@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 enum Screen: String, CaseIterable {
     case home, play, learn, chat
@@ -35,8 +36,8 @@ struct RootView: View {
     @Environment(Table.self) private var table
     @State private var screen: Screen = .home
     @State private var menuOpen = false
-    /// the turn-your-screen card that stands in front of the game for its first five seconds
-    @State private var opening = true
+    /// the turn-your-screen card, up only while the phone really is being held upright
+    @State private var upright = false
     /// whether the menu is showing its five links or what the fifth one opens
     @State private var menuSettings = false
     @State private var settingsOpen = false
@@ -81,7 +82,7 @@ struct RootView: View {
                 /* The hero is not inset: a stage that stopped at the writing area
                    left a red band down each side for the dragon to turn inside. */
                 if screen == .home {
-                    HeroView(width: w, height: h, glass: glass, heart: heart, hold: opening)
+                    HeroView(width: w, height: h, glass: glass, heart: heart, hold: upright)
                         .frame(width: w, height: h)
                         .padding(edge)
                 } else if screen == .play {
@@ -121,11 +122,41 @@ struct RootView: View {
             .overlay { if settingsOpen { SettingsCard { settingsOpen = false } } }
             .overlay { if menuOpen { menu(width: full.width, height: full.height, edge: edge) } }
             /* Last, so it stands over all of it: the screen turns before the game opens. */
-            .overlay { if opening { opener(size: full) } }
+            .overlay { if upright { opener(size: full) } }
         }
+        /* The card used to stand for five seconds on every single launch, whichever way
+           the phone was being held -- a fixed wait in front of a game that was already
+           drawn and waiting behind it. It is advice, not a loading screen, so it is
+           shown to the people it is advice for and nobody else. The app is landscape
+           only, so the window comes up sideways however the phone is lying and says
+           nothing about how it is being held: the device itself is asked. Held sideways
+           already, which is every launch after the first, the card never appears. */
         .task {
-            try? await Task.sleep(for: .seconds(5))
-            withAnimation(.easeOut(duration: 0.45)) { opening = false }
+            UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+            /* The first reading is not in the instant generation starts -- the device
+               has to take one, and until it has, how the phone is held is simply not
+               known. Waited for, up to a second; a device that never answers at all,
+               which is the simulator, is left alone rather than shown the card. */
+            for _ in 0..<10 {
+                if UIDevice.current.orientation != .unknown { break }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            withAnimation(.easeOut(duration: 0.3)) {
+                upright = UIDevice.current.orientation.isPortrait
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(
+            for: UIDevice.orientationDidChangeNotification)) { _ in
+            withAnimation(.easeOut(duration: 0.45)) {
+                upright = UIDevice.current.orientation.isPortrait
+            }
+        }
+        /* The game is the Play screen's, not the app's. Walk off to a lesson in the
+           middle of a hand and the table used to play itself out behind you: you came
+           back to discards you never saw, or to a hand that had already been won. It
+           stands still now, and picks up where it stood when you come back. */
+        .onChange(of: screen) { _, now in
+            if now == .play { table.resume() } else { table.pause() }
         }
         /* The screen is a fixed frame, so left to itself SwiftUI makes room for the
            keyboard by sliding the whole thing off the top -- and sideways, where the
@@ -138,7 +169,8 @@ struct RootView: View {
            it the felt would be smaller than the tiles standing on it, so it holds. The
            ceiling is well over the 200% a reader is entitled to. */
         .dynamicTypeSize(...MG.largestType)
-        .onAppear { Sound.load(); soundLevel = Sound.level }
+        /// the app opens on the home screen, so the table is standing still before it is ever seen
+        .onAppear { Sound.load(); soundLevel = Sound.level; if screen != .play { table.pause() } }
         .onReceive(NotificationCenter.default.publisher(for: Sound.changed)) { _ in
             soundLevel = Sound.level
         }

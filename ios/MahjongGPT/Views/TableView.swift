@@ -10,6 +10,8 @@ struct TableView: View {
        happens to use. Turn Larger Text up and the table gives ground to the advice. */
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var reviewOpen = false
+    /// whether the hands have gone face up; the hand ending is what turns them
+    @State private var revealed = false
 
     var body: some View {
         GeometryReader { geo in
@@ -39,6 +41,14 @@ struct TableView: View {
                    the coach's card. Room for the longest case, every turn. */
                 let coachH = 16 + 2 * 18.125 * k
                 let gap: CGFloat = 4
+                /* The air above the card and the air below it are measured to what the
+                   reader sees -- the felt's painted edge above, the status's own ink
+                   below -- and the status draws some way down inside its row. That lead
+                   is air like any other, so the card's own room below it is nil and all
+                   of the air goes over its head; split evenly instead, the card looked
+                   pushed up against the felt with a hand's breadth under it. */
+                let gapUp: CGFloat = 9
+                let gapDown: CGFloat = 0
                 /* What the table keeps clear of the top: the very margin the bar in the
                    corner stands on, so the felt's top rail and the bar's top edge run
                    along one line rather than the felt sitting higher than everything
@@ -54,13 +64,26 @@ struct TableView: View {
                    the status doing nothing. The stack hangs from the top, so a row that
                    does fill with buttons grows downwards into the margin below it and the
                    table neither moves nor resizes. */
-                let side = max(0, min(h - edge - foot - coachH - 2 * gap - quietBar, w - 32))
+                /* The air the status keeps above and below itself once the coach is
+                   gone -- measured to the foot of the glass, which is further down than
+                   this height goes. */
+                let breath: CGFloat = 20
+                /* With the coach switched off its slot is not wanted, and the felt gets
+                   it. The board used to be cut to the same size either way and the room
+                   the coach would have taken was left standing empty under it, which is
+                   a smaller table for nothing: a fifth of the felt's own height, given
+                   up to a card that is not there. */
+                let side = max(0, min(table.coach
+                                      ? h - edge - foot - coachH - gapUp - gapDown - quietBar
+                                      : h + floor - edge - quietBar - 2 * breath,
+                                      w - 32))
                 let margin = edge
                 VStack(spacing: 0) {
                     board(side: side)
                     if table.coach {
-                        coachLine(width: measure, floor: coachH).padding(.top, gap)
-                        actionBar(width: measure, tight: true).padding(.top, gap)
+                        coachLine(width: measure, floor: coachH, centred: true)
+                            .padding(.top, gapUp)
+                        actionBar(width: measure, tight: true).padding(.top, gapDown)
                     } else {
                         /* Nothing stands between the felt and the status with the coach
                            switched off, and the status used to sit under the board's foot
@@ -93,7 +116,10 @@ struct TableView: View {
             }
         }
         .sheet(isPresented: $reviewOpen) { ReviewSheet() }
-        .onChange(of: table.phase) { _, now in if now == .ended { Haptics.thud() } }
+        .onChange(of: table.phase) { _, now in
+            if now == .ended { Haptics.thud() }
+            revealed = now == .ended
+        }
     }
 
     // MARK: - the felt
@@ -269,6 +295,36 @@ struct TableView: View {
                 }
             }
             hand(p, tile: tile, gap: gap)
+                /* What the seat has taken, against the rail where the felt is empty, so
+                   the hands coming over are read together with what they have won. It
+                   is an overlay and not another row: a row would push every hand half a
+                   tile towards the middle the moment a hand ended. */
+                .overlay(alignment: .bottom) {
+                    if revealed {
+                        let size = max(7.5, min(11, tile * 0.5))
+                        /* The seat's own wind and what it has taken -- a mark rather
+                           than the word, so it is short enough to stand in the band of
+                           felt between a hand and the rail. */
+                        Text((p == 0 ? "YOU" : Tiles.windMarks[table.wind(of: p)])
+                             + " " + String(table.match.wins[p]))
+                            .font(MG.monoBold(size))
+                            .tracking(size * 0.08)
+                            .foregroundStyle(p == table.match.lastWinner
+                                             ? Lacquer.gold : Lacquer.status)
+                            .lineLimit(1)
+                            .fixedSize()
+                            /* Turned back out of the seat's rotation where the room
+                               allows it. Across the top it does: the label is as wide
+                               either way up. At the two side seats it does not -- the
+                               hand runs up the screen there and an upright label, lying
+                               across that band, puts its own tail out onto the rail. So
+                               those two stay with their seat, as their tiles do. */
+                            .rotationEffect(.degrees(p % 2 == 0 ? Double(p) * 90 : 0))
+                            .offset(y: tile * Felt.aspect * 0.5
+                                    + MG.monoBoldHeight(size) * 0.66)
+                            .transition(.opacity)
+                    }
+                }
         }
         .scaleEffect(fit)
         .rotationEffect(.degrees(Double(p) * -90))
@@ -336,8 +392,13 @@ struct TableView: View {
             }
         } else {
             HStack(spacing: gap) {
-                ForEach(Array(table.hands[p].enumerated()), id: \.offset) { _, n in
-                    TileView(tile: table.phase == .ended ? n : nil, width: tile)
+                ForEach(Array(table.hands[p].enumerated()), id: \.offset) { i, n in
+                    /* They go over one after another rather than all at once, a seat at
+                       a time and a tile every twentieth of a second within it, which is
+                       the speed a hand is pushed over by a hand. */
+                    Turn(tile: n, width: tile, over: revealed)
+                        .animation(.easeOut(duration: 0.4)
+                            .delay(Double(p - 1) * 0.2 + Double(i) * 0.05), value: revealed)
                 }
             }
         }
@@ -345,7 +406,8 @@ struct TableView: View {
 
     // MARK: - the line under the table, and the bar under that
 
-    @ViewBuilder private func coachLine(width: CGFloat, floor: CGFloat = 59) -> some View {
+    @ViewBuilder private func coachLine(width: CGFloat, floor: CGFloat = 59,
+                                        centred: Bool = false) -> some View {
         /* The slot holds the room so the board does not move when the advice runs to two
            lines; the box inside it hugs whatever is said. A floor, not a ceiling -- set
            as a fixed height, a narrow column of advice grew straight through the status
@@ -378,10 +440,15 @@ struct TableView: View {
                what is said, and a spacer there took every point the felt had not
                used and pushed the row below it onto the bottom edge -- which is
                where the status sat whenever the coach was switched off. */
-            if floor > 0 { Spacer(minLength: 0) }
+            if floor > 0 && !centred { Spacer(minLength: 0) }
         }
         .frame(width: width)
-        .frame(minHeight: floor, alignment: .top)
+        /* Centred in the slot across the screen. The slot holds room for two lines
+           whether or not this turn needs two, and held to the top the card hugged the
+           felt and left all the slack beneath it -- so one line of advice sat right
+           under the board with a hand's breadth of nothing between it and the status.
+           Centred, the air falls either side of it. */
+        .frame(minHeight: floor, alignment: centred ? .center : .top)
     }
 
     @ViewBuilder private func actionBar(width: CGFloat, tight: Bool = false) -> some View {

@@ -62,6 +62,8 @@ struct MatchState: Codable {
     var wins: [Int] = [0, 0, 0, 0]
     var score: [Int] = [0, 0, 0, 0]
     var winner: Int? = nil
+    /// who took the hand just played, so the felt can mark that seat as the hands go over
+    var lastWinner: Int? = nil
 }
 
 @MainActor
@@ -97,6 +99,45 @@ final class Table {
     var saidDirection = false
 
     private var turnTask: Task<Void, Never>?
+    /* Put the table down and it stops where it stands. The bots used to play on behind
+       your back -- walk off to a lesson mid-hand and you came back to a hand that had
+       finished without you, or to three discards you never saw thrown. Nothing here
+       runs on a clock of its own: every wait the table takes goes through `after`,
+       which holds what it was about to do rather than doing it. */
+    private var paused = false
+    /// what the table was on its way to do when it was put down
+    private var pending: (() -> Void)?
+
+    /* One wait, one step. Keeping the step as well as the timer is what makes the table
+       resumable: cancelling a sleep loses only the clock, not the move. */
+    private func after(_ seconds: Double, _ step: @escaping () -> Void) {
+        turnTask?.cancel()
+        pending = step
+        turnTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard let self, !Task.isCancelled, !self.paused else { return }
+            self.pending = nil
+            step()
+        }
+    }
+
+    /// the clock stops and whatever it was holding is void
+    private func stop() { turnTask?.cancel(); pending = nil }
+
+    /// leaving the table: the clock stops and the move waits
+    func pause() {
+        guard !paused else { return }
+        paused = true
+        turnTask?.cancel()
+    }
+
+    /* Coming back. The move that was waiting is given the table's own review beat before
+       it lands, so the hand does not lurch forward the instant the felt is on screen. */
+    func resume() {
+        guard paused else { return }
+        paused = false
+        if let step = pending { after(match.level.review, step) }
+    }
     private var decisions: [Decision] = []
     private var completed: [[Decision]] = []
 
@@ -138,7 +179,7 @@ final class Table {
            played for itself. It belongs to the deal, so it is here, and every way into a
            new hand gets it. Not on the way back from a saved game: nothing is dealt. */
         if sounding { Sound.wash(seconds: 1.5) }
-        turnTask?.cancel()
+        stop()
         counting = false
         decisions = []
         finalScores = []
@@ -186,7 +227,7 @@ final class Table {
     // MARK: - turns
 
     private func playTurn(_ player: Int, drawn: Bool) {
-        turnTask?.cancel()
+        stop()
         seat = player
         choice = -1
         offer = nil
@@ -195,9 +236,8 @@ final class Table {
         if player == 0 { newTileIndex = drawn ? hands[0].count - 1 : -1 }
         if player == 0 { keep(handOver: false); return }
 
-        turnTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(self?.turnSeconds ?? 1))
-            guard let self, !Task.isCancelled else { return }
+        after(turnSeconds) { [weak self] in
+            guard let self else { return }
             if drawn && self.winsWith(player, tiles: self.hands[player], selfDraw: true) {
                 self.finish("\(Tiles.winds[self.wind(of: player)]) wins by self-draw.", winner: player)
                 return
@@ -327,7 +367,7 @@ final class Table {
     }
 
     private func resolveDiscard(from player: Int, tile: Int, proceed: Bool) {
-        turnTask?.cancel()
+        stop()
         let next = (player + 1) % 4
         var candidates: [ClaimOption] = []
         for distance in 1...3 {
@@ -360,11 +400,8 @@ final class Table {
         }
         if player != 0 && !proceed {
             phase = .review
-            turnTask = Task { [weak self] in
-                guard let self else { return }
-                try? await Task.sleep(for: .seconds(self.match.level.review))
-                guard !Task.isCancelled else { return }
-                self.resolveDiscard(from: player, tile: tile, proceed: true)
+            after(match.level.review) { [weak self] in
+                self?.resolveDiscard(from: player, tile: tile, proceed: true)
             }
             return
         }
@@ -459,7 +496,7 @@ final class Table {
 
     private func finish(_ message: String, winner: Int?) {
         guard phase != .ended else { return }
-        turnTask?.cancel()
+        stop()
         var rows = (0..<4).map { grade($0, winner: winner) }
         rows.sort { a, b in
             if a.seat == winner { return true }
@@ -467,6 +504,7 @@ final class Table {
             if a.faan != b.faan { return a.faan > b.faan }
             return a.away < b.away
         }
+        match.lastWinner = winner
         if let winner {
             match.wins[winner] += 1
             match.score[winner] += rows.first { $0.seat == winner }?.faan ?? 0

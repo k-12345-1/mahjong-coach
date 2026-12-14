@@ -3,6 +3,29 @@ import SwiftUI
 /* One tile, drawn from the art the site serves, with the same 11.5%/8.8% corner. The
    board gives its tiles no shadow at all; the school and the chat put one under theirs,
    so the shadow is asked for rather than assumed. */
+/* A concealed tile going face up, turning on its own axis as it goes. The hands
+   coming over is the moment a hand is decided, and the table used to swap the backs
+   for the faces between one frame and the next, which reads as a glitch rather than
+   as a reveal. */
+struct Turn: View {
+    let tile: Int
+    var width: CGFloat
+    /// whether it has gone over yet; animate this and the tile turns
+    var over: Bool
+
+    var body: some View {
+        ZStack {
+            TileView(tile: nil, width: width).opacity(over ? 0 : 1)
+            /* The face is mounted back to front inside the turn, so that by the time the
+               tile has come round it is the right way up rather than mirrored. */
+            TileView(tile: tile, width: width).opacity(over ? 1 : 0)
+                .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
+        }
+        .rotation3DEffect(.degrees(over ? 180 : 0), axis: (x: 0, y: 1, z: 0),
+                          perspective: 0.45)
+    }
+}
+
 struct TileView: View {
     enum Ring { case none, solid, dashed }
 

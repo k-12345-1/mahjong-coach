@@ -248,11 +248,12 @@ struct ChatView: View {
             }
 
             HStack(spacing: 10) {
+                /// what you type is set at what you read, which is the lesson's size
                 TextField("", text: $state.draft, prompt: Text(Book.prompts[prompt % Book.prompts.count])
-                    .font(MG.display(17))
+                    .font(MG.display(21))
                     .foregroundColor(Lacquer.warm.opacity(0.75)))
                     .textFieldStyle(.plain)
-                    .font(MG.display(17))
+                    .font(MG.display(21))
                     .padding(.vertical, 10)
                     .padding(.horizontal, 2)
                     .foregroundStyle(Lacquer.cream)
@@ -322,7 +323,8 @@ struct ChatView: View {
             HStack {
                 Spacer(minLength: 40)
                 Text(message.text)
-                    .webType(MG.mono(15), lineHeight: 21.75, over: MG.uiMono(15))
+                    /// grown with the answer, so the pair still reads as a pair
+                    .webType(MG.mono(18.5), lineHeight: 26.8, over: MG.uiMono(18.5))
                     .foregroundStyle(Lacquer.cream)
                     .padding(.vertical, 9)
                     .padding(.horizontal, 15)
@@ -335,7 +337,11 @@ struct ChatView: View {
                     switch block {
                     case .prose(let words):
                         Text(words)
-                            .webType(MG.display(17), lineHeight: 25.5, over: MG.uiDisplay(17))
+                            /* The size a lesson is set in -- display 21 over a 31.5
+                                line, which is what the words under Breaking the wall
+                                are. An answer is a page of reading like any other and
+                                was being set four points smaller than one. */
+                            .webType(MG.display(21), lineHeight: 31.5, over: MG.uiDisplay(21))
                             .foregroundStyle(Lacquer.say)
                             .fixedSize(horizontal: false, vertical: true)
                     case .tiles(let faces):

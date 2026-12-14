@@ -9,5 +9,6 @@ swiftc -O -o "$out/checks" \
   MahjongGPT/Engine/Scoring.swift \
   MahjongGPT/Engine/Coach.swift \
   MahjongGPT/Engine/Deal.swift \
+  MahjongGPT/Engine/Felt.swift \
   Checks/main.swift
 "$out/checks"

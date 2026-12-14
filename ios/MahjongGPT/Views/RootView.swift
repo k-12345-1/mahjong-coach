@@ -63,15 +63,15 @@ struct RootView: View {
                     case .home: HeroView(width: w, height: h)
                     case .play: TableView(settingsOpen: $settingsOpen)
                     case .learn: LearnView(state: $learn, width: w)
-                    case .chat: ChatView(state: $chat, width: w)
+                    case .chat: ChatView(state: $chat, width: w, floor: edge.bottom)
                     }
 
+                    /* The bar sits in the corner the margin already leaves it: its own
+                       inset on top of that pushed it too far down and in. */
                     if screen == .home {
                         bar([.menu]) { _ in menuOpen = true }
-                            .padding(.top, heroCorner).padding(.trailing, heroCorner)
                     } else {
                         topBar
-                            .padding(.top, corner(w)).padding(.trailing, corner(w))
                     }
                 }
                 .frame(width: w, height: h)
@@ -87,6 +87,13 @@ struct RootView: View {
             try? await Task.sleep(for: .seconds(5))
             withAnimation(.easeOut(duration: 0.45)) { opening = false }
         }
+        /* The screen is a fixed frame, so left to itself SwiftUI makes room for the
+           keyboard by sliding the whole thing off the top -- and sideways, where the
+           keyboard is most of the height, that takes everything the reader was looking
+           at with it. The screen stays where it is; the panel that owns a field takes
+           the keyboard's height itself. This has to sit outside the reader, which is
+           where the avoidance is applied. */
+        .ignoresSafeArea(.keyboard)
         .onAppear { Sound.load(); soundLevel = Sound.level }
         /* the menu always opens on its list, however it was left */
         .onChange(of: menuOpen) { _, open in if !open { menuSettings = false } }
@@ -241,7 +248,8 @@ struct RootView: View {
                     .background(.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             .foregroundStyle(Lacquer.ink)
-            .padding(.top, edge.top + heroCorner).padding(.trailing, edge.trailing + heroCorner)
+            /* in the same corner the menu button it replaces stands in */
+            .padding(.top, edge.top).padding(.trailing, edge.trailing)
             .accessibilityLabel("Close menu")
         }
     }
@@ -252,6 +260,10 @@ struct RootView: View {
 struct HeroView: View {
     let width: CGFloat
     let height: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /* Where the dragon rests when it is not swimming -- the place the page draws it. */
+    private var mooring: CGPoint { CGPoint(x: width * 0.395, y: height * 0.497) }
 
     var body: some View {
         let size = width * 0.233
@@ -261,15 +273,46 @@ struct HeroView: View {
                 line("GPT", size: size)
             }
             /* the dragon is drawn over the letters, as z-index:3 puts it on the page */
-            Image("hero-dragon")
-                .resizable()
-                .scaledToFit()
-                .frame(width: width * 0.5435)
-                .position(x: width * 0.395, y: height * 0.497)
+            if reduceMotion {
+                dragon.position(mooring)
+            } else {
+                TimelineView(.animation) { slice in
+                    let t = slice.date.timeIntervalSinceReferenceDate
+                    let swim = swim(at: t)
+                    dragon
+                        .rotationEffect(.degrees(swim.tilt))
+                        .position(swim.at)
+                }
+            }
         }
         .frame(width: width, height: height)
         .accessibilityElement()
         .accessibilityLabel("MahjongGPT")
+    }
+
+    private var dragon: some View {
+        Image("hero-dragon")
+            .resizable()
+            .scaledToFit()
+            .frame(width: width * 0.5435)
+    }
+
+    /* A long lap of the hero and back to the mooring, which the handoff's canvas rig
+       describes: in from one side, across the title, up, and round again. The body is a
+       rigid image here, so the swimming is in the path and the tilt that follows it --
+       ponytail: no spine bend; the handoff's row-by-row mesh is the upgrade if it reads
+       stiff. The lap is slow enough to sit behind reading the name. */
+    private func swim(at time: TimeInterval) -> (at: CGPoint, tilt: Double) {
+        let period = 19.0
+        let u = (time.truncatingRemainder(dividingBy: period)) / period
+        let turn = u * 2 * .pi
+        /* an off-centre ellipse, leaning, so the lap is never a plain circle */
+        let x = mooring.x + width * 0.150 * sin(turn) + width * 0.045 * sin(turn * 2)
+        let y = mooring.y - height * 0.115 * cos(turn) + height * 0.038 * sin(turn * 3)
+        /* the head leads: point along the way it is going, gently */
+        let dx = width * 0.150 * cos(turn) * 2 + width * 0.090 * cos(turn * 2)
+        let dy = height * 0.115 * sin(turn) * 2 + height * 0.114 * cos(turn * 3)
+        return (CGPoint(x: x, y: y), atan2(dy, dx) * 9 / .pi)
     }
 
     /* The page sets the name a letter at a time, which throws away the font's own kerning,

@@ -192,12 +192,16 @@ enum Icon {
     static let back = ["M14.5 5.5L8 12l6.5 6.5"]
     static let on = ["M9.5 5.5L16 12l-6.5 6.5"]
     static let again = ["M20.5 12a8.5 8.5 0 1 1-2.49-6.01", "M20.5 4.2v4.6h-4.6"]
-    /* A phone stood up, and the turn it is being asked to make. Shown on the way in,
-       because the game is played the long way round. */
+    /* The same phone twice -- stood up, then laid down -- with the turn between them.
+       Shown on the way in, because the game is played the long way round. */
     static let rotate = [
-        "M10.1 5.5H13.9A1.6 1.6 0 0 1 15.5 7.1V16.9A1.6 1.6 0 0 1 13.9 18.5H10.1A1.6 1.6 0 0 1 8.5 16.9V7.1A1.6 1.6 0 0 1 10.1 5.5Z",
-        "M4.6 10.6A7.6 7.6 0 0 1 19.4 10.6",
-        "M16.8 9.8L19.5 11.2L20.9 8.5",
+        // stood up, on the left
+        "M3.9 2.6H8.9A1.5 1.5 0 0 1 10.4 4.1V15.1A1.5 1.5 0 0 1 8.9 16.6H3.9A1.5 1.5 0 0 1 2.4 15.1V4.1A1.5 1.5 0 0 1 3.9 2.6Z",
+        // laid down, low and to the right -- wider than it is tall, which is the point
+        "M13.7 14.6H20.7A1.5 1.5 0 0 1 22.2 16.1V19.1A1.5 1.5 0 0 1 20.7 20.6H13.7A1.5 1.5 0 0 1 12.2 19.1V16.1A1.5 1.5 0 0 1 13.7 14.6Z",
+        // the turn, over the top and down
+        "M11.6 4.4A9.6 9.6 0 0 1 19.4 13.2",
+        "M16.8 11.8L19.4 13.2L20.7 10.6",
     ]
 
     static func sound(level: Int) -> [String] {

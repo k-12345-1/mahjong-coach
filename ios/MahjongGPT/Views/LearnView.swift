@@ -101,7 +101,9 @@ struct LearnView: View {
            centred in the screen, and only runs from the top when it is too tall to be. */
         GeometryReader { geo in
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
+                /* The page centres a lesson -- title, tiles and prompt all on the middle
+                   line -- rather than ranging it left. */
+                VStack(alignment: .center, spacing: 0) {
                     if state.step == 0 && !state.toured {
                         TourView(line: lesson.title, groups: lesson.tour, width: inner) {
                             state.toured = true
@@ -110,7 +112,7 @@ struct LearnView: View {
                         lessonBody
                     }
                 }
-                .frame(width: inner, alignment: .leading)
+                .frame(width: inner, alignment: .center)
                 .padding(.horizontal, 16)
                 .padding(.top, corner(width) + 30)
                 .padding(.bottom, 30)
@@ -121,12 +123,17 @@ struct LearnView: View {
     }
 
     @ViewBuilder private var lessonBody: some View {
-        Text(lesson.title)
-            .webType(MG.display(23), lineHeight: 24.15, over: MG.uiDisplay(23))
-            .tracking(-0.69)
-            .foregroundStyle(Lacquer.cream)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.bottom, 8.05)
+        /* The opening lesson's line belongs to the tour, which has already shown it; the
+           page gives that lesson no title of its own, so neither does this. */
+        if lesson.tour.isEmpty {
+            Text(lesson.title)
+                .webType(MG.display(23), lineHeight: 24.15, over: MG.uiDisplay(23))
+                .tracking(-0.69)
+                .foregroundStyle(Lacquer.cream)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, 8.05)
+        }
 
         ForEach(Array(sayBlocks(lesson.say).enumerated()), id: \.offset) { i, block in
             switch block {
@@ -141,6 +148,7 @@ struct LearnView: View {
                     Text(words)
                         .webType(MG.display(13), lineHeight: 18.72, over: MG.uiDisplay(13))
                         .foregroundStyle(Lacquer.say)
+                        .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.bottom, 10)
@@ -156,9 +164,9 @@ struct LearnView: View {
         }
 
         if !lesson.cards.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .center, spacing: 12) {
                 ForEach(Array(lesson.cards.enumerated()), id: \.offset) { _, card in
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .center, spacing: 6) {
                         Text(card.cap)
                             .eyebrow(size: 10.5)
                             .foregroundStyle(Lacquer.gold)
@@ -167,6 +175,7 @@ struct LearnView: View {
                             Text(card.note)
                                 .webType(MG.display(13), lineHeight: 18.72, over: MG.uiDisplay(13))
                                 .foregroundStyle(Lacquer.say)
+                                .multilineTextAlignment(.center)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -220,47 +229,69 @@ struct TourView: View {
     var done: () -> Void
     @State private var shown = 0
 
+    private var all: Bool { shown >= groups.count }
+    /* Two rows, the way the page settles them: the three suits, then the three kinds of
+       honour. A grid that filled the width put four on the first row and two on the
+       second, which is not what the laptop shows. */
+    private var rows: [[Int]] {
+        let half = (groups.count + 1) / 2
+        return [Array(0..<half), Array(half..<groups.count)]
+    }
+
     var body: some View {
-        VStack(spacing: 24) {
+        ZStack {
+            /* The line has the screen to itself: it is read, it goes, and only then do the
+               tiles land -- rather than staying overhead while they arrive under it. */
             Text(line)
                 .webType(MG.display(23), lineHeight: 24.15, over: MG.uiDisplay(23))
                 .tracking(-0.69)
                 .foregroundStyle(Lacquer.cream)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
+                .opacity(shown == 0 ? 1 : 0)
 
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 16)], spacing: 18) {
-                ForEach(Array(groups.enumerated()), id: \.offset) { i, group in
-                    VStack(spacing: 6) {
-                        HStack(spacing: 3) {
-                            ForEach(Array(group.tiles.enumerated()), id: \.offset) { _, face in
-                                TileView(tile: Tiles.faces.firstIndex(of: face), width: 26, shadow: 4)
-                            }
-                        }
-                        Text(group.cap)
-                            .eyebrow(size: 10.5, tracking: 0.12)
-                            .foregroundStyle(Lacquer.gold)
-                    }
-                    .opacity(i < shown ? 1 : 0)
-                    .scaleEffect(i < shown ? 1 : 0.86)
-                }
+            /* Once the six are out, the gap between the two rows is the one clear space on
+               the stage, and that is where the page says how to go on. */
+            VStack(spacing: width * 0.030) {
+                row(rows[0])
+                Text("Tap to continue.")
+                    .webType(MG.display(23), lineHeight: 24.15, over: MG.uiDisplay(23))
+                    .tracking(-0.69)
+                    .foregroundStyle(Lacquer.warm)
+                    .opacity(all ? 1 : 0)
+                row(rows[1])
             }
-
-            Text("Tap to continue")
-                .webType(MG.display(23), lineHeight: 24.15, over: MG.uiDisplay(23))
-                .tracking(-0.69)
-                .foregroundStyle(Lacquer.warm)
-                .opacity(shown >= groups.count ? 1 : 0)
+            .opacity(shown == 0 ? 0 : 1)
         }
         .frame(width: width)
         .task {
             for i in 0...groups.count {
-                try? await Task.sleep(for: .milliseconds(i == 0 ? 450 : 420))
+                try? await Task.sleep(for: .milliseconds(i == 0 ? 1900 : 700))
                 withAnimation(.spring(duration: 0.45)) { shown = i + 1 }
             }
         }
         .contentShape(Rectangle())
-        .onTapGesture { if shown >= groups.count { done() } }
+        .onTapGesture { if all { done() } }
+    }
+
+    /* one row of kinds, stood the page's own air apart */
+    private func row(_ idx: [Int]) -> some View {
+        HStack(spacing: width * 0.026) {
+            ForEach(idx, id: \.self) { i in
+                VStack(spacing: 6) {
+                    HStack(spacing: 3) {
+                        ForEach(Array(groups[i].tiles.enumerated()), id: \.offset) { _, face in
+                            TileView(tile: Tiles.faces.firstIndex(of: face),
+                                     width: width * 0.037, shadow: 4)
+                        }
+                    }
+                    Text(groups[i].cap)
+                        .eyebrow(size: 10.5, tracking: 0.12)
+                        .foregroundStyle(Lacquer.gold)
+                }
+                .opacity(i < shown ? 1 : 0)
+                .scaleEffect(i < shown ? 1 : 0.86)
+            }
+        }
     }
 }
 
@@ -271,7 +302,7 @@ struct TaskView: View {
     let width: CGFloat
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .center, spacing: 0) {
             Text(task.prompt)
                 .font(MG.mono(10.488))
                 .tracking(0.944)
@@ -380,7 +411,12 @@ struct TaskView: View {
         }
         .padding(.bottom, 12)
 
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 6)], spacing: 6) {
+        /* Six kinds, three across and two down, each an open box with what has gone into
+           it and its name underneath -- the way the page sets them out. A grid that filled
+           the width put five on one line and left the sixth on its own, and a count stood
+           where the page shows the tiles themselves. */
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3),
+                  spacing: 10) {
             ForEach(Array(bins.enumerated()), id: \.offset) { b, bin in
                 Button {
                     guard let held = state.held else { return }
@@ -394,17 +430,22 @@ struct TaskView: View {
                         state.wrong = true
                     }
                 } label: {
-                    VStack(spacing: 3) {
+                    VStack(spacing: 5) {
+                        HStack(spacing: 3) {
+                            ForEach(row.indices.filter { state.bins[$0] == b }, id: \.self) { i in
+                                TileView(tile: Tiles.faces.firstIndex(of: row[i]),
+                                         width: tile * 0.66, shadow: 2)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: tile * 1.4)
+                        .padding(5)
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .strokeBorder(state.held != nil ? Lacquer.gold.opacity(0.6)
+                                                                : Lacquer.choiceLine,
+                                              style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                        }
                         Text(bin).eyebrow(size: 10.5, tracking: 0.12)
-                        Text("\(state.bins.values.filter { $0 == b }.count)").font(MG.mono(11))
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 9)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .strokeBorder(state.held != nil ? Lacquer.gold.opacity(0.6)
-                                                            : Lacquer.choiceLine,
-                                          style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
                     }
                     .foregroundStyle(Lacquer.choice)
                 }

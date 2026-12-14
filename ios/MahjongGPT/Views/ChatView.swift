@@ -212,8 +212,12 @@ struct ChatView: View {
     @Environment(Table.self) private var table
     @Binding var state: ChatState
     let width: CGFloat
+    /// what the screen already leaves below the panel, which the keyboard covers first
+    let floor: CGFloat
     @FocusState private var writing: Bool
     @State private var prompt = 0
+    /// how much of the panel the keyboard is standing over
+    @State private var covered: CGFloat = 0
 
     private let promptTick = Timer.publish(every: 4, on: .main, in: .common).autoconnect()
 
@@ -230,11 +234,10 @@ struct ChatView: View {
                     .padding(.top, corner(width) + 58)
                     .padding(.bottom, 10)
                 }
-                .onChange(of: state.thread.count) {
-                    if let last = state.thread.last {
-                        withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
-                    }
-                }
+                .scrollDismissesKeyboard(.interactively)
+                .onChange(of: state.thread.count) { scrollToEnd(proxy) }
+                /* the panel is shorter now, so what was last said is what should show */
+                .onChange(of: covered) { scrollToEnd(proxy) }
             }
 
             HStack(spacing: 10) {
@@ -271,8 +274,37 @@ struct ChatView: View {
         .frame(width: width - 40)
         .padding(.horizontal, 20)
         .padding(.top, width * 0.0696)
-        .padding(.bottom, width * 0.0522)
+        /* far enough up to clear the keyboard, counting the room there already is
+           below the panel -- adding the whole keyboard on top of that left the field
+           stranded halfway up the screen */
+        .padding(.bottom, max(width * 0.0522, covered - floor))
         .onReceive(promptTick) { _ in if state.thread.isEmpty { prompt += 1 } }
+        /* The screen does not move for the keyboard, so the panel makes the room: the
+           field rises to sit on top of it and the thread above gets what is left,
+           still showing the end of the conversation rather than sliding out of sight. */
+        .onReceive(NotificationCenter.default.publisher(
+            for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+            let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?
+                .cgRectValue ?? .zero
+            /* The keyboard is reported in the screen's own frame, which sideways is not
+               the window's; the window converts it, and then its bottom is the measure. */
+            guard let window = UIApplication.shared.connectedScenes
+                .compactMap({ $0 as? UIWindowScene }).first?
+                .windows.first(where: \.isKeyWindow) else { return }
+            let over = window.convert(end, from: nil)
+            withAnimation(.easeOut(duration: 0.25)) {
+                covered = max(0, window.bounds.maxY - over.minY)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(
+            for: UIResponder.keyboardWillHideNotification)) { _ in
+            withAnimation(.easeOut(duration: 0.25)) { covered = 0 }
+        }
+    }
+
+    private func scrollToEnd(_ proxy: ScrollViewProxy) {
+        guard let last = state.thread.last else { return }
+        withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
     }
 
     @ViewBuilder private func line(_ message: ChatMessage) -> some View {

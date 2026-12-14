@@ -1,22 +1,5 @@
 import SwiftUI
 
-/* Every proportion here is the one the stylesheet produces on a phone, read off the page
-   at 402x874: the board is a square of the content width, a hand tile is 4.4865% of it,
-   the gap between tiles 1.3514%, and a seat sits 5.7027% in from its own edge. */
-private enum Felt {
-    static let tile: CGFloat = 0.044865      // 16.6 / 370
-    static let gap: CGFloat = 0.013514       // 5 / 370
-    static let rowGap: CGFloat = 0.010811    // 4 / 370
-    static let inset: CGFloat = 0.057027     // 21.1 / 370
-    static let compass: CGFloat = 0.214865   // 21.5cqw
-    static let compassType: CGFloat = 0.05   // 5cqw
-    static let riverPad: CGFloat = 0.016216  // 6 / 370
-    static let riverOut: CGFloat = 0.19432   // 71.9 / 370, the near and far piles
-    static let riverSide: CGFloat = 0.160405 // 59.35 / 370, the two beside you
-    static let callType: CGFloat = 0.13      // 13cqi
-    static let aspect: CGFloat = 272.0 / 208.0
-}
-
 struct TableView: View {
     @Environment(Table.self) private var table
     @Binding var settingsOpen: Bool
@@ -156,15 +139,27 @@ struct TableView: View {
 
     private func seat(_ p: Int, side S: CGFloat, tile: CGFloat, gap: CGFloat) -> some View {
         let inset = S * Felt.inset + tile * Felt.aspect / 2
+        let open = table.melds[p].flatMap { $0 } + table.bonuses[p]
+        /* A row may not run into the seats to either side of it. Those two stand a tile's
+           depth in from their own edge, so what is left is the board less both of their
+           bands, less a tile of air at each end. That air is what the decorations need:
+           a ring is drawn 3pt outside the tile it circles and the NEW tab stands a third
+           of a tile above its own, and both of those crossed into the corner tiles while
+           the tiles themselves still fit. The page's proportions give a fourteen-tile
+           hand more than what is left, and melds and flowers can make a row longer still,
+           so a row that does not fit is drawn smaller rather than over its neighbours. */
+        let fit = Felt.fit(max(table.hands[p].count, open.count), side: S)
         let centre: CGPoint = switch p {
         case 0: CGPoint(x: S / 2, y: S - inset)
         case 1: CGPoint(x: S - inset, y: S / 2)
         case 2: CGPoint(x: S / 2, y: inset)
         default: CGPoint(x: inset, y: S / 2)
         }
-        let open = table.melds[p].flatMap { $0 } + table.bonuses[p]
+        /* What is open stands inside the hand, towards the middle of the felt. Outside it
+           there is no room: the hand already sits a seat's width from the edge, and a
+           second row beyond that hung off the felt onto the rail. Inside, the hand keeps
+           the place the clearance above was worked out for. */
         return VStack(spacing: S * Felt.rowGap) {
-            hand(p, tile: tile, gap: gap)
             if !open.isEmpty {
                 HStack(spacing: gap) {
                     ForEach(Array(open.enumerated()), id: \.offset) { _, n in
@@ -172,7 +167,9 @@ struct TableView: View {
                     }
                 }
             }
+            hand(p, tile: tile, gap: gap)
         }
+        .scaleEffect(fit)
         .rotationEffect(.degrees(Double(p) * -90))
         .position(centre)
     }

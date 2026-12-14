@@ -1,0 +1,41 @@
+import CoreGraphics
+
+/* Every proportion here is the one the stylesheet produces on a phone, read off the page
+   at 402x874: the board is a square of the content width, a hand tile is 4.4865% of it,
+   the gap between tiles 1.3514%, and a seat sits 5.7027% in from its own edge.
+
+   The arithmetic lives here rather than in the view because it is what keeps the four
+   seats off each other, and Checks runs it. */
+enum Felt {
+    static let tile: CGFloat = 0.044865      // 16.6 / 370
+    static let gap: CGFloat = 0.013514       // 5 / 370
+    static let rowGap: CGFloat = 0.010811    // 4 / 370
+    static let inset: CGFloat = 0.057027     // 21.1 / 370
+    static let compass: CGFloat = 0.214865   // 21.5cqw
+    static let compassType: CGFloat = 0.05   // 5cqw
+    static let riverPad: CGFloat = 0.016216  // 6 / 370
+    static let riverOut: CGFloat = 0.19432   // 71.9 / 370, the near and far piles
+    static let riverSide: CGFloat = 0.160405 // 59.35 / 370, the two beside you
+    static let callType: CGFloat = 0.13      // 13cqi
+    static let aspect: CGFloat = 272.0 / 208.0
+
+    /// how wide a row of `n` tiles is, laid out at the page's own size
+    static func row(_ n: Int, side S: CGFloat) -> CGFloat {
+        n <= 0 ? 0 : CGFloat(n) * S * tile + CGFloat(n - 1) * S * gap
+    }
+
+    /* What is left of the board for one seat's row, once the seats to either side have
+       their own band -- a tile's depth in from their edge -- and a tile of air besides.
+       The air is for the decorations, which are drawn outside the tile they belong to: a
+       ring 3pt beyond its edges, the NEW tab a third of a tile above its own. */
+    static func clear(side S: CGFloat) -> CGFloat {
+        S - 2 * (S * inset + S * tile * aspect) - 2 * S * tile
+    }
+
+    /// what a row of `n` is drawn at, so that it never reaches its neighbours
+    static func fit(_ n: Int, side S: CGFloat) -> CGFloat {
+        let natural = row(n, side: S)
+        let clear = clear(side: S)
+        return natural > clear && natural > 0 ? clear / natural : 1
+    }
+}

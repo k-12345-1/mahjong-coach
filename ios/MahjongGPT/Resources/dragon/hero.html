@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+  html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+  /* the same frame the site hangs on its hero, and the same rules: it fills the hero,
+     it is transparent, and it never answers the pointer */
+  .dragon-stage{position:absolute;inset:0;width:100%;height:100%;border:0;
+    background:transparent;pointer-events:none}
+</style>
+</head>
+<body>
+<!-- The dragon's own page, carried exactly as the site carries it. This page is only the
+     host: it holds the frame and draws the letters for it. The frame cannot see the
+     wordmark -- on the site because the letters are in the page outside it, here because
+     they are not in a page at all but drawn by the app underneath. Either way the host
+     hands over a picture of them, and the scene uses it as depth: what is behind a letter
+     is not drawn, so the letter shows through and the dragon swims through the name. -->
+<iframe class="dragon-stage" src="index.html?embed" title="Imperial dragon" tabindex="-1"></iframe>
+<script>
+(() => {
+  const frame = document.querySelector('.dragon-stage');
+  let canvas = null;
+  /* what the scene asks the host for, by the name it asks for it */
+  window.__heroMask = () => canvas;
+  const tell = () => { try { frame.contentWindow.__heroMaskChanged(); } catch { /* not ready */ } };
+  /* the app calls this with the letters it has just drawn, at the size it drew them */
+  window.__heroMaskSet = (src) => {
+    const im = new Image();
+    im.onload = () => {
+      canvas = document.createElement('canvas');
+      canvas.width = im.naturalWidth;
+      canvas.height = im.naturalHeight;
+      canvas.getContext('2d').drawImage(im, 0, 0);
+      tell();
+    };
+    im.src = src;
+  };
+  /* the scene asks once itself as it comes up, before the app has said anything; this
+     catches the case where the app spoke first */
+  frame.addEventListener('load', tell);
+})();
+</script>
+</body>
+</html>

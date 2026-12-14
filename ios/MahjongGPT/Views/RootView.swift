@@ -50,6 +50,12 @@ struct RootView: View {
         GeometryReader { geo in
             let full = geo.size
             let edge = margin(full, geo.safeAreaInsets)
+            /* What the bar stands in from the corner. The reader is already laid out
+               inside the safe area -- the island and the indicator are out of this size
+               before we see it -- so the margin's own gap is the whole of it. Taking the
+               safe inset again on top, as `edge` does, put the bar a thumb's width in
+               from the glass. The words keep `edge`; only the bar comes out to here. */
+            let near = min(full.width, full.height) * 0.045
             let w = full.width - edge.leading - edge.trailing
             let h = full.height - edge.top - edge.bottom
             ZStack(alignment: .topTrailing) {
@@ -66,16 +72,20 @@ struct RootView: View {
                     case .chat: ChatView(state: $chat, width: w, floor: edge.bottom)
                     }
 
-                    /* The bar sits in the corner the margin already leaves it: its own
-                       inset on top of that pushed it too far down and in. */
+                }
+                .frame(width: w, height: h)
+                .padding(edge)
+
+                /* Out here rather than inside the inset content, so it sits where the
+                   corner is rather than where the writing starts. */
+                Group {
                     if screen == .home {
                         bar([.menu]) { _ in menuOpen = true }
                     } else {
                         topBar
                     }
                 }
-                .frame(width: w, height: h)
-                .padding(edge)
+                .padding(.top, near).padding(.trailing, near)
             }
             .frame(width: full.width, height: full.height)
             .overlay { if settingsOpen { SettingsCard { settingsOpen = false } } }
@@ -249,7 +259,7 @@ struct RootView: View {
             }
             .foregroundStyle(Lacquer.ink)
             /* in the same corner the menu button it replaces stands in */
-            .padding(.top, edge.top).padding(.trailing, edge.trailing)
+            .padding(.top, min(w, h) * 0.045).padding(.trailing, min(w, h) * 0.045)
             .accessibilityLabel("Close menu")
         }
     }
@@ -261,58 +271,51 @@ struct HeroView: View {
     let width: CGFloat
     let height: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// the letters as a picture, for the scene to hold the dragon behind them
+    @State private var mask: String?
 
-    /* Where the dragon rests when it is not swimming -- the place the page draws it. */
-    private var mooring: CGPoint { CGPoint(x: width * 0.395, y: height * 0.497) }
+    private var size: CGFloat { width * 0.233 }
 
     var body: some View {
-        let size = width * 0.233
         ZStack {
-            VStack(spacing: 0) {
-                line("MAHJONG", size: size)
-                line("GPT", size: size)
-            }
-            /* the dragon is drawn over the letters, as z-index:3 puts it on the page */
-            if reduceMotion {
-                dragon.position(mooring)
-            } else {
-                TimelineView(.animation) { slice in
-                    let t = slice.date.timeIntervalSinceReferenceDate
-                    let swim = swim(at: t)
-                    dragon
-                        .rotationEffect(.degrees(swim.tilt))
-                        .position(swim.at)
-                }
+            wordmark(flat: false)
+            /* Over the letters, as z-index:3 puts the frame on the page -- and over is
+               not in front: the scene is given the letters as depth and keeps the whole
+               creature on one side of the type, swapping sides only while no part of it
+               is crossing one. Gone altogether under reduced motion, which is what the
+               stylesheet does with it. */
+            if !reduceMotion {
+                DragonStage(mask: mask)
+                    .frame(width: width, height: height)
+                    .allowsHitTesting(false)
             }
         }
         .frame(width: width, height: height)
         .accessibilityElement()
         .accessibilityLabel("MahjongGPT")
+        .task(id: "\(width)x\(height)") { mask = letters() }
     }
 
-    private var dragon: some View {
-        Image("hero-dragon")
-            .resizable()
-            .scaledToFit()
-            .frame(width: width * 0.5435)
+    private func wordmark(flat: Bool) -> some View {
+        VStack(spacing: 0) {
+            line("MAHJONG", size: size, flat: flat)
+            line("GPT", size: size, flat: flat)
+        }
     }
 
-    /* A long lap of the hero and back to the mooring, which the handoff's canvas rig
-       describes: in from one side, across the title, up, and round again. The body is a
-       rigid image here, so the swimming is in the path and the tilt that follows it --
-       ponytail: no spine bend; the handoff's row-by-row mesh is the upgrade if it reads
-       stiff. The lap is slow enough to sit behind reading the name. */
-    private func swim(at time: TimeInterval) -> (at: CGPoint, tilt: Double) {
-        let period = 19.0
-        let u = (time.truncatingRemainder(dividingBy: period)) / period
-        let turn = u * 2 * .pi
-        /* an off-centre ellipse, leaning, so the lap is never a plain circle */
-        let x = mooring.x + width * 0.150 * sin(turn) + width * 0.045 * sin(turn * 2)
-        let y = mooring.y - height * 0.115 * cos(turn) + height * 0.038 * sin(turn * 3)
-        /* the head leads: point along the way it is going, gently */
-        let dx = width * 0.150 * cos(turn) * 2 + width * 0.090 * cos(turn * 2)
-        let dy = height * 0.115 * sin(turn) * 2 + height * 0.114 * cos(turn * 3)
-        return (CGPoint(x: x, y: y), atan2(dy, dx) * 9 / .pi)
+    /* The scene cannot see the wordmark -- on the site because the letters are in the
+       page outside its frame, here because they are not in a page at all. Either way it
+       is handed a picture of them: white where a letter is, nothing elsewhere, at the
+       size and place they are actually drawn. Rendering the very view that is on screen
+       is what keeps the two in step; measuring the type twice would not. The shadows are
+       left off, or their soft edge would be read as more letter than there is. */
+    @MainActor private func letters() -> String? {
+        let render = ImageRenderer(content: wordmark(flat: true)
+            .frame(width: width, height: height))
+        render.scale = min(UIScreen.main.scale, 2)   // the page caps its own at 2 as well
+        render.isOpaque = false
+        guard let png = render.uiImage?.pngData() else { return nil }
+        return "data:image/png;base64," + png.base64EncodedString()
     }
 
     /* The page sets the name a letter at a time, which throws away the font's own kerning,
@@ -320,7 +323,7 @@ struct HeroView: View {
        what makes the two wordmarks the same width to the pixel. */
     private static let kern: [String: CGFloat] = ["MA": 0.063, "AH": 0.058, "HJ": 0.03, "PT": 0.02]
 
-    private func line(_ word: String, size: CGFloat) -> some View {
+    private func line(_ word: String, size: CGFloat, flat: Bool = false) -> some View {
         let letters = Array(word)
         return HStack(spacing: 0) {
             ForEach(Array(letters.enumerated()), id: \.offset) { i, ch in
@@ -333,7 +336,9 @@ struct HeroView: View {
         }
         .foregroundStyle(.white)
         .frame(height: size * 0.98, alignment: .center)
-        .shadow(color: Color(red: 32/255, green: 2/255, blue: 0).opacity(0.42), radius: 13, y: 10)
-        .shadow(color: Color(red: 32/255, green: 2/255, blue: 0).opacity(0.3), radius: 2, y: 2)
+        .shadow(color: flat ? .clear : Color(red: 32/255, green: 2/255, blue: 0).opacity(0.42),
+                radius: 13, y: 10)
+        .shadow(color: flat ? .clear : Color(red: 32/255, green: 2/255, blue: 0).opacity(0.3),
+                radius: 2, y: 2)
     }
 }

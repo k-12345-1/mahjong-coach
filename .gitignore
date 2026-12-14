@@ -8,3 +8,6 @@ preview/
 ios/**/xcuserdata/
 ios/**/*.xcworkspace/xcuserdata/
 DerivedData/
+
+# Who signs the build is each developer's own.
+ios/Signing.local.xcconfig

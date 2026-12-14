@@ -1,0 +1,11 @@
+// Who signs the build.
+//
+// A simulator needs nobody: the project builds and runs without any of this.
+// A build for a real device needs a team, and a team is a developer's own, so it
+// is not kept here. Put yours in Signing.local.xcconfig beside this file --
+//
+//     DEVELOPMENT_TEAM = YOURTEAMID
+//
+// -- or pick it in Xcode under the target's Signing & Capabilities. The leading
+// question mark is what lets the file be missing without failing the build.
+#include? "Signing.local.xcconfig"

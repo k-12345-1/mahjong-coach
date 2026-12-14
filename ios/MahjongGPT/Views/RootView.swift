@@ -160,8 +160,10 @@ struct RootView: View {
     }
 
     private func menu(width w: CGFloat, height h: CGFloat) -> some View {
-        /* font-size:clamp(2rem,12vw,9vh); the list is centred and the gap is 2.2vh */
-        let size = min(max(32, w * 0.12), h * 0.09)
+        /* The menu's words are the page's title. In landscape the short side is the height,
+           so the size is taken mostly off it -- bigger than the old 9vh cap, which shrank the
+           words when the screen turned. */
+        let size = min(max(44, w * 0.11), h * 0.17)
         return ZStack(alignment: .topTrailing) {
             Color.clear.lacquerGround()
             VStack(alignment: .leading, spacing: 0) {

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The launch frame is the lacquer too, so no black flashes before the window
+	     paints. Xcode has no INFOPLIST_KEY_ for the colour, so the dict lives here
+	     and GENERATE_INFOPLIST_FILE merges the rest of the keys in. -->
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>Lacquer</string>
+	</dict>
+</dict>
+</plist>

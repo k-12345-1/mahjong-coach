@@ -12,6 +12,9 @@ struct MahjongGPTApp: App {
             RootView()
                 .environment(table)
                 .preferredColorScheme(.dark)   /* color-scheme:dark, as the page declares */
+                /* The window itself is the lacquer, under everything and past every edge, so no
+                   device's safe-area margins or launch frame ever show through as black. */
+                .background(Lacquer.lacquer.ignoresSafeArea())
         }
     }
 

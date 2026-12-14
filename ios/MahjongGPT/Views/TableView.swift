@@ -24,21 +24,40 @@ struct TableView: View {
 
     var body: some View {
         GeometryReader { geo in
-            /* --under:173px; --lift:28px; --table-w:min(100%,900px,100dvh - 173 - 28 - 36) */
-            let content = geo.size.width - 32
-            let side = min(content, geo.size.height - 237)
-            /* What the page's own flow centres is the board, the coach's line and the one
-               row of status under it -- the bar's 89px floor hangs below that block rather
-               than counting towards it. Measured at two viewport heights, the board lands
-               at (height - side - 132) / 2 both times. */
-            let above = max(28, (geo.size.height - side - 132) / 2)
-            VStack(spacing: 0) {
-                board(side: side)
-                coachLine(width: side).padding(.top, 13)
-                actionBar(width: side).padding(.top, 12)
+            let w = geo.size.width, h = geo.size.height
+            if w > h {
+                /* Landscape: the felt is square, so stacking the board over its coach line and
+                   buttons -- the portrait flow -- leaves the board boxed into the short height
+                   and the wide sides empty. Here the board fills the height on the left and the
+                   line and buttons stand in a column beside it, so the width is the game's. */
+                let side = max(0, min(h - 32, w * 0.58))
+                let panel = min(max(0, w - side - 64), 460)
+                HStack(spacing: 28) {
+                    board(side: side)
+                    VStack(spacing: 14) {
+                        coachLine(width: panel)
+                        actionBar(width: panel)
+                    }
+                    .frame(width: panel)
+                }
+                .frame(width: w, height: h, alignment: .center)
+            } else {
+                /* --under:173px; --lift:28px; --table-w:min(100%,900px,100dvh - 173 - 28 - 36) */
+                let content = w - 32
+                let side = min(content, h - 237)
+                /* What the page's own flow centres is the board, the coach's line and the one
+                   row of status under it -- the bar's 89px floor hangs below that block rather
+                   than counting towards it. Measured at two viewport heights, the board lands
+                   at (height - side - 132) / 2 both times. */
+                let above = max(28, (h - side - 132) / 2)
+                VStack(spacing: 0) {
+                    board(side: side)
+                    coachLine(width: side).padding(.top, 13)
+                    actionBar(width: side).padding(.top, 12)
+                }
+                .padding(.top, above)
+                .frame(width: w, height: h, alignment: .top)
             }
-            .padding(.top, above)
-            .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
         }
         .sheet(isPresented: $reviewOpen) { ReviewSheet() }
         .onChange(of: table.phase) { _, now in if now == .ended { Haptics.thud() } }

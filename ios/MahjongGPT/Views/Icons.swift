@@ -185,27 +185,42 @@ enum Icon {
     static let menu = ["M3 6h18M3 12h18M3 18h18"]
     static let close = ["M5 5l14 14M19 5 5 19"]
     static let speaker = "M4 9.5h3L11.5 6v12L7 14.5H4z"
-    static let wave = "M15.5 9.2a4 4 0 010 5.6"
-    static let loud = "M18.4 6.8a8 8 0 010 10.4"
+    /* The three arc flags are spelled out with spaces between them. Written the way an
+       export packs them, 0 1 0, the reader took the run for a single number and the
+       arc never came out. */
+    static let wave = "M15.5 9.2a4 4 0 0 1 0 5.6"
+    static let loud = "M18.4 6.8a8 8 0 0 1 0 10.4"
     static let crossed = "M15.5 9.5l5 5m0-5l-5 5"
     static let gear = "M9.87 5.44 L9.85 2.85 L14.15 2.85 L14.13 5.44 L16.62 6.87 L18.85 5.57 L21.00 9.28 L18.75 10.57 L18.75 13.43 L21.00 14.72 L18.85 18.43 L16.62 17.13 L14.13 18.56 L14.15 21.15 L9.85 21.15 L9.87 18.56 L7.38 17.13 L5.15 18.43 L3.00 14.72 L5.25 13.43 L5.25 10.57 L3.00 9.28 L5.15 5.57 L7.38 6.87 Z"
     static let back = ["M14.5 5.5L8 12l6.5 6.5"]
     static let on = ["M9.5 5.5L16 12l-6.5 6.5"]
     static let again = ["M20.5 12a8.5 8.5 0 1 1-2.49-6.01", "M20.5 4.2v4.6h-4.6"]
     /* The same phone twice -- stood up, then laid down -- with the turn between them.
-       Shown on the way in, because the game is played the long way round. */
+       Shown on the way in, because the game is played the long way round.
+
+       The one lying down is that same phone turned, not a smaller one beside it: it is
+       as long as the other is tall, and most of it is behind the standing one, so only
+       the part that clears it is drawn. Its two ends stop short of the standing phone
+       and the arc stands well off it, as nothing here touches anything else. */
     static let rotate = [
-        // stood up, on the left
-        "M3.9 2.6H8.9A1.5 1.5 0 0 1 10.4 4.1V15.1A1.5 1.5 0 0 1 8.9 16.6H3.9A1.5 1.5 0 0 1 2.4 15.1V4.1A1.5 1.5 0 0 1 3.9 2.6Z",
-        // laid down, low and to the right -- wider than it is tall, which is the point
-        "M13.7 14.6H20.7A1.5 1.5 0 0 1 22.2 16.1V19.1A1.5 1.5 0 0 1 20.7 20.6H13.7A1.5 1.5 0 0 1 12.2 19.1V16.1A1.5 1.5 0 0 1 13.7 14.6Z",
-        // the turn, over the top and down
-        "M11.6 4.4A9.6 9.6 0 0 1 19.4 13.2",
-        "M16.8 11.8L19.4 13.2L20.7 10.6",
+        // stood up, on the left: x 0.6 to 11.4, y 1 to 23.4
+        "M2.2 1H9.8A1.6 1.6 0 0 1 11.4 2.6V21.8A1.6 1.6 0 0 1 9.8 23.4H2.2A1.6 1.6 0 0 1 0.6 21.8V2.6A1.6 1.6 0 0 1 2.2 1Z",
+        /* laid down: the same 10.8 by 22.4 phone on its side, its right end at 23.4 and
+           its foot just inside the other's. Left open where the standing phone covers
+           it -- there is nothing to draw behind a phone. Its two open ends stop 1.6
+           short of that phone, so the two read as standing apart rather than meeting. */
+        "M13 11.2H21.8A1.6 1.6 0 0 1 23.4 12.8V21.4A1.6 1.6 0 0 1 21.8 23H13",
+        // the turn: out over the top, starting 2.1 clear and stopping 1.6 short
+        "M13.5 2.6A10 10 0 0 1 21 9.6",
+        "M21.45 7.45L21 9.6L19.47 8.02Z",
     ]
 
     static func sound(level: Int) -> [String] {
-        var out = [speaker, level > 0 ? wave : crossed]
+        /* Three settings read off the glyph itself: the speaker on its own, the speaker
+           with one wave, the speaker with two. Silence used to be a cross through it,
+           which says muted rather than quiet. */
+        var out = [speaker]
+        if level > 0 { out.append(wave) }
         if level > 1 { out.append(loud) }
         return out
     }

@@ -121,5 +121,42 @@ check(Felt.fit(8, side: S) == 1, "a short row is drawn at the page's own size")
 check(Felt.fit(14, side: S) < 1, "a full hand is what the page draws too wide, so it shrinks")
 check(Felt.fit(20, side: S) < Felt.fit(14, side: S), "a longer row shrinks further")
 
+// ---- the knock, which is the page's and has to stay the page's
+/* A tile going down is a soft knock on felt, not a click: the energy sits down at the
+   slab's own 265Hz once the strike has gone. The app shipped a 2.4kHz resonator here for
+   a long time and nobody could tell, because a separate fault kept the table silent. So
+   the samples are listened to rather than the figures being read back. */
+let rate = 44100.0
+let hush = Knock.noise(rate: rate)
+let hit = Knock.samples(rate: rate, noise: hush, cutoff: Knock.cutoff, body: Knock.body)
+
+check(hit.count == Int(rate * 0.075), "the knock runs the 75ms the page gives it")
+
+let peak = hit.map { abs($0) }.max() ?? 0
+check(peak > 0.05 && peak <= 1, "the knock is audible and does not clip: \(peak)")
+
+func rms(_ xs: ArraySlice<Float>) -> Double {
+    xs.isEmpty ? 0 : (xs.reduce(0.0) { $0 + Double($1 * $1) } / Double(xs.count)).squareRoot()
+}
+let opening = rms(hit[0..<Int(rate * 0.005)])
+let ending = rms(hit[Int(rate * 0.065)...])
+check(opening > ending * 50, "it decays away rather than ringing on: \(opening) then \(ending)")
+
+/* Once the strike has died the only thing left is the slab's sine, so the rate the tail
+   crosses zero says what pitch is being heard. 265Hz crosses about 24 times across these
+   45 milliseconds; the old 2.4kHz click crossed a couple of hundred. This is the check
+   that would have caught the wrong sound. */
+let tail = Array(hit[Int(rate * 0.025)..<Int(rate * 0.070)])
+var crossings = 0
+for i in 1..<tail.count where (tail[i - 1] < 0) != (tail[i] < 0) { crossings += 1 }
+check(crossings >= 15 && crossings <= 40,
+      "the tail is the slab at 265Hz, not a bright click: \(crossings) crossings")
+
+/* The pitch has to wander, or a wash is one recording looped -- which is the thing both
+   this file and the page's own comment set out to avoid. */
+let a = Knock.samples(rate: rate, noise: hush, cutoff: 820, body: 250)
+let b = Knock.samples(rate: rate, noise: hush, cutoff: 980, body: 280)
+check(a != b, "two rolls of the dice give two different knocks")
+
 print(failed == 0 ? "\(passed) checks passed" : "\(passed) passed, \(failed) FAILED")
 exit(failed == 0 ? 0 : 1)

@@ -24,6 +24,8 @@ enum Lacquer {
     static let warm = Color(red: 255/255, green: 222/255, blue: 208/255)    // --muted
     static let ink = Color(red: 32/255, green: 32/255, blue: 32/255)        // the top bar's icons
 
+    /* the hairline between the statements of a stepped lesson -- #ffffff21 */
+    static let rule = Color.white.opacity(0.129)
     static let choiceLine = Color(red: 255/255, green: 199/255, blue: 168/255).opacity(0.3)
     static let tipLine = Color(red: 243/255, green: 196/255, blue: 168/255).opacity(0.24)
     static let youLine = Color(red: 255/255, green: 199/255, blue: 168/255).opacity(0.25)
@@ -33,20 +35,57 @@ enum Lacquer {
 }
 
 /* The two faces the site serves, carried in the bundle: the same woff2 files, converted.
-   fixedSize, because the web does not resize its type for Dynamic Type either and the
-   brief here is that the app reads exactly as the page does. */
+   The sizes are the page's own, in points, and they are what the app reads at the
+   setting everyone starts on. Turn Larger Text up and they grow from there: the page
+   cannot do that and a phone must, since a reader who needs 200% type is not served by
+   a layout that was only ever drawn at one size. Everything is hung off .body, so one
+   ratio moves the whole app and a line never grows apart from the box it sits in. */
 enum MG {
     static let displayName = "InstrumentSerif-Regular"
     static let monoName = "JetBrainsMono-Medium"
     static let monoBoldName = "JetBrainsMono-SemiBold"
 
-    static func display(_ size: CGFloat) -> Font { .custom(displayName, fixedSize: size) }
-    static func mono(_ size: CGFloat) -> Font { .custom(monoName, fixedSize: size) }
-    static func monoBold(_ size: CGFloat) -> Font { .custom(monoBoldName, fixedSize: size) }
+    static func display(_ size: CGFloat) -> Font { .custom(displayName, size: size, relativeTo: .body) }
+    static func mono(_ size: CGFloat) -> Font { .custom(monoName, size: size, relativeTo: .body) }
+    static func monoBold(_ size: CGFloat) -> Font { .custom(monoBoldName, size: size, relativeTo: .body) }
+
+    /* What the reader's setting does to a size: iOS's own body ladder, 17 points at the
+       step every phone ships on. The fonts above are scaled by SwiftUI off the same
+       ladder; this is for the room they need -- a line box, a row, the budget the felt
+       is measured against -- which SwiftUI knows nothing about. */
+    static func scale(_ size: DynamicTypeSize) -> CGFloat {
+        let body: CGFloat = switch size {
+        case .xSmall: 14; case .small: 15; case .medium: 16; case .large: 17
+        case .xLarge: 19; case .xxLarge: 21; case .xxxLarge: 23
+        case .accessibility1: 28; case .accessibility2: 33
+        case .accessibility3: 40; case .accessibility4: 47; case .accessibility5: 53
+        @unknown default: 17
+        }
+        return body / 17
+    }
+
+    /* As far as the layouts here can hold and still be a mahjong table: a shade over
+       two and a third times the type everyone else sees, which clears the 200% that
+       WCAG asks for. Past this the felt would be smaller than the tiles on it. */
+    static let largestType = DynamicTypeSize.accessibility3
+
+    /* The table holds less of it. Everywhere a reader reads -- the school, the answers,
+       the menu, the settings -- goes the whole way; the felt stops here. A board is a
+       fixed thing measured in the same points as the words under it, and the tiles on
+       it cannot grow at all, so past this step the table gives up more than the line
+       beneath it gains. A third again on the advice and the status, and a board still
+       worth looking at. */
+    static let largestAtTable = DynamicTypeSize.xxxLarge
 
     static func uiDisplay(_ size: CGFloat) -> UIFont {
         UIFont(name: displayName, size: size) ?? .systemFont(ofSize: size)
     }
+    /// how tall a line of the bold mono actually is, for things placed against it
+    static func monoBoldHeight(_ size: CGFloat) -> CGFloat {
+        (UIFont(name: monoBoldName, size: size)
+         ?? .monospacedSystemFont(ofSize: size, weight: .semibold)).lineHeight
+    }
+
     static func uiMono(_ size: CGFloat) -> UIFont {
         UIFont(name: monoName, size: size) ?? .monospacedSystemFont(ofSize: size, weight: .medium)
     }
@@ -60,7 +99,7 @@ enum MG {
 extension View {
     /// `font: Npx / Mpx` as the browser computes it
     func webType(_ font: Font, lineHeight: CGFloat, over ui: UIFont) -> some View {
-        self.font(font).lineSpacing(MG.leading(lineHeight, over: ui))
+        modifier(WebType(font: font, lineHeight: lineHeight, ui: ui))
     }
 
     /// The ground the whole app stands on: one flat lacquer with the grain tiled over it.
@@ -81,11 +120,28 @@ extension View {
 struct Eyebrow: ViewModifier {
     var size: CGFloat = 11
     var tracking: CGFloat = 0.15
+    @Environment(\.dynamicTypeSize) private var typeSize
     func body(content: Content) -> some View {
         content
             .font(MG.mono(size))
-            .tracking(size * tracking)
+            /// the letters grow, so the air between them grows with them
+            .tracking(size * tracking * MG.scale(typeSize))
             .textCase(.uppercase)
+    }
+}
+
+/* The line box the page specifies, kept proportional as the type grows. Left at the
+   figure the stylesheet gives, the lines closed up on each other as the letters got
+   bigger -- the leading is a difference between two sizes, so it scales with them. */
+private struct WebType: ViewModifier {
+    let font: Font
+    let lineHeight: CGFloat
+    let ui: UIFont
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        content.font(font)
+            .lineSpacing(MG.leading(lineHeight, over: ui) * MG.scale(typeSize))
     }
 }
 

@@ -229,12 +229,19 @@ struct ChatView: View {
                         ForEach(state.thread) { message in
                             line(message).id(message.id)
                         }
+                        /* The rest an answer needs under it. Scrolling to the last line
+                           set that line's own foot on the scroll view's edge and took
+                           the padding below it along for the ride, so a long answer
+                           came to rest on the rule above the field. */
+                        Color.clear.frame(height: 14).id(Self.tail)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, corner(width) + 58)
                     .padding(.bottom, 10)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                /// no rail down the edge of a thread; the page has none
+                .scrollIndicators(.hidden)
                 .onChange(of: state.thread.count) { scrollToEnd(proxy) }
                 /* the panel is shorter now, so what was last said is what should show */
                 .onChange(of: covered) { scrollToEnd(proxy) }
@@ -271,7 +278,7 @@ struct ChatView: View {
                 Rectangle().fill(Lacquer.askLine).frame(height: 1)
             }
         }
-        .frame(width: width - 40)
+        .frame(width: width - 16)
         .padding(.horizontal, 20)
         .padding(.top, width * 0.0696)
         /* far enough up to clear the keyboard, counting the room there already is
@@ -302,9 +309,12 @@ struct ChatView: View {
         }
     }
 
+    /// the clear strip under the last answer, which is what the end scrolls to
+    private static let tail = "thread-tail"
+
     private func scrollToEnd(_ proxy: ScrollViewProxy) {
-        guard let last = state.thread.last else { return }
-        withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
+        guard !state.thread.isEmpty else { return }
+        withAnimation { proxy.scrollTo(Self.tail, anchor: .bottom) }
     }
 
     @ViewBuilder private func line(_ message: ChatMessage) -> some View {

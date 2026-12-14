@@ -2,43 +2,25 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Nothing here is for tracking, and nothing is shared with anyone. Signed out, the
-	     app sends nothing at all: the table and the sound setting sit in UserDefaults on
-	     the device. Signing in is optional, and the two things it carries are declared
-	     below -- the address the account is under, and the saved game itself. -->
+	<!-- This build collects nothing. Signing in is the only thing that would send
+	     anything anywhere, and it is switched off: Account.project and
+	     Account.publishable are both empty, so Account.configured is false, the
+	     sign-in panel never appears in the menu and no request is ever made. The
+	     table, the lesson reached and the sound setting sit in UserDefaults on the
+	     device and go nowhere.
+
+	     If a project is ever filled in, this file has to say so again before that
+	     build is uploaded -- an email address under
+	     NSPrivacyCollectedDataTypeEmailAddress and the save under
+	     NSPrivacyCollectedDataTypeGameplayContent, both linked, neither tracking,
+	     purpose app functionality -- and the App Privacy answers in App Store
+	     Connect have to be changed to match. -->
 	<key>NSPrivacyTracking</key>
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
 	<key>NSPrivacyCollectedDataTypes</key>
-	<array>
-		<dict>
-			<!-- the address you sign in with, which is what the save is kept under -->
-			<key>NSPrivacyCollectedDataType</key>
-			<string>NSPrivacyCollectedDataTypeEmailAddress</string>
-			<key>NSPrivacyCollectedDataTypeLinked</key>
-			<true/>
-			<key>NSPrivacyCollectedDataTypeTracking</key>
-			<false/>
-			<key>NSPrivacyCollectedDataTypePurposes</key>
-			<array>
-				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
-			</array>
-		</dict>
-		<dict>
-			<!-- the half-played table, the lesson reached, the sound level -->
-			<key>NSPrivacyCollectedDataType</key>
-			<string>NSPrivacyCollectedDataTypeGameplayContent</string>
-			<key>NSPrivacyCollectedDataTypeLinked</key>
-			<true/>
-			<key>NSPrivacyCollectedDataTypeTracking</key>
-			<false/>
-			<key>NSPrivacyCollectedDataTypePurposes</key>
-			<array>
-				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
-			</array>
-		</dict>
-	</array>
+	<array/>
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
 		<dict>

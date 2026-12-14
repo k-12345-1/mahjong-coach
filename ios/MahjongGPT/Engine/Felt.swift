@@ -10,9 +10,13 @@ enum Felt {
     static let tile: CGFloat = 0.044865      // 16.6 / 370
     static let gap: CGFloat = 0.013514       // 5 / 370
     static let rowGap: CGFloat = 0.010811    // 4 / 370
-    static let inset: CGFloat = 0.057027     // 21.1 / 370
+    /* The page's own margin. Pulled in to 0.028 it did give the hand bigger tiles --
+       the margin is what sets the room between the side walls -- but it is also what
+       holds the seats off the rail, and the hand came to rest on the painted frame. */
+    static let inset: CGFloat = 0.057027        // 21.1 / 370
     static let compass: CGFloat = 0.214865   // 21.5cqw
     static let compassType: CGFloat = 0.05   // 5cqw
+    static let rose: CGFloat = 0.078         // 7.8cqw
     static let riverPad: CGFloat = 0.016216  // 6 / 370
     static let riverOut: CGFloat = 0.19432   // 71.9 / 370, the near and far piles
     static let riverSide: CGFloat = 0.160405 // 59.35 / 370, the two beside you

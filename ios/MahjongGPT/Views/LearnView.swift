@@ -28,6 +28,8 @@ struct LearnState {
 
     var lesson: Lesson { Lessons.all[min(step, Lessons.all.count - 1)] }
     var canGoBack: Bool { step > 0 || (step == 0 && toured) }
+    /// every lesson read: the closing screen rather than a lesson
+    var finished: Bool { step >= Lessons.all.count }
 
     /// after a sign-in has brought a further lesson down from elsewhere
     mutating func resume() {
@@ -42,8 +44,16 @@ struct LearnState {
     }
     mutating func on() {
         if step == 0 && !toured { toured = true; return }
-        guard step < Lessons.all.count - 1 else { return }
+        /* One past the last lesson is where the school finishes, rather than the forward
+           arrow quietly doing nothing on the final screen. */
+        guard step < Lessons.all.count else { return }
         step += 1
+        clear()
+    }
+    /* Back to the first lesson and its tour, which is what the page's own reset does. */
+    mutating func restart() {
+        step = 0
+        toured = false
         clear()
     }
     mutating func back() {
@@ -89,12 +99,41 @@ func sayBlocks(_ text: String) -> [SayBlock] {
    lesson's own container query gives them. */
 struct LearnView: View {
     @Binding var state: LearnState
+    /// the way through to the table from the closing screen
+    var onPlay: () -> Void = {}
     let width: CGFloat
+    /// the glass, which the page's own sizes are written against (vw and vh)
+    let screen: CGSize
+    /* Counting the tiles in one at a time is the lesson speaking, not decoration, so
+       under Reduce Motion they still arrive in order -- they simply arrive where they
+       belong instead of travelling there. */
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var lesson: Lesson { state.lesson }
+    /* How far an introduced suit has got: nothing, the line, the tiles being counted
+       out, and then the question joining them. A lesson that is not an intro is
+       straight to the last of those. */
+    /* Nothing has been told yet. Set at the end instead, a lesson's tiles were drawn
+       once at full strength and then taken away again to be counted back in. */
+    @State private var told = 0
     /// --tile: min(clamp(28px, min(8vw,10vh), 92px), 9.6cqw, (100vw - 80) / 14)
-    private var taskTile: CGFloat { max(16, (width - 80) / 14) }
-    private var inner: CGFloat { width - 32 }
+    private var taskTile: CGFloat {
+        let a = clampTo(28, min(0.08 * screen.width, 0.10 * screen.height), 92)
+        /* Fourteen across, which is what the page's (100vw - 80) / 14 is for -- written
+           here against the room a lesson actually has rather than the whole window, or
+           a mahjong hand breaks onto a second line. Thirteen gaps of three and the
+           plate's own five at each end come off the width before the share-out. */
+        let fourteen = (inner - 10 - 13 * 3) / 14
+        return max(16, min(a, 0.096 * inner, (screen.width - 80) / 14, fourteen))
+    }
+    private var inner: CGFloat { width - 16 }
+
+    /* Whether anything below the opening line is standing yet. An introduced lesson
+       says its piece before it shows anything, and the stack is centred in the screen,
+       so while the rest is folded away the line sits in the middle of the glass by
+       itself -- then the count starts, the rest opens, and the line rises to its place
+       as the tiles come in. A lesson that is not introduced has nothing to wait for. */
+    private var open: Bool { !lesson.intro || told >= 2 }
 
     var body: some View {
         /* .learn-body is a flex box and .learn-inner sits in the middle of it: a lesson is
@@ -104,14 +143,31 @@ struct LearnView: View {
                 /* The page centres a lesson -- title, tiles and prompt all on the middle
                    line -- rather than ranging it left. */
                 VStack(alignment: .center, spacing: 0) {
-                    if state.step == 0 && !state.toured {
-                        TourView(line: lesson.title, groups: lesson.tour, width: inner) {
+                    /* A lesson of its own, not the last one re-dressed. Reused, the parts
+                       that had already appeared kept their state and their pixels while
+                       the new lesson gathered around them. */
+                    if state.finished {
+                        finishCard
+                    } else if state.step == 0 && !state.toured {
+                        TourView(line: lesson.title, groups: lesson.tour,
+                                 width: inner, screen: screen) {
                             state.toured = true
                         }
                     } else {
                         lessonBody
                     }
                 }
+                /* Built anew for each lesson rather than the last one re-dressed: the
+                   parts that had already appeared were keeping their state, and their
+                   pixels, while the next lesson gathered around them. */
+                .id(state.finished ? -1 : state.step)
+                /* Nothing of the last lesson is left standing while the next one gathers:
+                   the step changes, the screen is lacquer and nothing else, and the line
+                   arrives on an empty stage. Held over, the old tiles and the old question
+                   were still there underneath the new ones coming in. */
+                .opacity(told >= 1 ? 1 : 0)
+                .onChange(of: state.step) { told = 0 }
+                .task(id: state.step) { await tell() }
                 .frame(width: inner, alignment: .center)
                 .padding(.horizontal, 16)
                 .padding(.top, corner(width) + 30)
@@ -119,6 +175,8 @@ struct LearnView: View {
                 .frame(minHeight: geo.size.height, alignment: .center)
             }
             .scrollBounceBehavior(.basedOnSize)
+            /// no rail down the edge of a lesson; the page has none
+            .scrollIndicators(.hidden)
         }
     }
 
@@ -127,171 +185,383 @@ struct LearnView: View {
            page gives that lesson no title of its own, so neither does this. */
         if lesson.tour.isEmpty {
             Text(lesson.title)
-                .webType(MG.display(23), lineHeight: 24.15, over: MG.uiDisplay(23))
+                .webType(MG.display(29), lineHeight: 30.5, over: MG.uiDisplay(29))
                 .tracking(-0.69)
                 .foregroundStyle(Lacquer.cream)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, 8.05)
+                .rises(0)
         }
 
-        ForEach(Array(sayBlocks(lesson.say).enumerated()), id: \.offset) { i, block in
-            switch block {
-            case .prose(let words):
-                HStack(alignment: .top, spacing: 9) {
-                    if lesson.steps {
-                        Text("\(i + 1)")
-                            .font(MG.mono(10.5))
-                            .foregroundStyle(Lacquer.gold)
-                            .padding(.top, 3)
-                    }
+        /* .learn-say.steps: four separate statements read down a column, each on its own
+           line with a hairline above it -- ranged left, because that is a list, not
+           prose. The page sets no numbers against them. */
+        if lesson.steps {
+            VStack(alignment: .leading, spacing: 0) {
+                let lines = lesson.say.split(separator: "\n", omittingEmptySubsequences: false)
+                ForEach(Array(lines.enumerated()), id: \.offset) { i, words in
+                    if i > 0 { Rectangle().fill(Lacquer.rule).frame(height: 1) }
+                    Text(String(words))
+                        .webType(MG.display(21), lineHeight: 31.5, over: MG.uiDisplay(21))
+                        .foregroundStyle(Lacquer.say)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, i == 0 ? 0 : 9.6)
+                        .padding(.bottom, i == lines.count - 1 ? 0 : 9.6)
+                }
+            }
+            .padding(.bottom, 22.4)
+            .rises(1)
+        } else {
+            ForEach(Array(sayBlocks(lesson.say).enumerated()), id: \.offset) { i, block in
+                switch block {
+                case .prose(let words):
                     Text(words)
-                        .webType(MG.display(13), lineHeight: 18.72, over: MG.uiDisplay(13))
+                        .webType(MG.display(21), lineHeight: 31.5, over: MG.uiDisplay(21))
                         .foregroundStyle(Lacquer.say)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, 10)
+                case .tiles(let faces):
+                    /* One size, and only the one: a tile shown in the words is drawn at
+                       the size of the tiles the lesson asks you to handle. */
+                    tileRow(faces, width: taskTile, plate: true, counted: lesson.intro)
+                        .padding(.bottom, 10)
+                        .folded(open)
                 }
-                .padding(.bottom, 10)
-            case .tiles(let faces):
-                tileRow(faces, width: faces.count > 9 ? 18 : 21.3, plate: true)
-                    .padding(.bottom, 10)
             }
+            .padding(.bottom, 8)
+            .rises(1)
         }
-        .padding(.bottom, 8)
 
+        /* .learn-named: the tiles the lesson is about, each with its name under it --
+           a wind tile does not say which seat it is unless you can read the character. */
         if !lesson.row.isEmpty {
-            tileRow(lesson.row, width: taskTile, plate: false).padding(.bottom, 14)
+            FlowRow(spacing: max(8, 0.012 * screen.width)) {
+                ForEach(Array(lesson.row.enumerated()), id: \.offset) { i, face in
+                    /* A tile's name arrives with the tile, not before it: 170ms apart
+                       when the suit is being introduced, 220ms otherwise. */
+                    let out = told >= 2
+                    VStack(spacing: taskTile * 0.2) {
+                        TileView(tile: Tiles.faces.firstIndex(of: face),
+                                 width: taskTile, shadow: 5)
+                        Text(Tiles.label(face)).eyebrow(size: 12, tracking: 0.14)
+                            .foregroundStyle(Lacquer.gold)
+                    }
+                    .opacity(out ? 1 : 0)
+                    .offset(x: out || reduceMotion ? 0 : -12)
+                    /// likewise: the naming runs on the way in only
+                    .animation(out ? .timingCurve(0.2, 0.75, 0.2, 1, duration: 0.34)
+                        .delay(Double(i) * (lesson.intro ? 0.17 : 0.22)) : nil, value: told)
+                }
+            }
+            .padding(.top, 11)
+            .padding(.bottom, 21)
+            .rises(2)
+            .folded(open)
         }
 
+        /* .learn-cards: three rungs side by side, each named above and explained below. */
         if !lesson.cards.isEmpty {
-            VStack(alignment: .center, spacing: 12) {
+            HStack(alignment: .top, spacing: max(16, 0.034 * inner)) {
                 ForEach(Array(lesson.cards.enumerated()), id: \.offset) { _, card in
-                    VStack(alignment: .center, spacing: 6) {
-                        Text(card.cap)
-                            .eyebrow(size: 10.5)
+                    VStack(alignment: .center, spacing: 7) {
+                        Text(card.cap).eyebrow(size: 12, tracking: 0.14)
                             .foregroundStyle(Lacquer.gold)
-                        tileRow(card.tiles, width: 21.3, plate: false)
+                        tileRow(card.tiles, width: taskTile, plate: false)
                         if !card.note.isEmpty {
                             Text(card.note)
-                                .webType(MG.display(13), lineHeight: 18.72, over: MG.uiDisplay(13))
-                                .foregroundStyle(Lacquer.say)
+                                .webType(MG.display(15), lineHeight: 21, over: MG.uiDisplay(15))
+                                .foregroundStyle(Lacquer.ask)
                                 .multilineTextAlignment(.center)
+                                .frame(maxWidth: 196)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
             }
-            .padding(.bottom, 16)
+            .padding(.bottom, 14)
+            .rises(2)
+            .folded(open)
         }
 
         if let task = lesson.task {
             TaskView(task: task, state: $state, tile: taskTile, width: inner)
+                .rises(3)
+                /* the last tile has landed, so the question joins it */
+                .opacity(lesson.intro && told < 3 ? 0 : 1)
+                .animation(.easeOut(duration: 0.3), value: told)
+                .folded(open)
         }
 
-        HStack {
-            Spacer(minLength: 0)
-            Button { state.on() } label: {
-                Text(state.step == Lessons.all.count - 1 ? "Finish" : "Next lesson")
-                    .font(MG.mono(11))
-                    .tracking(11 * 0.07)
-                    .textCase(.uppercase)
-                    .padding(.vertical, 9)
-                    .padding(.horizontal, 13)
-                    .frame(minHeight: 38)
-                    .background(state.solved ? Lacquer.cream : .clear, in: Capsule())
-                    .overlay { if !state.solved { Capsule().strokeBorder(Lacquer.choiceLine) } }
-                    .foregroundStyle(state.solved ? Lacquer.deep : Lacquer.cream)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.top, 18)
+        /* No button to go on. The page says it plainly: there is no Check -- the answer
+           is read the moment enough tiles have been tapped -- and nothing telling you to
+           tap either. The arrow in the white bar is there for anyone who looks for one. */
     }
 
-    /* .learn-tiles: a faint plate behind a run of tiles, 7px corners and 5px between. */
-    private func tileRow(_ faces: [String], width tw: CGFloat, plate: Bool) -> some View {
-        HStack(spacing: 5) {
-            ForEach(Array(faces.enumerated()), id: \.offset) { _, face in
-                TileView(tile: Tiles.faces.firstIndex(of: face), width: tw, shadow: 2)
+    /* The end of the school, as the page has it: the hand you can now read -- three runs,
+       a pung and a pair, which is what a mahjong is -- and the two ways on from here.
+       Reached by the forward arrow off the last lesson, so the arrow always does something. */
+    @ViewBuilder private var finishCard: some View {
+        Text("You\u{2019}re ready to play!")
+            .webType(MG.display(31), lineHeight: 32.6, over: MG.uiDisplay(31))
+            .tracking(-0.84)
+            .foregroundStyle(Lacquer.cream)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.bottom, 15)
+            .rises(0)
+
+        tileRow(["characters-1", "characters-2", "characters-3",
+                 "dots-4", "dots-5", "dots-6",
+                 "bamboo-7", "bamboo-8", "bamboo-9",
+                 "red-dragon", "red-dragon", "red-dragon",
+                 "green-dragon", "green-dragon"], width: taskTile, plate: false)
+            .padding(.bottom, 21)
+            .rises(1)
+
+        HStack(spacing: 10) {
+            Button { onPlay() } label: {
+                Text("TAKE A SEAT").eyebrow(size: 12, tracking: 0.14)
+                    .foregroundStyle(Lacquer.lacquer)
+                    .padding(.horizontal, 17)
+                    .padding(.vertical, 10)
+                    .background(Lacquer.cream, in: Capsule())
+            }
+            Button { state.restart() } label: {
+                Text("START AGAIN").eyebrow(size: 12, tracking: 0.14)
+                    .foregroundStyle(Lacquer.cream)
+                    .padding(.horizontal, 17)
+                    .padding(.vertical, 10)
+                    .overlay(Capsule().strokeBorder(Lacquer.cream.opacity(0.42), lineWidth: 1))
             }
         }
+        .rises(2)
+    }
+
+    /* The page's own clock for an introduced suit: the line at 60ms, the tiles counted
+       out from 900ms, and the question once the last of them has landed. */
+    private func tell() async {
+        guard lesson.intro else { told = 3; return }
+        told = 0
+        try? await Task.sleep(for: .milliseconds(60))
+        guard !Task.isCancelled else { return }
+        told = 1
+        try? await Task.sleep(for: .milliseconds(840))
+        guard !Task.isCancelled else { return }
+        told = 2
+        let tiles = sayBlocks(lesson.say).reduce(0) { n, b in
+            if case .tiles(let f) = b { return n + f.count } else { return n }
+        }
+        let step = tiles > 9 ? 110 : 170
+        try? await Task.sleep(for: .milliseconds(max(0, tiles - 1) * step + 740))
+        guard !Task.isCancelled else { return }
+        told = 3
+    }
+
+    /* .learn-tiles: a faint plate behind a run of tiles, 7px corners and 3px between. */
+    private func tileRow(_ faces: [String], width tw: CGFloat,
+                         plate: Bool, counted: Bool = false) -> some View {
+        /* A suit is counted out so you watch it climb from 1 to 9 rather than meeting
+           all nine at once. A whole hand is counted out quicker than a suit. */
+        let step = faces.count > 9 ? 0.110 : 0.170
+        return FlowRow(spacing: plate ? 3 : max(3, 0.004 * inner)) {
+            ForEach(Array(faces.enumerated()), id: \.offset) { i, face in
+                /* .learn-tiles img: every tile deals in. A counted run is told its place
+                   in the row as well, so it climbs from one end to the other. */
+                let out = told >= 2
+                TileView(tile: Tiles.faces.firstIndex(of: face), width: tw, shadow: 2)
+                    .opacity(out ? 1 : 0)
+                    /* In from the left and straight onto its place. Dropped in and
+                       lifted again, a row read as sinking before it arrived. */
+                    .offset(x: out || reduceMotion ? 0 : -12)
+                    /* Counted in, cleared at once. The same delays ran whichever way
+                       the row was going, so stepping to the next lesson emptied the
+                       old one tile by tile from the left before the new one began. */
+                    .animation(out ? .timingCurve(0.2, 0.75, 0.2, 1, duration: 0.34)
+                        .delay(counted ? Double(i) * step : Double(i) * 0.035) : nil,
+                        value: told)
+            }
+        }
+        /* No plate behind the run. It was there to group a reference row, but with the
+           tiles counted out it read as an outline of where they were going. */
         .padding(.vertical, plate ? 4 : 0)
-        .padding(.horizontal, plate ? 5 : 0)
-        .background(plate ? Color.white.opacity(0.07) : .clear,
-                    in: RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 }
 
-/* The opening tour: the line, and then the six kinds, each arriving in its own time. */
+/* learn-rise: a lesson arrives rather than snapping on -- each part of it a shade
+   behind the one before, and the whole screen is there inside a quarter of a second.
+   The page's own delays: 0, .025, .05, .07, .09. */
+private extension View {
+    func rises(_ i: Int) -> some View { modifier(Rise(index: i)) }
+}
+
+/* @keyframes learn-deal: a tile does not appear, it is put down -- up from six points
+   and a shade small, over a quarter of a second. The page runs it on every tile it
+   draws, the ones dropped into a bin included, which take a little longer. */
+struct Deal: ViewModifier {
+    var seconds: Double = 0.24
+    var delay: Double = 0
+    @State private var down = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(down ? 1 : 0)
+            .offset(x: down ? 0 : -12)
+            .onAppear {
+                withAnimation(.timingCurve(0.2, 0.75, 0.2, 1, duration: seconds)
+                    .delay(delay)) { down = true }
+            }
+    }
+}
+
+private struct Rise: ViewModifier {
+    let index: Int
+    @State private var up = false
+    private static let delays: [Double] = [0, 0.025, 0.05, 0.07, 0.09]
+
+    func body(content: Content) -> some View {
+        content
+            /* A plain fade, in place. Carried up from eight points below, every part of
+               the lesson appeared to sink as it arrived. */
+            .opacity(up ? 1 : 0)
+            .onAppear {
+                withAnimation(.timingCurve(0.2, 0.75, 0.2, 1, duration: 0.22)
+                    .delay(Self.delays[min(index, Self.delays.count - 1)])) { up = true }
+            }
+    }
+}
+
+func clampTo(_ lo: CGFloat, _ v: CGFloat, _ hi: CGFloat) -> CGFloat { min(max(lo, v), hi) }
+
+/* The tour, as the page runs it. Each kind walks on in the middle of the screen at the
+   size it is taught at, is held there to be looked at, and only then steps out to its
+   own place -- so the middle, which is the one place a tile is ever arriving, is never
+   occupied when the next one lands. When the last has parked, nothing more is coming:
+   the six open out, come up to full size, and the middle carries the one thing left. */
 struct TourView: View {
     let line: String
     let groups: [LessonCard]
     let width: CGFloat
+    let screen: CGSize
     var done: () -> Void
-    @State private var shown = 0
 
-    private var all: Bool { shown >= groups.count }
-    /* Two rows, the way the page settles them: the three suits, then the three kinds of
-       honour. A grid that filled the width put four on the first row and two on the
-       second, which is not what the laptop shows. */
-    private var rows: [[Int]] {
-        let half = (groups.count + 1) / 2
-        return [Array(0..<half), Array(half..<groups.count)]
+    /// how far the clock has run: which kinds have arrived, which have parked
+    @State private var arrived = 0
+    @State private var parked = 0
+    @State private var lit = false
+    @State private var said = false
+    @State private var settled = false
+
+    /* .stage-tiles img: clamp(38px, min(6.8vw, 8.4vh), 76px) */
+    private var tile: CGFloat {
+        clampTo(38, min(0.068 * screen.width, 0.084 * screen.height), 76)
+    }
+    private var stageHeight: CGFloat { clampTo(230, 0.56 * screen.height, 460) }
+    private var dy: CGFloat {
+        settled ? clampTo(74, 0.17 * screen.height, 150)
+                : clampTo(72, 0.145 * screen.height, 124)
+    }
+
+    /// how wide a kind stands: its tiles and the four points between them
+    private func span(_ i: Int) -> CGFloat {
+        let n = CGFloat(groups[i].tiles.count)
+        return n * tile + (n - 1) * 4
+    }
+
+    /* fitStage: once everything has landed the distance out is measured rather than
+       assumed. The winds and the flowers are four tiles where a suit is three and those
+       two stand side by side, so one gap came out wider than the other; each neighbour
+       is placed off the middle one's own edge instead, which makes every gap the same. */
+    private var park: CGFloat {
+        guard settled, groups.count == 6 else { return 0.56 }
+        let gap: CGFloat = 34
+        let fits = [[0, 1, 2], [3, 4, 5]].map { r -> CGFloat in
+            (width - 2 * gap) / max(2 * span(r[0]) + span(r[2]), 2 * span(r[1]) + span(r[2]))
+        }
+        return min(0.95, fits.min() ?? 0.95)
+    }
+
+    private func dx(_ i: Int) -> CGFloat {
+        guard groups.count == 6 else { return 0 }
+        let mid = i < 3 ? 2 : 5
+        if i == mid { return 0 }
+        guard settled else { return (i == 0 || i == 3 ? -1 : 1) * 0.31 * width }
+        let out = (park * (span(i) + span(mid)) / 2 + 34).rounded()
+        return (i == 0 || i == 3 ? -out : out)
     }
 
     var body: some View {
         ZStack {
-            /* The line has the screen to itself: it is read, it goes, and only then do the
-               tiles land -- rather than staying overhead while they arrive under it. */
             Text(line)
-                .webType(MG.display(23), lineHeight: 24.15, over: MG.uiDisplay(23))
+                .webType(MG.display(29), lineHeight: 31.9, over: MG.uiDisplay(29))
                 .tracking(-0.69)
                 .foregroundStyle(Lacquer.cream)
                 .multilineTextAlignment(.center)
-                .opacity(shown == 0 ? 1 : 0)
+                .frame(width: width * 0.96)
+                .opacity(lit && !said ? 1 : 0)
+                /* read in the middle, then out of the way of what it was talking about */
+                .offset(y: said ? -0.18 * screen.height : 0)
+                .animation(.timingCurve(0.22, 0.7, 0.18, 1, duration: 0.95), value: said)
+                .animation(.easeInOut(duration: 0.8), value: lit)
 
-            /* Once the six are out, the gap between the two rows is the one clear space on
-               the stage, and that is where the page says how to go on. */
-            VStack(spacing: width * 0.030) {
-                row(rows[0])
-                Text("Tap to continue.")
-                    .webType(MG.display(23), lineHeight: 24.15, over: MG.uiDisplay(23))
-                    .tracking(-0.69)
-                    .foregroundStyle(Lacquer.warm)
-                    .opacity(all ? 1 : 0)
-                row(rows[1])
-            }
-            .opacity(shown == 0 ? 0 : 1)
-        }
-        .frame(width: width)
-        .task {
-            for i in 0...groups.count {
-                try? await Task.sleep(for: .milliseconds(i == 0 ? 1900 : 700))
-                withAnimation(.spring(duration: 0.45)) { shown = i + 1 }
-            }
-        }
-        .contentShape(Rectangle())
-        .onTapGesture { if all { done() } }
-    }
+            Text("Tap to continue.")
+                .webType(MG.display(29), lineHeight: 31.9, over: MG.uiDisplay(29))
+                .tracking(-0.69)
+                .foregroundStyle(Lacquer.warm)
+                .opacity(settled ? 1 : 0)
+                .animation(.easeInOut(duration: 0.7).delay(0.5), value: settled)
 
-    /* one row of kinds, stood the page's own air apart */
-    private func row(_ idx: [Int]) -> some View {
-        HStack(spacing: width * 0.026) {
-            ForEach(idx, id: \.self) { i in
-                VStack(spacing: 6) {
-                    HStack(spacing: 3) {
-                        ForEach(Array(groups[i].tiles.enumerated()), id: \.offset) { _, face in
+            ForEach(Array(groups.enumerated()), id: \.offset) { i, group in
+                let here = i < arrived, out = i < parked
+                VStack(spacing: 0) {
+                    HStack(spacing: 4) {
+                        ForEach(Array(group.tiles.enumerated()), id: \.offset) { _, face in
                             TileView(tile: Tiles.faces.firstIndex(of: face),
-                                     width: width * 0.037, shadow: 4)
+                                     width: tile, shadow: 7)
                         }
                     }
-                    Text(groups[i].cap)
-                        .eyebrow(size: 10.5, tracking: 0.12)
+                    Text(group.cap).eyebrow(size: 12, tracking: 0.14)
                         .foregroundStyle(Lacquer.gold)
+                        .padding(.top, tile * 0.22)
                 }
-                .opacity(i < shown ? 1 : 0)
-                .scaleEffect(i < shown ? 1 : 0.86)
+                .scaleEffect(out ? park : (here ? 1 : 0.8))
+                .opacity(here ? (out && !settled ? 0.74 : 1) : 0)
+                .offset(x: out ? dx(i) : 0,
+                        y: (out ? (i < 3 ? -dy : dy) : 0) + (settled ? 0 : stageHeight * 0.06))
+                .animation(.timingCurve(0.22, 0.7, 0.18, 1, duration: 1.05), value: arrived)
+                .animation(.timingCurve(0.22, 0.7, 0.18, 1, duration: 1.05), value: parked)
+                .animation(.timingCurve(0.22, 0.7, 0.18, 1, duration: 1.05), value: settled)
             }
         }
+        .frame(width: width, height: stageHeight)
+        .task { await run() }
+        .contentShape(Rectangle())
+        .onTapGesture { if settled { done() } }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(line)
+        .accessibilityHint(settled ? "Tap to continue." : "")
+    }
+
+    /* The page's own clock, to the millisecond. A kind steps aside, and only when it is
+       clear does the next one land: the move itself takes 1.05s, so 900ms between the
+       two leaves it all but arrived. The line has the screen to itself until 2.7s, so
+       the tiles are never coming in over the top of it. */
+    private func run() async {
+        func at(_ ms: Int, _ go: @MainActor () -> Void) async {
+            try? await Task.sleep(for: .milliseconds(ms))
+            guard !Task.isCancelled else { return }
+            await MainActor.run(body: go)
+        }
+        await at(60) { lit = true }
+        await at(1840) { said = true }
+        for i in 0..<groups.count {
+            await at(i == 0 ? 800 : 900) { arrived = i + 1 }
+            await at(1400) { parked = i + 1 }
+        }
+        await at(600) { settled = true }
     }
 }
 
@@ -304,8 +574,8 @@ struct TaskView: View {
     var body: some View {
         VStack(alignment: .center, spacing: 0) {
             Text(task.prompt)
-                .font(MG.mono(10.488))
-                .tracking(0.944)
+                .font(MG.mono(15.5))
+                .tracking(1.125)
                 .textCase(.uppercase)
                 .foregroundStyle(Lacquer.ask)
                 .fixedSize(horizontal: false, vertical: true)
@@ -353,19 +623,22 @@ struct TaskView: View {
                 sortTask(row: row, bins: bins, note: note, wrong: wrong)
             }
         }
-        .frame(width: width, alignment: .leading)
+        .frame(width: width, alignment: .center)
     }
 
     private func tiles(_ row: [String], tap: @escaping (Int) -> Void,
                       lit: @escaping (Int) -> Bool) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: tile), spacing: 6)],
-                  alignment: .center, spacing: 8) {
+        /* Centred, and wrapping when it must. An adaptive grid fills the width with
+           columns and then fills those from the left, which left a short run of tiles
+           against the left edge with the rest of the screen empty beside it. */
+        FlowRow(spacing: row.count > 9 ? max(3, 0.005 * width) : 7.9) {
             ForEach(Array(row.enumerated()), id: \.offset) { i, face in
                 Button { tap(i) } label: {
                     TileView(tile: Tiles.faces.firstIndex(of: face), width: tile,
                              lifted: lit(i), ring: lit(i) ? .solid : .none, shadow: 3)
                 }
                 .buttonStyle(.plain)
+                .modifier(Deal(delay: Double(i) * 0.035))
             }
         }
         .padding(.bottom, 10)
@@ -377,7 +650,7 @@ struct TaskView: View {
             ForEach(Array(options.enumerated()), id: \.offset) { i, option in
                 Button { tap(i) } label: {
                     Text(option)
-                        .webType(MG.display(16), lineHeight: 20.8, over: MG.uiDisplay(16))
+                        .webType(MG.display(21), lineHeight: 27.3, over: MG.uiDisplay(21))
                         .padding(.vertical, 9)
                         .padding(.horizontal, 15)
                         .background(state.chosen == i && state.solved
@@ -398,8 +671,11 @@ struct TaskView: View {
     @ViewBuilder private func sortTask(row: [String], bins: [String],
                                        note: String, wrong: String) -> some View {
         let left = row.indices.filter { state.bins[$0] == nil }
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: tile), spacing: 6)],
-                  alignment: .center, spacing: 8) {
+        /* Centred, and wrapping when it must. An adaptive grid fills the width with
+           columns and then fills those from the left, which left a short run of tiles
+           against the left edge with the rest of the screen empty beside it. The tray
+           stands them close, as the page does, so all thirteen read along one line. */
+        FlowRow(spacing: max(3, 0.005 * width)) {
             ForEach(left, id: \.self) { i in
                 Button { state.held = state.held == i ? nil : i } label: {
                     TileView(tile: Tiles.faces.firstIndex(of: row[i]), width: tile,
@@ -435,6 +711,7 @@ struct TaskView: View {
                             ForEach(row.indices.filter { state.bins[$0] == b }, id: \.self) { i in
                                 TileView(tile: Tiles.faces.firstIndex(of: row[i]),
                                          width: tile * 0.66, shadow: 2)
+                                    .modifier(Deal(seconds: 0.32))
                             }
                         }
                         .frame(maxWidth: .infinity, minHeight: tile * 1.4)
@@ -445,7 +722,7 @@ struct TaskView: View {
                                                                 : Lacquer.choiceLine,
                                               style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
                         }
-                        Text(bin).eyebrow(size: 10.5, tracking: 0.12)
+                        Text(bin).eyebrow(size: 12, tracking: 0.14)
                     }
                     .foregroundStyle(Lacquer.choice)
                 }
@@ -458,12 +735,12 @@ struct TaskView: View {
     @ViewBuilder private func feedback(ok: String, bad: String) -> some View {
         if state.solved && !ok.isEmpty {
             Text(ok)
-                .webType(MG.display(13), lineHeight: 18.72, over: MG.uiDisplay(13))
+                .webType(MG.display(21), lineHeight: 30.2, over: MG.uiDisplay(21))
                 .foregroundStyle(Lacquer.gold)
                 .fixedSize(horizontal: false, vertical: true)
         } else if state.wrong && !bad.isEmpty {
             Text(bad)
-                .webType(MG.display(13), lineHeight: 18.72, over: MG.uiDisplay(13))
+                .webType(MG.display(21), lineHeight: 30.2, over: MG.uiDisplay(21))
                 .foregroundStyle(Lacquer.warm)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -474,31 +751,74 @@ struct TaskView: View {
 struct FlowRow: Layout {
     var spacing: CGFloat = 7
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? .infinity
-        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
-            if x > 0 && x + size.width > width { x = 0; y += rowHeight + spacing; rowHeight = 0 }
+    /* Against the room there is, not against nothing: a child that wraps its own words
+       reports one long line when asked for its ideal size, and the run then laid the
+       next one over the top of it. */
+    private func measure(_ view: LayoutSubview, width: CGFloat) -> CGSize {
+        view.sizeThatFits(ProposedViewSize(width: width.isFinite ? width : nil, height: nil))
+    }
+
+    /* Where the run breaks, worked out once so that measuring it and placing it cannot
+       disagree -- each line's subviews, how wide that line came out, and how tall. */
+    private func lines(_ subviews: Subviews, width: CGFloat)
+    -> [(range: Range<Int>, width: CGFloat, height: CGFloat)] {
+        var out: [(range: Range<Int>, width: CGFloat, height: CGFloat)] = []
+        var start = 0, x: CGFloat = 0, tall: CGFloat = 0
+        for (i, view) in subviews.enumerated() {
+            let size = measure(view, width: width)
+            /* A point of grace. A run that fits on one line is handed back its own
+               width, and the next pass then asks whether it fits in exactly that --
+               where a hair of rounding either way threw the last tile onto a line
+               of its own. */
+            if x > 0 && x + size.width > width + 1 {
+                out.append((range: start..<i, width: x - spacing, height: tall))
+                start = i; x = 0; tall = 0
+            }
             x += size.width + spacing
-            rowHeight = max(rowHeight, size.height)
+            tall = max(tall, size.height)
         }
-        /* inline-flex: a run that fits on one line is only as wide as it is */
-        let used = max(0, x - spacing)
-        return CGSize(width: y == 0 ? used : (proposal.width ?? used), height: y + rowHeight)
+        if start < subviews.count {
+            out.append((range: start..<subviews.count, width: x - spacing, height: tall))
+        }
+        return out
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = lines(subviews, width: proposal.width ?? .infinity)
+        let widest = rows.map(\.width).max() ?? 0
+        let tall = rows.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(0, rows.count - 1))
+        /* inline-flex: a run that fits on one line is only as wide as it is, which lets
+           whatever holds it put it in the middle */
+        return CGSize(width: rows.count == 1 ? widest : (proposal.width ?? widest), height: tall)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize,
                        subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
-            if x > bounds.minX && x + size.width > bounds.maxX {
-                x = bounds.minX; y += rowHeight + spacing; rowHeight = 0
+        var y = bounds.minY
+        for line in lines(subviews, width: bounds.width) {
+            /* the line stands in the middle of the width it was given, not against its
+               left edge -- a last line of two tiles under a full one is centred too */
+            var x = bounds.minX + (bounds.width - line.width) / 2
+            for i in line.range {
+                let size = measure(subviews[i], width: bounds.width)
+                subviews[i].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+                x += size.width + spacing
             }
-            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-            x += size.width + spacing
-            rowHeight = max(rowHeight, size.height)
+            y += line.height + spacing
         }
+    }
+}
+
+
+private extension View {
+    /// held at no height at all, and let out again on the same curve the tiles use
+    func folded(_ open: Bool) -> some View {
+        frame(height: open ? nil : 0, alignment: .top)
+            .clipped()
+            /* Out at once, in on the curve. Folding away over four-tenths of a second
+               held the last lesson's tiles on screen, shrinking, while the next one's
+               line was already written over them. */
+            .animation(open ? .timingCurve(0.2, 0.75, 0.2, 1, duration: 0.42) : nil,
+                       value: open)
     }
 }

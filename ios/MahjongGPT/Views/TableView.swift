@@ -3,6 +3,12 @@ import SwiftUI
 struct TableView: View {
     @Environment(Table.self) private var table
     @Binding var settingsOpen: Bool
+    /// how far the glass goes on below this view: the home indicator's own strip
+    var floor: CGFloat = 0
+    /* The felt gets what the words under it do not need, so the budget is measured
+       against the reader's own type size rather than against the figures the page
+       happens to use. Turn Larger Text up and the table gives ground to the advice. */
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var reviewOpen = false
 
     var body: some View {
@@ -13,17 +19,61 @@ struct TableView: View {
                    buttons -- the portrait flow -- leaves the board boxed into the short height
                    and the wide sides empty. Here the board fills the height on the left and the
                    line and buttons stand in a column beside it, so the width is the game's. */
-                let side = max(0, min(h - 32, w * 0.58))
-                let panel = min(max(0, w - side - 64), 460)
-                HStack(spacing: 28) {
+                /* The page reads down: the felt, then the coach's line, then the status
+                   under it. Beside the felt the advice had a column a few words wide and
+                   the two sat apart; underneath, it reads at a proper measure. What the
+                   felt gives up in height it takes back from its own margin. */
+                let measure = w - 32
+                /* The felt, a line of advice, and one row under it -- the lot standing in
+                   the middle with room at either end. Run from the top edge the board's
+                   own far wall went off the screen and the status line fell past the
+                   bottom of it. The board is placed off the one-line case so it does not
+                   shift when the advice runs long; the second line grows downwards. */
+                let k = MG.scale(typeSize)
+                let quietBar = 24 * k         // the row with the status in it and nothing else
+                /* The advice runs to two lines when it names a second tile or a hand to
+                   aim at, and the slot holds the room for both whether or not this turn
+                   needs it. Reserving one line read as ten points saved and cost the
+                   whole thing: the stack came out taller than the glass, SwiftUI drew it
+                   compressed, and the status line ended up printed across the foot of
+                   the coach's card. Room for the longest case, every turn. */
+                let coachH = 16 + 2 * 18.125 * k
+                let gap: CGFloat = 4
+                /* What the table keeps clear of the top: the very margin the bar in the
+                   corner stands on, so the felt's top rail and the bar's top edge run
+                   along one line rather than the felt sitting higher than everything
+                   else on the screen. The figure is the bar's own. */
+                let edge = min(w, h) * 0.045
+                /* and of the bottom -- but this height already stops short of the home
+                   indicator, so a small foot here reads as a good deal more on the glass.
+                   Buttons, when a claim puts any in the row, take the rest of it. */
+                let foot: CGFloat = 0
+                /* Sized off the quiet row. The row was held at the height the buttons need
+                   whether or not any were in it, and the table paid for that in every hand:
+                   it sat 10 points off the top edge and the sixteen spare points sat under
+                   the status doing nothing. The stack hangs from the top, so a row that
+                   does fill with buttons grows downwards into the margin below it and the
+                   table neither moves nor resizes. */
+                let side = max(0, min(h - edge - foot - coachH - 2 * gap - quietBar, w - 32))
+                let margin = edge
+                VStack(spacing: 0) {
                     board(side: side)
-                    VStack(spacing: 14) {
-                        coachLine(width: panel)
-                        actionBar(width: panel)
+                    if table.coach {
+                        coachLine(width: measure, floor: coachH).padding(.top, gap)
+                        actionBar(width: measure, tight: true).padding(.top, gap)
+                    } else {
+                        /* Nothing stands between the felt and the status with the coach
+                           switched off, and the status used to sit under the board's foot
+                           with the coach's empty room below it. It stands in the middle of
+                           what is left instead -- measured to the foot of the glass, which
+                           is further down than this height goes. */
+                        actionBar(width: measure, tight: true)
+                            .padding(.top, max(gap,
+                                (h + floor - edge - side - quietBar) / 2))
                     }
-                    .frame(width: panel)
                 }
-                .frame(width: w, height: h, alignment: .center)
+                .padding(.top, margin)
+                .frame(width: w, height: h, alignment: .top)
             } else {
                 /* --under:173px; --lift:28px; --table-w:min(100%,900px,100dvh - 173 - 28 - 36) */
                 let content = w - 32
@@ -89,19 +139,43 @@ struct TableView: View {
     private func compass(side S: CGFloat) -> some View {
         let box = S * Felt.compass
         return ZStack {
-            Circle()
-                .strokeBorder(Lacquer.compass.opacity(0.65), lineWidth: 1)
-                .frame(width: box * 0.63, height: box * 0.63)
+            Rose()
+                .stroke(Lacquer.compass.opacity(0.78), lineWidth: 1)
+                .frame(width: S * Felt.rose, height: S * Felt.rose)
             ForEach(0..<4, id: \.self) { p in
                 Text(Tiles.windMarks[table.wind(of: p)])
                     .font(.custom("Songti TC", fixedSize: S * Felt.compassType))
                     .foregroundStyle(table.seat == p ? Lacquer.compassLit : Lacquer.compass)
-                    .offset(y: box * 0.42)
+                    /* each wind 5% in from its own edge, as the page sets them */
+                    .offset(y: box * 0.334)
                     .rotationEffect(.degrees(Double(p) * -90))
             }
         }
         .frame(width: box, height: box)
         .animation(.easeInOut(duration: 0.25), value: table.seat)
+    }
+
+    /* An eight point rose, as the indicator on a table has: long points to the winds,
+       short ones between, inside two rings and around a small one. Straight from the
+       page's own drawing, which is set out in a box of 48. */
+    private struct Rose: Shape {
+        private static let d = [
+            "M32.91 15.09L29.58 23.51L24.49 18.42Z", "M32.91 32.91L24.49 29.58L29.58 24.49Z",
+            "M15.09 32.91L18.42 24.49L23.51 29.58Z", "M15.09 15.09L23.51 18.42L18.42 23.51Z",
+            "M24.00 2.50L28.03 20.11L19.97 20.11Z", "M45.50 24.00L27.89 28.03L27.89 19.97Z",
+            "M24.00 45.50L19.97 27.89L28.03 27.89Z", "M2.50 24.00L20.11 19.97L20.11 28.03Z",
+        ]
+        func path(in rect: CGRect) -> Path {
+            let k = min(rect.width, rect.height) / 48
+            var path = Path()
+            for r in [14.4, 12.6, 4.3] as [CGFloat] {
+                path.addEllipse(in: CGRect(x: rect.minX + (24 - r) * k,
+                                           y: rect.minY + (24 - r) * k,
+                                           width: 2 * r * k, height: 2 * r * k))
+            }
+            for d in Self.d { path.addPath(SVGPath(d: d, viewBox: 48).path(in: rect)) }
+            return path
+        }
     }
 
     /* A seat shows four discards at a time in four fixed places; the fifth takes the place
@@ -126,6 +200,26 @@ struct TableView: View {
             }
         }
         .padding(S * Felt.riverPad)
+        /* Where the tile would land. The page draws a gold line round your own river the
+           moment a tile leaves your hand, and round nothing else -- one continuous line,
+           no dashes, and round the row of four places rather than the whole quarter of
+           the felt that row sits in. A tile here is picked up rather than dragged, so the
+           box stands from the moment you choose one until you put it down. */
+        .overlay {
+            if p == 0 && table.choice >= 0 && table.phase == .player {
+                RoundedRectangle(cornerRadius: S * Felt.riverPad * 1.6)
+                    .strokeBorder(Lacquer.gold, lineWidth: 2)
+            }
+        }
+        .animation(.easeOut(duration: 0.16), value: table.choice)
+        /* and it is thrown by being put there: the box is the target, so a tile picked up
+           travels to where the discard lands rather than being tapped twice where it sits. */
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard p == 0, table.choice >= 0, table.phase == .player else { return }
+            table.playerDiscard(at: table.choice)
+            Haptics.tap()
+        }
         .rotationEffect(.degrees(Double(p) * -90))
         .position(centre)
     }
@@ -149,11 +243,18 @@ struct TableView: View {
            hand more than what is left, and melds and flowers can make a row longer still,
            so a row that does not fit is drawn smaller rather than over its neighbours. */
         let fit = Felt.fit(max(table.hands[p].count, open.count), side: S)
+        /* A seat with sets or flowers face up is two rows deep, and both rows were being
+           centred on the one distance -- so that seat's hand came to rest half a row
+           nearer the rail than the hand of a seat holding nothing, and the four seats sat
+           at two different depths. The hand is what should keep its place, so the extra
+           row is hung off it towards the middle of the felt. */
+        let deep = open.isEmpty ? 0 : (tile * Felt.aspect + S * Felt.rowGap) / 2
+        let d = inset + deep
         let centre: CGPoint = switch p {
-        case 0: CGPoint(x: S / 2, y: S - inset)
-        case 1: CGPoint(x: S - inset, y: S / 2)
-        case 2: CGPoint(x: S / 2, y: inset)
-        default: CGPoint(x: inset, y: S / 2)
+        case 0: CGPoint(x: S / 2, y: S - d)
+        case 1: CGPoint(x: S - d, y: S / 2)
+        case 2: CGPoint(x: S / 2, y: d)
+        default: CGPoint(x: d, y: S / 2)
         }
         /* What is open stands inside the hand, towards the middle of the felt. Outside it
            there is no room: the hand already sits a seat's width from the edge, and a
@@ -177,11 +278,20 @@ struct TableView: View {
     @ViewBuilder private func hand(_ p: Int, tile: CGFloat, gap: CGFloat) -> some View {
         if p == 0 {
             let pick = table.coach && table.phase == .player ? table.coachPick()?.tile : nil
+            /* The tab stands above the tile, so it is lifted by its own height rather
+               than by a fraction of the tile's width. An alignment guide looked like the
+               tidy way to say that and did nothing inside an overlay; the height is
+               knowable, so it is measured. */
+            let tabSize = max(7.5, min(10, tile * 0.42))
+            let tabLift = MG.monoBoldHeight(tabSize) + tile * 0.10 + 2
             HStack(spacing: gap) {
                 ForEach(Array(table.hands[0].enumerated()), id: \.offset) { i, n in
                     Button {
                         guard table.phase == .player else { return }
-                        if table.choice == i { table.playerDiscard(at: i); Haptics.tap() }
+                        /* Tapped again it goes back in the hand. Throwing it used to be a
+                           second tap in the same place, which left the gold box marking a
+                           spot nothing was ever done in. */
+                        if table.choice == i { table.choice = -1 }
                         else { table.choice = i }
                     } label: {
                         /* picked up: it lifts and takes a solid ring. Just drawn: the same
@@ -194,18 +304,34 @@ struct TableView: View {
                             .overlay(alignment: .top) {
                                 if i == table.newTileIndex && table.choice != i {
                                     Text("NEW")
-                                        .font(MG.monoBold(max(6, min(10, tile * 0.3))))
-                                        .padding(.horizontal, tile * 0.1)
-                                        .padding(.vertical, tile * 0.04)
+                                        /* One word on one line, standing clear above the
+                                           tile. Sized off the tile and held to its width,
+                                           it broke after the second letter and read NE
+                                           over W. It is a label, not a column. */
+                                        .font(MG.monoBold(tabSize))
+                                        .lineLimit(1)
+                                        .fixedSize()
+                                        .padding(.horizontal, tile * 0.14)
+                                        .padding(.vertical, tile * 0.05)
                                         .background(Lacquer.gold,
                                                     in: RoundedRectangle(cornerRadius: 3))
                                         .foregroundStyle(Color(red: 41/255, green: 35/255, blue: 20/255))
-                                        .offset(y: -tile * 0.33)
+                                        .offset(y: -tabLift)
                                 }
                             }
                     }
                     .buttonStyle(.plain)
                     .disabled(table.phase != .player)
+                    /* Picking a tile up and putting it in the box are two taps in two
+                       places, and the box is not a control VoiceOver can land on. The
+                       throw is offered here instead, on the tile itself. */
+                    .accessibilityAddTraits(table.choice == i ? .isSelected : [])
+                    .accessibilityAction(named: "Discard") {
+                        guard table.phase == .player else { return }
+                        table.choice = i
+                        table.playerDiscard(at: i)
+                        Haptics.tap()
+                    }
                 }
             }
         } else {
@@ -219,9 +345,11 @@ struct TableView: View {
 
     // MARK: - the line under the table, and the bar under that
 
-    @ViewBuilder private func coachLine(width: CGFloat) -> some View {
+    @ViewBuilder private func coachLine(width: CGFloat, floor: CGFloat = 59) -> some View {
         /* The slot holds the room so the board does not move when the advice runs to two
-           lines; the box inside it hugs whatever is said. */
+           lines; the box inside it hugs whatever is said. A floor, not a ceiling -- set
+           as a fixed height, a narrow column of advice grew straight through the status
+           line underneath it. */
         VStack(spacing: 0) {
             if let (lead, rest) = table.coachLine() {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -246,39 +374,70 @@ struct TableView: View {
                         .strokeBorder(Lacquer.tipLine)
                 }
             }
-            Spacer(minLength: 0)
-        }
-        .frame(width: width, height: 59, alignment: .top)
-    }
-
-    private func actionBar(width: CGFloat) -> some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                if table.phase == .offer, let offer = table.offer {
-                    ForEach(offer.options) { option in
-                        pill(option.name) { table.claim(option); Haptics.tap() }
-                    }
-                    pill("Pass", ghost: true) { table.pass() }
-                }
-                if table.canDeclareWin { pill("Win") { table.declareSelfDraw() } }
-                if table.phase == .ended {
-                    if table.match.winner == nil {
-                        pill("Next hand") { Sound.wash(); table.nextHand() }
-                    } else {
-                        pill("New match") { table.newMatch() }
-                    }
-                    pill("Review", ghost: true) { reviewOpen = true }
-                }
-            }
-            Text(table.statusLine)
-                .webType(MG.mono(13), lineHeight: 19.5, over: MG.uiMono(13))
-                .tracking(0.26)
-                .foregroundStyle(Lacquer.status)
-                .multilineTextAlignment(.center)
-                .frame(width: width)
+            /* Only where the slot has room to hold. Across the screen the slot hugs
+               what is said, and a spacer there took every point the felt had not
+               used and pushed the row below it onto the bottom edge -- which is
+               where the status sat whenever the coach was switched off. */
+            if floor > 0 { Spacer(minLength: 0) }
         }
         .frame(width: width)
-        .frame(minHeight: 89, alignment: .top)
+        .frame(minHeight: floor, alignment: .top)
+    }
+
+    @ViewBuilder private func actionBar(width: CGFloat, tight: Bool = false) -> some View {
+        if tight {
+            /* Across the screen the buttons and the status share one row of a set
+               height: a claim offered used to add a row, and the status went off the
+               bottom edge with it. */
+            HStack(spacing: 12) {
+                Spacer(minLength: 0)
+                pills
+                status.lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+            }
+            .frame(width: width, height: hasPills ? 40 : 24)
+        } else {
+            VStack(spacing: 8) {
+                pills
+                status.frame(width: width)
+            }
+            .frame(width: width)
+            .frame(minHeight: 89, alignment: .top)
+        }
+    }
+
+    /// whether that row has any buttons in it this moment
+    private var hasPills: Bool {
+        table.phase == .offer || table.canDeclareWin || table.phase == .ended
+    }
+
+    /// whatever the table is asking for right now, and nothing when it asks nothing
+    private var pills: some View {
+        HStack(spacing: 8) {
+            if table.phase == .offer, let offer = table.offer {
+                ForEach(offer.options) { option in
+                    pill(option.name) { table.claim(option); Haptics.tap() }
+                }
+                pill("Pass", ghost: true) { table.pass() }
+            }
+            if table.canDeclareWin { pill("Win") { table.declareSelfDraw() } }
+            if table.phase == .ended {
+                if table.match.winner == nil {
+                    pill("Next hand") { table.nextHand() }
+                } else {
+                    pill("New match") { table.newMatch() }
+                }
+                pill("Review", ghost: true) { reviewOpen = true }
+            }
+        }
+    }
+
+    private var status: some View {
+        Text(table.statusLine)
+            .webType(MG.mono(13), lineHeight: 19.5, over: MG.uiMono(13))
+            .tracking(0.26)
+            .foregroundStyle(Lacquer.status)
+            .multilineTextAlignment(.center)
     }
 
     private func pill(_ title: String, ghost: Bool = false, action: @escaping () -> Void) -> some View {

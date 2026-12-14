@@ -57,24 +57,54 @@ struct RootView: View {
                from the glass. The words keep `edge`; only the bar comes out to here. */
             let near = min(full.width, full.height) * 0.045
             let w = full.width - edge.leading - edge.trailing
+            /* What a page of words gets. The felt is a square and wants the writing
+               area; a lesson and an answer are lines of text and want the glass. They
+               run out to the same margin the bar in the corner stands on, which on a
+               phone held sideways is some forty points a line either side. */
+            let wide = full.width - 2 * near
             let h = full.height - edge.top - edge.bottom
+            /* The glass, and where the inset content's middle falls on it. The reader is
+               laid out inside the safe area, so what it calls the whole screen already
+               stops short of the edges; the hero needs the rest of it to swim off. */
+            let glass = CGSize(width: full.width + geo.safeAreaInsets.leading
+                                      + geo.safeAreaInsets.trailing,
+                               height: full.height + geo.safeAreaInsets.top
+                                      + geo.safeAreaInsets.bottom)
+            let heart = CGPoint(x: geo.safeAreaInsets.leading + edge.leading + w / 2,
+                                y: geo.safeAreaInsets.top + edge.top + h / 2)
             ZStack(alignment: .topTrailing) {
                 /* The hero stands on the flat lacquer; everything else has the grain
                    over it, exactly as the two stylesheets have it. The ground is not
                    inset -- only the things standing on it are. */
                 Color.clear.lacquerGround(grain: screen != .home)
 
-                ZStack(alignment: .topTrailing) {
-                    switch screen {
-                    case .home: HeroView(width: w, height: h)
-                    case .play: TableView(settingsOpen: $settingsOpen)
-                    case .learn: LearnView(state: $learn, width: w)
-                    case .chat: ChatView(state: $chat, width: w, floor: edge.bottom)
+                /* The hero is not inset: a stage that stopped at the writing area
+                   left a red band down each side for the dragon to turn inside. */
+                if screen == .home {
+                    HeroView(width: w, height: h, glass: glass, heart: heart, hold: opening)
+                        .frame(width: w, height: h)
+                        .padding(edge)
+                } else if screen == .play {
+                    /* The felt is not inset either. Standing it in the writing area left
+                       it too narrow to be both centred and worth looking at: the board
+                       and the coach's line had to share 626 points where there are 750. */
+                    TableView(settingsOpen: $settingsOpen, floor: geo.safeAreaInsets.bottom)
+                        .frame(width: full.width, height: full.height)
+                        .dynamicTypeSize(...MG.largestAtTable)
+                } else {
+                    ZStack(alignment: .topTrailing) {
+                        switch screen {
+                        case .home, .play: EmptyView()
+                        case .learn: LearnView(state: $learn, onPlay: { screen = .play },
+                                                   width: wide, screen: glass)
+                        case .chat: ChatView(state: $chat, width: wide, floor: edge.bottom)
+                        }
                     }
-
+                    .frame(width: wide, height: h)
+                    /// the top and foot keep the writing margin; the sides do not
+                    .padding(EdgeInsets(top: edge.top, leading: 0,
+                                        bottom: edge.bottom, trailing: 0))
                 }
-                .frame(width: w, height: h)
-                .padding(edge)
 
                 /* Out here rather than inside the inset content, so it sits where the
                    corner is rather than where the writing starts. */
@@ -104,7 +134,14 @@ struct RootView: View {
            the keyboard's height itself. This has to sit outside the reader, which is
            where the avoidance is applied. */
         .ignoresSafeArea(.keyboard)
+        /* How far Larger Text is let run. Every size up to here the app lays out; past
+           it the felt would be smaller than the tiles standing on it, so it holds. The
+           ceiling is well over the 200% a reader is entitled to. */
+        .dynamicTypeSize(...MG.largestType)
         .onAppear { Sound.load(); soundLevel = Sound.level }
+        .onReceive(NotificationCenter.default.publisher(for: Sound.changed)) { _ in
+            soundLevel = Sound.level
+        }
         /* the menu always opens on its list, however it was left */
         .onChange(of: menuOpen) { _, open in if !open { menuSettings = false } }
         /* Signed in, the row is read once on the way in -- and the moment it puts
@@ -124,26 +161,29 @@ struct RootView: View {
 
     // MARK: - the bar in the corner
 
-    private enum BarButton { case sound, settings, back, on, again, menu }
+    private enum BarButton { case sound, settings, back, on, again, restart, menu }
 
     /* One bar in the corner holding the menu and whatever the screen in front needs.
        44pt buttons in a white box with an 8pt corner, as the site has it. */
     private var topBar: some View {
-        var buttons: [BarButton] = [.sound]
-        if screen == .play { buttons.append(.settings) }
-        if screen == .learn { buttons += [.back, .on] }
+        /* Sound belongs to the game, which is the only screen that makes any. The
+           school starts over instead, and the chat has only its own fresh start. */
+        var buttons: [BarButton] = []
+        if screen == .play { buttons += [.sound, .settings] }
+        if screen == .learn { buttons += [.restart, .back, .on] }
         if screen == .chat { buttons.append(.again) }
         buttons.append(.menu)
         return bar(buttons) { which in
             switch which {
             case .sound:
-                Sound.level = (Sound.level + 1) % 3
+                Sound.step()
                 soundLevel = Sound.level
                 Sound.clack()
             case .settings: settingsOpen = true
             case .back: learn.back()
             case .on: learn.on()
             case .again: chat.reset()
+            case .restart: learn.restart()
             case .menu: menuOpen = true
             }
         }
@@ -176,6 +216,7 @@ struct RootView: View {
         case .back: Glyph(paths: Icon.back, size: size)
         case .on: Glyph(paths: Icon.on, size: size)
         case .again: Glyph(paths: Icon.again, size: size)
+        case .restart: Glyph(paths: Icon.again, size: size)
         case .menu: Glyph(paths: Icon.menu, size: size)
         }
     }
@@ -187,6 +228,7 @@ struct RootView: View {
         case .back: "Previous lesson"
         case .on: "Next lesson"
         case .again: "Start a new chat"
+        case .restart: "Start the lessons again"
         case .menu: "Open menu"
         }
     }
@@ -198,7 +240,7 @@ struct RootView: View {
     private func opener(size: CGSize) -> some View {
         ZStack {
             Color.clear.lacquerGround(grain: false)
-            Glyph(paths: Icon.rotate, strokeWidth: 1.5, size: min(size.width, size.height) * 0.26)
+            Glyph(paths: Icon.rotate, strokeWidth: 1.1, size: min(size.width, size.height) * 0.26)
                 .foregroundStyle(.white)
         }
         .frame(width: size.width, height: size.height)
@@ -215,6 +257,9 @@ struct RootView: View {
             .lineLimit(1)
             .minimumScaleFactor(0.5)
             .foregroundStyle(.white)
+            /* line-height 1, which is what the page gives them. Left to the font's own
+               the words stood a fifth of their height apart for no reason. */
+            .frame(height: size, alignment: .center)
     }
 
     private func menu(width w: CGFloat, height h: CGFloat, edge: EdgeInsets) -> some View {
@@ -232,7 +277,7 @@ struct RootView: View {
                 if menuSettings {
                     AccountBlock(back: { menuSettings = false })
                 } else {
-                    VStack(alignment: .leading, spacing: h * 0.022) {
+                    VStack(alignment: .leading, spacing: w * 0.012) {   // gap: 1.2vw
                         ForEach(Screen.allCases, id: \.self) { item in
                             link(item.title, size: size) {
                                 screen = item
@@ -268,13 +313,30 @@ struct RootView: View {
 /* The hero: the name, nothing else. 23.3vw of Instrument Serif on two lines, with the
    gold dragon swimming across the join. */
 struct HeroView: View {
+    /// what the wordmark is sized from -- the same inset width the other screens use
     let width: CGFloat
     let height: CGFloat
+    /// the glass itself, which the dragon swims to the edge of
+    let glass: CGSize
+    /// where the middle of this view falls on that glass
+    let heart: CGPoint
+    /* True while the turn-your-phone screen is still over this one. The letters rise
+       once, and behind it nobody would see them do it. */
+    var hold = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// the letters as a picture, for the scene to hold the dragon behind them
     @State private var mask: String?
+    /// the letters are below the line until this turns over, and then they rise
+    @State private var risen = false
 
     private var size: CGFloat { width * 0.233 }
+
+    /* How far the glass's middle is from this view's. The hero is laid out inside the
+       safe area like every other screen, so a stage that only filled it stopped short of
+       the glass and left a red band down each side with the dragon turning inside it. */
+    private var drift: CGSize {
+        CGSize(width: glass.width / 2 - heart.x, height: glass.height / 2 - heart.y)
+    }
 
     var body: some View {
         ZStack {
@@ -286,32 +348,40 @@ struct HeroView: View {
                stylesheet does with it. */
             if !reduceMotion {
                 DragonStage(mask: mask)
-                    .frame(width: width, height: height)
+                    .frame(width: glass.width, height: glass.height)
+                    .offset(x: drift.width, y: drift.height)
                     .allowsHitTesting(false)
             }
         }
         .frame(width: width, height: height)
         .accessibilityElement()
         .accessibilityLabel("MahjongGPT")
-        .task(id: "\(width)x\(height)") { mask = letters() }
+        .task(id: "\(glass.width)x\(glass.height)x\(width)") { mask = letters() }
+        .onAppear { if !hold { risen = true } }
+        .onChange(of: hold) { _, still in if !still { risen = true } }
     }
 
     private func wordmark(flat: Bool) -> some View {
         VStack(spacing: 0) {
-            line("MAHJONG", size: size, flat: flat)
-            line("GPT", size: size, flat: flat)
+            line("MAHJONG", size: size, from: 0, flat: flat)
+            line("GPT", size: size, from: 7, flat: flat)
         }
     }
 
     /* The scene cannot see the wordmark -- on the site because the letters are in the
        page outside its frame, here because they are not in a page at all. Either way it
        is handed a picture of them: white where a letter is, nothing elsewhere, at the
-       size and place they are actually drawn. Rendering the very view that is on screen
-       is what keeps the two in step; measuring the type twice would not. The shadows are
-       left off, or their soft edge would be read as more letter than there is. */
+       size and place they are actually drawn on the glass, since that is the canvas the
+       scene lays it over. Rendering the very view that is on screen is what keeps the two
+       in step; measuring the type twice would not. The shadows are left off, or their
+       soft edge would be read as more letter than there is. */
     @MainActor private func letters() -> String? {
-        let render = ImageRenderer(content: wordmark(flat: true)
-            .frame(width: width, height: height))
+        let page = ZStack {
+            Color.clear
+            wordmark(flat: true).position(x: heart.x, y: heart.y)
+        }
+        .frame(width: glass.width, height: glass.height)
+        let render = ImageRenderer(content: page)
         render.scale = min(UIScreen.main.scale, 2)   // the page caps its own at 2 as well
         render.isOpaque = false
         guard let png = render.uiImage?.pngData() else { return nil }
@@ -321,10 +391,18 @@ struct HeroView: View {
     /* The page sets the name a letter at a time, which throws away the font's own kerning,
        and then hands four pairs the space back by hand. Setting it the same way here is
        what makes the two wordmarks the same width to the pixel. */
-    private static let kern: [String: CGFloat] = ["MA": 0.063, "AH": 0.058, "HJ": 0.03, "PT": 0.02]
+    /* The page's own pairs, but for PT, which it sets at 0.02. Against the -0.045
+       tracking that leaves the T's arm over the bowl of the P at this size. */
+    private static let kern: [String: CGFloat] = ["MA": 0.063, "AH": 0.058, "HJ": 0.03, "PT": 0.085]
 
-    private func line(_ word: String, size: CGFloat, flat: Bool = false) -> some View {
+    /* The page's own figures: the first letter waits 0.15s, each next one 45ms behind the
+       last, and every one of them takes 0.9s to come up. The two words are one run of ten,
+       which is why GPT is counted from seven rather than starting again. */
+    private static let riseFrom = 0.15, riseStep = 0.045, riseDur = 0.9
+
+    private func line(_ word: String, size: CGFloat, from: Int, flat: Bool = false) -> some View {
         let letters = Array(word)
+        let up = flat || risen
         return HStack(spacing: 0) {
             ForEach(Array(letters.enumerated()), id: \.offset) { i, ch in
                 Text(String(ch))
@@ -332,10 +410,26 @@ struct HeroView: View {
                     .tracking(-0.045 * size)
                     .padding(.leading, i == 0 ? 0
                              : (Self.kern[String(letters[i - 1]) + String(ch)] ?? 0) * size)
+                    /* each letter starts a line and a tenth below where it belongs */
+                    .offset(y: up ? 0 : size * 1.1)
+                    .opacity(up ? 1 : 0)
+                    .animation(flat ? nil
+                               : .timingCurve(0.16, 1, 0.3, 1, duration: Self.riseDur)
+                                   .delay(Self.riseFrom + Double(from + i) * Self.riseStep),
+                               value: risen)
             }
         }
         .foregroundStyle(.white)
         .frame(height: size * 0.98, alignment: .center)
+        /* What hides a letter until it has risen into the line. The box is let out on
+           every side bar the one that matters, because the word's shadow falls 10 below
+           it with a 13 blur and a clip on the line itself would cut that off square. */
+        .mask {
+            Rectangle()
+                .padding(.top, -size * 0.5)
+                .padding(.horizontal, -size * 0.5)
+                .padding(.bottom, -48)
+        }
         .shadow(color: flat ? .clear : Color(red: 32/255, green: 2/255, blue: 0).opacity(0.42),
                 radius: 13, y: 10)
         .shadow(color: flat ? .clear : Color(red: 32/255, green: 2/255, blue: 0).opacity(0.3),

@@ -14,7 +14,13 @@ struct SettingsCard: View {
                 .ignoresSafeArea()
                 .onTapGesture(perform: close)
 
-            VStack(alignment: .leading, spacing: 12) {
+            /* The card scrolls when it is taller than the glass. It never was at the
+               sizes the page uses, so it was laid out as a block -- and with Larger
+               Text turned up the Difficulty row went off the top and the button that
+               starts a match went off the bottom, with no way to reach either. */
+            GeometryReader { geo in
+              ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
                 row("Difficulty") {
                     Picker("", selection: $table.settings.level) {
                         ForEach(Level.allCases, id: \.self) { Text($0.label).tag($0) }
@@ -62,28 +68,54 @@ struct SettingsCard: View {
                 }
                 .padding(.top, 4)
             }
-            .padding(22)
-            .frame(maxWidth: 420)
-            .background(Color(red: 122/255, green: 3/255, blue: 0),
-                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color(red: 1, green: 0.878, blue: 0.796).opacity(0.33))
+                .padding(22)
+                .frame(maxWidth: 420)
+                .background(Color(red: 122/255, green: 3/255, blue: 0),
+                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(Color(red: 1, green: 0.878, blue: 0.796).opacity(0.33))
+                }
+                .shadow(color: Color(red: 29/255, green: 3/255, blue: 0).opacity(0.48),
+                        radius: 25, y: 18)
+                /* The card keeps its own taps. The scroll view that holds it covers the
+                   scrim behind, so without this the room beside the card stopped
+                   closing the panel -- and with the close gesture alone, a tap on the
+                   card's own words closed it too. */
+                .onTapGesture { }
+                .padding(.horizontal, 36)
+                .padding(.vertical, 12)
+                /// centred while it fits, and run from the top only once it does not
+                .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .center)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: close)
+              }
+              .scrollBounceBehavior(.basedOnSize)
+              .scrollIndicators(.hidden)
             }
-            .shadow(color: Color(red: 29/255, green: 3/255, blue: 0).opacity(0.48), radius: 25, y: 18)
-            .padding(.horizontal, 36)
         }
     }
 
     private func row<Content: View>(_ title: String, @ViewBuilder control: () -> Content) -> some View {
-        HStack(spacing: 14) {
-            Text(title).font(MG.mono(11.7)).foregroundStyle(Lacquer.cream)
-            Spacer(minLength: 0)
-            control()
-                .pickerStyle(.menu)
-                .tint(Lacquer.gold)
-                .font(MG.mono(11.7))
-                .fixedSize()
+        let name = Text(title).font(MG.mono(11.7)).foregroundStyle(Lacquer.cream)
+        let picker = control()
+            .pickerStyle(.menu)
+            .tint(Lacquer.gold)
+            .font(MG.mono(11.7))
+            .fixedSize()
+        /* Side by side while there is room for both, and the label over its control
+           once there is not. Held in a row at every size, "Difficulty" was broken
+           across two lines in the middle of the word. */
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) {
+                name.fixedSize()
+                Spacer(minLength: 0)
+                picker
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                name.fixedSize()
+                picker
+            }
         }
     }
 }

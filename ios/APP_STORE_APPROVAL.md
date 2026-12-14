@@ -1,134 +1,386 @@
 # App Store submission audit — MahjongGPT
 
-Audited 2026-12-12 · 0 HARD BLOCK · 0 LIKELY REJECTION (code) · 5 manual items
-Guidelines current as of this date — re-verify at
-https://developer.apple.com/app-store/review/guidelines/
+Audited 14 December 2026 · **0 HARD BLOCK · 0 LIKELY REJECTION · 6 RISK FLAG**
+Planned: paid app, $2.99 one-time, no in-app purchases.
 
-Scope: iPhone-only (`TARGETED_DEVICE_FAMILY = 1`), deployment target iOS 17,
-built with Xcode 26.6 / iOS 26 SDK. Bundle id `com.mahjonggpt.MahjongGPT`,
-version 1.0 (1).
-
----
-
-## Live reviewer tests performed (iPhone 17 Pro simulator, clean device)
-
-| Test | Result |
-|---|---|
-| Release build compiles | **pass** |
-| `builtin-validationUtility -validate-for-store` | **pass** |
-| Erase device → install → cold launch | **pass**, pid alive, UI rendered |
-| Terminate → relaunch (stability + persistence) | **pass**, no crash |
-| Dark appearance render | **pass** (fixed red brand theme by design) |
-| Crash reports after full session | **none** |
-| Engine checks (Swift `Checks` target) | **26/26 pass** |
-| Scoring suite (`test-scoring.mjs`) | **27/27 pass** |
-| Coach suite (`test-coach.mjs`) | **pass** |
-| iOS ↔ web engine key parity (`test-sync.mjs`) | **pass** |
-
-Not performed here: tap-through of every screen. The sandbox has no Simulator
-GUI-automation bridge (`idb` absent, System Events blocked), so interactive
-navigation must be driven by a human in the open Simulator or by an added
-XCUITest target. All non-interactive reviewer checks above did run.
+Apple's dated requirements were re-checked against
+<https://developer.apple.com/news/upcoming-requirements/> on the day of the audit,
+because the checklist this came from was only verified to Q4 2026. Nothing new
+lands after 9 September 2026, and this build meets both current SDK rules: built
+with Xcode 26.6 / iOS 26.5 SDK (minimum since 28 April 2026), deployment target
+17.0 (minimum iOS 13 since 9 September 2026).
 
 ---
 
 ## HARD BLOCK
+
 None found.
 
-Note — the automated scan raised one (ITMS-90683, microphone purpose string).
-**Refuted:** `Engine/Sound.swift` synthesises tile clacks with `AVAudioEngine` /
-`AVAudioPlayerNode` on an `.ambient` (playback-only) session. No
-`AVAudioRecorder`, no `requestRecordPermission`, no input node — the microphone
-is never touched, so no `NSMicrophoneUsageDescription` is required.
+The automated scan raised two, and both are false positives — recorded here so
+they are not re-raised on the next run:
+
+- **NSCameraUsageDescription "missing".** The match is the word `camera` inside
+  `MahjongGPT/Resources/dragon/three.module.js` and `addons/loaders/GLTFLoader.js`
+  — three.js's 3D scene camera, not the device camera. There is no
+  `AVCaptureDevice` or `UIImagePickerController` anywhere in the Swift sources.
+- **NSMicrophoneUsageDescription "missing".** The match is `AVAudioSession` in
+  `MahjongGPT/Engine/Sound.swift`, `watchDevice()`. The session is configured
+  `.playback` with `.mixWithOthers` — output only, and to read `outputVolume`. No
+  `inputNode`, no `AVAudioRecorder`, no `requestRecordPermission`. Playback-only
+  audio does not require the microphone purpose string.
 
 ## LIKELY REJECTION
-None found in code.
 
-Two scan findings were refuted:
-- **1.2 UGC moderation (report/block/filter).** The in-app "chat" is the
-  on-device `Coach` engine, not an LLM and not user-to-user. No user-generated
-  content exists to moderate. Not applicable.
-- **5.1.1 forced login.** The app is fully playable signed-out; accounts are
-  optional and currently dark (`Account.configured == false`). Content is
-  reachable without an account.
+None found.
+
+Three the scan raised, and why each does not apply:
+
+- **1.2 user-generated content with no reporting or blocking.** `ChatView.swift`
+  looks like a chat surface but carries no UGC: answers come from a local
+  keyword table in `Content/Book.swift`, there is no network call in the file,
+  and nothing a player types reaches another player. Nothing is published, so
+  there is nothing to report or moderate.
+- **2.1 non-production endpoints.** Both matches are URLs inside source comments
+  in the bundled `three.module.js`. Nothing resolves them at runtime.
+- **5.1.1(i) no in-app privacy policy link.** Required of data-collecting apps.
+  This build collects nothing (below). A policy URL is still required in App
+  Store Connect — see SUBMISSION ARTIFACTS.
+
+## FIXED DURING THIS AUDIT
+
+### The privacy manifest declared data the app never collects — 5.1.1
+
+**Was:** `MahjongGPT/PrivacyInfo.xcprivacy` declared
+`NSPrivacyCollectedDataTypeEmailAddress` and
+`NSPrivacyCollectedDataTypeGameplayContent`, both linked to the user.
+
+**Why it matters:** App Privacy labels in App Store Connect have to match the
+manifest and the real data flows. Declaring collection that does not happen puts
+"Data Linked to You" on an app that sends nothing, and a reviewer comparing the
+two can read the mismatch as an inaccurate disclosure.
+
+**Evidence it does not happen:** `Engine/Account.swift:79-81` —
+`static let project = ""` and `static let publishable = ""`, so
+`Account.configured` is `false`. The sign-in panel is gated on it
+(`Views/RootView.swift`) and so is every request path (`Account.swift:102`). The
+only other `URLSession` use, `Views/DragonStage.swift:79`, loads
+`DragonFiles.scheme://dragon/hero.html` — a custom scheme served from the app
+bundle, not the network.
+
+**Fix applied:** `NSPrivacyCollectedDataTypes` is now an empty array. The
+required-reason declaration for `UserDefaults` (`CA92.1`) stays, because
+`LearnView`, `Table`, `Sound` and `Account` all use it.
+
+**Guard added:** `Checks/run.sh` now fails if `Account.project` is non-empty
+while the manifest declares nothing collected, or the reverse. Tested both ways.
+
+**Corresponding App Privacy answer:** **Data Not Collected.**
 
 ## RISK FLAG
-All remaining flags are **App Store Connect / backend**, not code:
 
-1. **Privacy policy URL (5.1.1(i))** — required because sign-in collects an email
-   address. Must be a live public URL, and linked in-app, *once accounts ship*.
-   Dark in a local-only v1.
-2. **Demo credentials (2.1)** — only if accounts ship: App Review Information →
-   Sign-in required must carry a working permanent account reaching every
-   feature. A reviewer who cannot sign in rejects under 2.1.
-3. **Support URL (1.5)** — live page with a real contact method.
-4. **Age-rating questionnaire** — answer under the 5-tier system. No gambling for
-   real money, no UGC → expected 4+.
-5. **Price tier = $2.99** — set in Pricing and Availability. A paid-upfront app
-   needs **no** StoreKit / in-app-purchase code (and this app has none — correct).
+### 1. "GPT" in the app name — 4.1(c) — **name kept, decided 14 December 2026**
 
-6. **`UIRequiresFullScreen` is deprecated as of iPadOS 26** — it still works, and
-   App Review *requires* it of an app that does not support all four orientations
-   (2.4.1), so it stays. Both devices are landscape-only by design. On iPhone that
-   never letterboxes: the app simply renders sideways however the phone is held.
-   On iPad, held in portrait, the system letterboxes the landscape window with
-   black bars above and below — verified on an iPad Pro 13-inch. Those bars are
-   the system's compatibility frame, outside the app's window, so nothing in the
-   app can colour them; it is the accepted cost of landscape-only here. Apps built
-   against the iOS 27 SDK lose the opt-out and are resized instead, so a later
-   version has to cope with a resizable window.
+**Decision:** the app ships as **MahjongGPT**. This section is kept as a record of
+the risk being carried deliberately, not as an open action.
 
-7. **The opening card runs on launch, not on sign-in** — five seconds of a
-   turn-your-screen glyph before the hero. Accounts are unconfigured in this
-   build, so launch is the only way in; if accounts ship, decide then whether the
-   card belongs after authentication instead.
+**Evidence:** `PRODUCT_BUNDLE_IDENTIFIER = com.mahjonggpt.MahjongGPT`, the wordmark
+on the home screen (`Views/RootView.swift:354`), the menu label "MAHJONG GPT"
+(`RootView.swift:11`), and the accessibility labels at `RootView.swift:235` and
+`:345`.
 
-## RESOLVED
+**The risk:** 4.1(c) bars using another developer's brand or product name in your
+app's name or icon without their approval, and OpenAI's brand guidelines ask
+developers not to put "GPT" in product, app or company names. Whether a reviewer
+reads "MahjongGPT" that way is Apple's judgement call. I could not find a primary
+Apple source or a confirmed rejection naming "GPT", so this is not a prediction.
 
-| Item | How |
-|---|---|
-| Export compliance (ITSAppUsesNonExemptEncryption) | **Fixed** — set to `NO` in both build configs; verified `false` in built Info.plist |
-| Account deletion (5.1.1(v)) | Verified — `deleteAccount()` → server RPC `/rest/v1/rpc/delete_account` |
-| Version identifiers (2.1) | Verified — `MARKETING_VERSION 1.0`, `CURRENT_PROJECT_VERSION 1` via build settings |
-| Terms of Use / EULA link (3.1.2) | N/A — no subscription/IAP; Apple standard EULA applies |
-| Required-reason API manifest (ITMS-91053) | Clean — UserDefaults declared (CA92.1) |
-| Third-party SDK manifests (ITMS-91061) | Clean — no listed SDKs |
-| App icon / launch (ITMS-90022) | Present |
-| Privacy manifest accuracy | Email + gameplay content, linked, not tracking — matches code |
+**What supports keeping it:** OpenAI's rights in the bare word are weak — the
+USPTO refused its standalone "GPT" application as merely descriptive, and
+secondary reporting says the EUIPO invalidated OpenAI's GPT marks in October
+2025. More usefully, **the app makes no AI claim anywhere.** A sweep of every
+string in `Content/` and `Views/` found no "AI", "artificial intelligence",
+"powered by", "language model", "ChatGPT" or "OpenAI"; the only occurrences of
+"GPT" are the app's own name. The ten rotating chat prompts in
+`Content/Book.swift:150` are all plain mahjong questions. So the name is not
+being used to imply a partnership or a capability, which is the thing 4.1(c) is
+aimed at.
 
-## SUBMISSION ARTIFACTS (live in App Store Connect, not code)
+**Keep it that way in the listing.** The name is the whole exposure, so do not
+widen it: no "AI", "GPT-powered", "ChatGPT" or "OpenAI" in the subtitle,
+keywords, description, screenshots or promotional text, and none of OpenAI's
+branding or colours anywhere near the icon. Describe the chat as a built-in
+mahjong reference rather than an assistant, which is also what it is.
 
-| Item | Status |
-|---|---|
-| Price tier $2.99 | **To set** in Pricing and Availability (console only) |
-| Privacy policy URL live + linked in-app | Needed only if accounts ship |
-| Support URL with contact method | Unverified — set before submitting |
-| Demo credentials | Needed only if accounts ship |
-| Age rating questionnaire | To answer (expected 4+) |
-| Screenshots match build | To upload (iPhone sizes only) |
-| Export compliance answered | Covered by Info.plist flag; TestFlight will not stall |
+**Contingency if it is rejected.** A name rejection is among the cheapest kinds
+to fix, but it is not instant here, because `CFBundleDisplayName` is generated
+from the target — a rename needs a new build, not just an App Store Connect edit.
+To make that a same-day turnaround rather than a week:
 
-## Open decision (gates two items above)
+1. Choose a fallback name now and keep it in your back pocket.
+2. On rejection, reply in Resolution Center first — fix-and-resubmit beats
+   arguing, and a reviewer who has already decided on 4.1(c) will not be talked
+   round.
+3. Change the display name and the App Store name, rebuild, upload.
+4. Leave `PRODUCT_BUNDLE_IDENTIFIER` alone. It is never shown to users and is
+   not reviewed for branding, and it is permanent once a build is uploaded.
 
-Accounts in v1, or local-only v1? `Account.project` / `Account.publishable` are
-empty and the Supabase migration (`supabase/migrations/…accounts.sql`) is not
-deployed. Local-only ships now with the account UI hidden; cloud sync can follow
-in 1.1.
+**Source:** <https://developer.apple.com/app-store/review/guidelines/#design>
 
-## Manual checklist (static analysis cannot verify)
+### 2. Unreachable account code ships in the binary — 2.3.1
 
-- [ ] Screenshots and description match the shipped build (2.3)
-- [ ] Price tier set to $2.99 in Pricing and Availability
-- [ ] If accounts ship: demo account in App Review notes, tested cold-install (2.1)
-- [ ] Age-rating questionnaire answered (5-tier system)
-- [ ] App Privacy labels match data flows and `PrivacyInfo.xcprivacy` (5.1.1)
-- [ ] Support URL live with a real contact method (1.5)
-- [ ] If accounts ship: privacy policy URL live and linked in-app (5.1.1(i))
-- [ ] Icon and name use no other developer's brand (4.1(c))
-- [ ] Tested on a physical device, cold install, Airplane Mode
-- [ ] Human tap-through of every screen (or add an XCUITest)
+**Evidence:** `Engine/Account.swift` (sign-in, sign-up, `deleteAccount()`,
+Keychain session storage) and `Views/AccountBlock.swift` compile in but can never
+run, because `Account.configured` is permanently `false`.
+
+**Why:** 2.3.1 covers hidden or dormant features. The practical risk is low —
+reviewers do not decompile — but a paid offline game carrying a dormant
+sign-in and sync client is dead weight, and it is the thing most likely to drift
+out of step with the privacy manifest later.
+
+**Fix:** delete both files and the `Account.shared.push(...)` calls in
+`Sound.swift` and `Table.swift`, or leave them and rely on the new check. See
+"Do you need accounts?" below.
+
+### 3. Tap targets well under 44pt
+
+**Evidence:** at the current board size a hand tile is about 11pt wide
+(`Felt.tile` x `side`, measured at `side` about 268pt on an iPhone 17 Pro).
+
+**Why:** the HIG asks for 44x44pt. Not a listed rejection cause, but at $2.99 it
+is the likeliest source of one-star reviews, and the hand is the control the
+player uses most.
+
+**Measured in testing:** taps registered reliably — selection and discard both
+worked first time — so this is comfort, not function.
+
+**Fix:** none applied. It trades directly against board size, which you have
+already decided twice.
+
+### 4. The claim row changed this turn and was never seen on screen
+
+**Evidence:** `Views/TableView.swift`, the `tight` branch of
+`actionBar(width:tight:)`.
+
+**Why:** eight discards across two hands never produced a Chow/Pung/Kong offer,
+so the one row that carries buttons was not photographed. By construction it
+cannot overflow: the pills are `.fixedSize()`, the status is `.lineLimit(1)` with
+`.minimumScaleFactor(0.8)`, and the row is a fixed 40pt. Worst case the status
+shrinks to 80%.
+
+**Fix:** play a hand to a claim before submitting, or lower "Faan minimum" in
+Settings and play on until a pung is offered.
+
+### 5. Age rating — the game teaches who pays whom
+
+**Evidence:** `Content/Lessons.swift:245`, the "Who pays" lesson, and the scoring
+language throughout ("pays double", faan doubled into points).
+
+**Why:** the 5-tier questionnaire, mandatory since 31 January 2026, asks about
+simulated gambling. This is scorekeeping — no wagering, no chips, no currency, no
+odds, nothing bought or lost — so the honest answer is no simulated gambling and
+the rating should land at 4+. Raised only because mahjong's real-world
+association makes this worth answering deliberately rather than clicking through.
+
+### 6. WKWebView present — 4.2 and 4.7
+
+**Evidence:** `Views/DragonStage.swift` hosts a `WKWebView`; `Resources/dragon/`
+holds three.js and a DRACO decoder.
+
+**Why:** 4.2 is about repackaged websites and 4.7, in scope since November 2025,
+about embedded mini apps and JS runtimes.
+
+**Why it is low:** the webview loads one bundled page over a custom scheme, has
+`isUserInteractionEnabled = false`, and draws a decorative dragon. No remote code
+is fetched and nothing is loaded dynamically. The engine, the school and the
+table are all native SwiftUI.
 
 ---
 
-*Not legal advice. Apple's guidelines change; re-verify against the live page
-before submitting.*
+## Do you need accounts for a $2.99 one-time purchase?
+
+**No — and they are already off.** `Account.project` is empty, so no sign-in UI
+ever appears and no request is ever made. Nothing has to change to ship this way.
+
+The reasoning, so the decision is on the record:
+
+- **The purchase does not need an account.** A paid-up-front app is entitled by
+  the App Store receipt. There is no tier to unlock and nothing to restore, so no
+  StoreKit code and no "Restore Purchases" button either.
+- **The save does not need one.** The table, the lesson reached and the sound
+  setting already persist in `UserDefaults`, and survived a reinstall during this
+  audit — the hand resumed at 83 tiles in the wall.
+- **The only thing an account buys is sync across devices**, and it costs a server
+  you keep running for a game sold once.
+- **Turning accounts on would add obligations, not remove them:** in-app account
+  deletion (5.1.1(v), required since 30 June 2022), Sign in with Apple alongside
+  any third-party SSO (4.8), working demo credentials in App Review Information
+  (2.1), a privacy policy covering the collection, and App Privacy labels for
+  email and gameplay content.
+
+**Recommendation:** keep them off, and delete the dead code (RISK FLAG 2). If you
+ever want saves to follow a player between their own devices, iCloud key-value
+storage does it with no login, no server and no account-deletion obligation.
+
+---
+
+## SUBMISSION ARTIFACTS
+
+Things that live in App Store Connect, not in the code.
+
+| Item | Status |
+|---|---|
+| Export compliance (`ITSAppUsesNonExemptEncryption`) | **Declared `NO` in the build** — TestFlight will not stall on Missing Compliance |
+| Demo credentials in App Review Information | **Not required** — no login exists |
+| Terms of Use (EULA) link in the Description | **Not required** — no subscription or IAP; Apple's standard EULA applies |
+| App Privacy labels | Must be answered **Data Not Collected**, matching the corrected manifest |
+| Marketing version / build number | `MARKETING_VERSION = 1.0`, `CURRENT_PROJECT_VERSION = 1` — set; the build number must rise on every upload |
+| App icon | Present at `Assets.xcassets/AppIcon.appiconset`, 1024px, tile artwork repaired |
+| Launch screen | Present — `UILaunchScreen` with the Lacquer colour, in `Info.plist` |
+| Privacy policy URL, live and public | **Unverified — required for every app, including ones that collect nothing** |
+| Support URL with a working contact method | **Unverified** |
+| Age rating questionnaire (5-tier) | **Unverified** — see RISK FLAG 5 |
+| Paid Apps agreement, banking and tax details | **Unverified — a paid app cannot go on sale until these are accepted and complete** |
+| Screenshots matching this build | **Unverified** — the app is landscape-only, so they must be landscape |
+| Price tier $2.99 | **Unverified** — set in Pricing and Availability |
+
+## What was exercised on the simulator
+
+iPhone 17 Pro, iOS 26, landscape. Everything below was tapped and the result
+confirmed in a screenshot.
+
+| Control | Result |
+|---|---|
+| Home, menu button | opens the menu |
+| Menu, HOME / PLAY / LEARN TO PLAY / MAHJONG GPT | all four navigate |
+| Menu, close (X) | closes; lesson state intact |
+| Play, tile tap | selects, gold outline |
+| Play, same tile again | discards; opponents play; wall count drops |
+| Play, sound glyph | steps 2 to 0 and wraps; stored as `mahjong-sound` |
+| Play, gear | opens Settings |
+| Settings, Difficulty | picker opens; Advanced selected and applied |
+| Settings, Play with coach | toggles both ways; the coach line follows |
+| Settings, tap outside | dismisses |
+| Learn, reset / back / forward | all three move between lessons |
+| Learn, "Tap to continue" | advances to the task |
+| Learn, tile then bin | tile lands in the bin; the tray re-flows |
+| Chat, text field and ASK | sends; answer returned |
+| Chat, Return key | sends as well |
+| Chat, reset | clears the conversation |
+| Cold reinstall | saved hand and settings resumed |
+
+**Not reached:** the claim pills (Chow / Pung / Kong / Pass), Win, Next hand, New
+match, Review, and START NEW MATCH. All sit on the claim or end-of-hand paths,
+which eight discards did not produce. See RISK FLAG 4.
+
+**Two defects found and fixed while testing:**
+
+- A long chat answer ran through the rule above the input, because the scroll
+  anchored on the last message and carried the content's bottom padding out of
+  view with it. `ChatView.swift` now scrolls to a trailing strip instead.
+- With the coach switched off, the status line drifted to the bottom edge of the
+  screen instead of sitting under the board — a `Spacer` in the coach's slot was
+  taking every point the felt had not used. `TableView.swift` now places that
+  spacer only where the slot has a floor to hold.
+
+---
+
+## Manual review checklist
+
+- [ ] Screenshots and description match the shipped build, in landscape (2.3)
+- [ ] Age-rating questionnaire answered under the 5-tier system
+- [ ] App Privacy labels set to Data Not Collected, matching `PrivacyInfo.xcprivacy` (5.1.1)
+- [ ] Support URL is live and contains a real contact method (1.5)
+- [ ] Privacy policy URL is live and public (5.1.1(i))
+- [ ] Paid Apps agreement accepted; banking and tax complete
+- [ ] Price set to $2.99 in Pricing and Availability
+- [ ] Built with the iOS 26 SDK / Xcode 26+, including on CI (ITMS-90725)
+- [x] App name settled — MahjongGPT, kept deliberately; see RISK FLAG 1 (4.1(c))
+- [ ] Fallback name chosen and held in reserve, in case of a 4.1(c) rejection
+- [ ] Listing carries no AI, GPT or OpenAI wording — subtitle, keywords, description, screenshots
+- [ ] Icon and app name use no other developer's brand (4.1(c))
+- [ ] Export compliance answered — TestFlight is not stuck on "Missing Compliance"
+- [ ] A hand played through a claim and on to scoring, on a physical device
+- [ ] Tested on a physical device, cold install, in Airplane Mode
+
+---
+
+*Guidelines current as of the audit date; Apple changes them without notice, and
+sub-numbers under 3.1 and 4.1 have moved before. Re-verify at
+<https://developer.apple.com/app-store/review/guidelines/>. This is not legal
+advice.*
+
+---
+
+# Accessibility audit — 14 December 2026
+
+Measured against WCAG 2.1 AA, which is what ADA Title III claims are read
+against for mobile apps, plus Apple's own accessibility guidance.
+
+## Passes
+
+| Criterion | Result |
+|---|---|
+| 1.4.3 Contrast (minimum), 4.5:1 | **Pass, with room.** Every text colour on the lacquer ground: cream 8.30, say 7.90, status 7.79, tipSay 7.76, choice 7.38, chalk 6.96, warm 6.83, ask 6.59, compass 6.50, gold 6.20. On the felt, 9.29–12.44. Bar icons (ink on cream) 15.66. All clear AA; most clear AAA (7:1). |
+| 1.4.11 Non-text contrast | Pass. The gold discard box and the tile rings are 6.20 on red, 9.29 on felt. |
+| 1.1.1 Non-text content | Pass. Every tile carries its own name (`TileView.accessibilityLabel`, from `Tiles.name`); face-down tiles say so. Bar buttons are labelled, and the sound button states its level. |
+| 2.5.5 Target size — controls | Pass. Bar buttons are 44×44; the glyph is 42% of that, as the stylesheet has it. |
+| 2.1.1 Keyboard / 2.4.3 Focus order | Pass by construction. SwiftUI buttons throughout; the lesson stage declares `accessibilityElement(children: .contain)`. |
+| 1.3.4 Orientation | Deliberate exception. The app is landscape-only and says so with a rotate screen — a mahjong table is the essential presentation. |
+
+## Fixed in this pass
+
+- **The discard target was unreachable by VoiceOver.** Throwing a tile is two
+  taps in two places, and the gold box is an `onTapGesture` on a river, not a
+  control a screen reader can land on — so the game could be navigated but not
+  played. Each hand tile now carries a **Discard** custom action, and the tile
+  you have picked up reports `.isSelected`.
+- **Reduce Motion was honoured in one place out of twenty-one.** The lesson
+  tiles no longer travel in from the left when it is on; they still arrive in
+  order, they simply arrive where they belong.
+
+- **Dynamic Type was switched off app-wide.** Every font was built with
+  `.custom(name, fixedSize:)`, so nothing grew when a reader turned up Larger
+  Text. All three faces now come through `.custom(name, size:relativeTo: .body)`,
+  and the line boxes the page specifies scale by the same ratio (`WebType`), so a
+  line never grows apart from the box it sits in.
+
+## 1.4.4 Resize text — now met
+
+The app scales to **accessibility3 — 2.35x**, comfortably past the 200% the
+criterion asks for. Verified on an iPhone 17 Pro simulator at
+`content_size accessibility-extra-large`:
+
+| Screen | At 2.35x |
+|---|---|
+| Menu | All four links readable, nothing clipped |
+| Learn | Lesson line, prompt and prose reflow; the prompt wraps to two lines and keeps its left range |
+| Chat, Settings | Reflow and scroll |
+| Play | Clamped lower — see below |
+
+Three things had to change behind it:
+
+- **The felt is budgeted against the reader's type, not against constants.**
+  `TableView` computes the coach slot as two scaled lines plus its padding and
+  the status row as a scaled row, then gives the board what is left. At the
+  table's ceiling the board is 266pt rather than 287pt, with nothing clipped
+  and the status line complete.
+- **Play has its own ceiling, `xxxLarge` (1.35x).** The board is a fixed
+  surface measured in the same points as the words beneath it, and the tiles
+  on it cannot grow at all. At 2.35x the felt fell to 210pt and the status
+  truncated — the table gave up more than the line beneath it gained. A third
+  again on the advice and the status is the honest limit here. Every other
+  screen goes the full way.
+- **The settings card had no scroll view.** It never needed one at the page's
+  own sizes; with Larger Text up, the Difficulty row ran off the top and
+  **Start new match** off the bottom, both unreachable — a functional failure,
+  not a cosmetic one. The card now scrolls, stays centred while it fits, and
+  its rows stack the label over its control rather than breaking "Difficulty"
+  across two lines mid-word.
+
+## Known gap
+
+**2.5.8 Target size (minimum), 24×24 — board tiles do not meet it.** A hand
+tile is about 13×17pt at the current board size. The "essential presentation"
+exception covers it (a fourteen-tile hand on a phone cannot be drawn larger
+and still be a hand), and VoiceOver gives a full alternative path, but it
+should be a conscious decision rather than an oversight.

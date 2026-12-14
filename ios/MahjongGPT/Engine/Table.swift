@@ -109,7 +109,7 @@ final class Table {
     }
 
     init() {
-        if !restore() { reset() }
+        if !restore() { reset(sounding: false) }
     }
 
     // MARK: - the table in words
@@ -132,7 +132,12 @@ final class Table {
         return false
     }
 
-    func reset() {
+    func reset(sounding: Bool = true) {
+        /* A hand being dealt is tiles going down on the table, and the table was silent
+           while it happened -- the only wash in the app was the one the Next hand button
+           played for itself. It belongs to the deal, so it is here, and every way into a
+           new hand gets it. Not on the way back from a saved game: nothing is dealt. */
+        if sounding { Sound.wash(seconds: 1.5) }
         turnTask?.cancel()
         counting = false
         decisions = []

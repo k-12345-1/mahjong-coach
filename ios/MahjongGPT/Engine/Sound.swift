@@ -1,27 +1,85 @@
 import AVFoundation
 
-/* The tiles are not recordings. A clack is a short burst of noise through a bandpass with
-   a fast decay -- the same thing the web app builds in WebAudio -- so the app carries no
-   audio files and every tile can land at a slightly different pitch. */
+/* The tiles are not recordings: the knock is synthesised, so the app carries no audio
+   files and every tile lands at a slightly different pitch. The sound itself is the web
+   page's, built by Knock from play/sound.mjs's own figures -- see the note there. A run
+   of them is rendered at start-up and one is picked per tile, which is what keeps the
+   pitch wandering; a single buffer replayed would be the loop the page takes care to
+   avoid, and is what this file used to do. */
 @MainActor
 enum Sound {
     /// 0 silent, 1 soft, 2 full -- the control steps up and wraps, as it does on the web
     static var level = 2 {
         didSet {
             UserDefaults.standard.set(level, forKey: "mahjong-sound")
-            if level != oldValue { Account.shared.push(.sound) }
+            if level != oldValue {
+                Account.shared.push(.sound)
+                NotificationCenter.default.post(name: Sound.changed, object: nil)
+            }
         }
     }
 
+    /// so the glyph in the bar redraws when the phone's own volume moves the setting
+    static let changed = Notification.Name("mahjong-sound-changed")
+
     private static let engine = AVAudioEngine()
     private static let player = AVAudioPlayerNode()
-    private static var clackBuffer: AVAudioPCMBuffer?
-    private static var knockBuffer: AVAudioPCMBuffer?
+    /// the same knock at a handful of pitches, so no two tiles in a row are identical
+    private static var knocks: [AVAudioPCMBuffer] = []
     private static var started = false
     private static let speech = AVSpeechSynthesizer()
 
     static func load() {
         level = UserDefaults.standard.object(forKey: "mahjong-sound") as? Int ?? 2
+        watchDevice()
+    }
+
+    /* Turning the phone's own volume down should show on the glyph, not just in the
+       loudness: the setting follows the hardware keys as well as the tap. */
+    private static var watcher: NSKeyValueObservation?
+    /// what the hardware last read, so an echo of the same figure is not a change
+    private static var heard: Float = -1
+
+    private static func watchDevice() {
+        guard watcher == nil else { return }
+        /* The session is set up and switched on here, before anyone is listening for
+           the volume. Left until the first clack, it reported a figure of its own as
+           it came up, and that was taken for the player reaching for the keys. */
+        let session = AVAudioSession.sharedInstance()
+        /* .playback, not .ambient. Ambient is silenced by the side switch, so on a phone
+           kept on silent the table was mute however the glyph was set -- while the same
+           sounds play from the web page, because a browser does not use that category.
+           The app has its own three-step control, so the player can still shut it up. */
+        try? session.setCategory(.playback, options: [.mixWithOthers])
+        try? session.setActive(true, options: [])
+        heard = session.outputVolume
+        watcher = session.observe(\.outputVolume, options: [.new]) { _, change in
+            guard let v = change.newValue else { return }
+            Task { @MainActor in apply(v) }
+        }
+    }
+
+    /// when the player last said so themselves
+    private static var chosen = Date.distantPast
+
+    /// the player's own tap: the setting steps up and wraps
+    static func step() {
+        level = (level + 1) % 3
+        chosen = Date()
+        heard = AVAudioSession.sharedInstance().outputVolume
+    }
+
+    /* The keys move the setting; what the app is set to otherwise is the player's own
+       choice and is left alone. Starting the audio engine reports a volume of its own
+       a moment later, and taking that for a turn of the knob undid the very tap that
+       had started it. */
+    private static func apply(_ volume: Float) {
+        guard abs(volume - heard) > 0.001 else { return }
+        heard = volume
+        guard Date().timeIntervalSince(chosen) > 1.5 else { return }
+        /// silent below a whisper, soft up to half, full above it
+        let want = volume < 0.01 ? 0 : (volume < 0.5 ? 1 : 2)
+        if want != level { level = want }
     }
 
     private static func start() {
@@ -30,45 +88,55 @@ enum Sound {
         let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)!
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: format)
-        clackBuffer = burst(format: format, seconds: 0.09, centre: 2400, bite: 0.55)
-        knockBuffer = burst(format: format, seconds: 0.16, centre: 900, bite: 0.3)
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
+        knocks = render(format: format)
+        try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
         try? AVAudioSession.sharedInstance().setActive(true)
         try? engine.start()
         player.play()
     }
 
-    /// noise shaped by a one-pole resonator, with an exponential decay over the top
-    private static func burst(format: AVAudioFormat, seconds: Double,
-                              centre: Double, bite: Double) -> AVAudioPCMBuffer? {
-        let frames = AVAudioFrameCount(format.sampleRate * seconds)
-        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames),
-              let channel = buffer.floatChannelData?[0] else { return nil }
-        buffer.frameLength = frames
-        let w = 2 * Double.pi * centre / format.sampleRate
-        let r = 0.986
-        var y1 = 0.0, y2 = 0.0
-        for i in 0..<Int(frames) {
-            let noise = Double.random(in: -1...1)
-            let y = noise * (1 - r) + 2 * r * cos(w) * y1 - r * r * y2
-            y2 = y1; y1 = y
-            let decay = exp(-Double(i) / (format.sampleRate * seconds * bite))
-            channel[i] = Float(max(-1, min(1, y * decay * 3.2)))
+    /* Eight of them. The page re-rolls the filter and the body on every hit, which a
+       pre-rendered buffer cannot do; eight is enough that a wash does not repeat audibly
+       and few enough to build in the moment before the first tile lands. */
+    private static func render(format: AVAudioFormat) -> [AVAudioPCMBuffer] {
+        let rate = format.sampleRate
+        let noise = Knock.noise(rate: rate)
+        return (0..<8).compactMap { _ in
+            let samples = Knock.samples(rate: rate, noise: noise,
+                                        cutoff: Knock.wanderedCutoff(),
+                                        body: Knock.wanderedBody())
+            guard !samples.isEmpty,
+                  let buffer = AVAudioPCMBuffer(pcmFormat: format,
+                                                frameCapacity: AVAudioFrameCount(samples.count)),
+                  let channel = buffer.floatChannelData?[0] else { return nil }
+            buffer.frameLength = AVAudioFrameCount(samples.count)
+            for i in samples.indices { channel[i] = samples[i] }
+            return buffer
         }
-        return buffer
     }
 
-    private static func play(_ buffer: AVAudioPCMBuffer?, gain: Float) {
-        guard level > 0, let buffer else { return }
+    private static func play(_ pick: () -> AVAudioPCMBuffer?, gain: Float) {
+        guard level > 0 else { return }
+        /* The engine is started before the tile is picked up, not after. start() is what
+           builds the buffers, so reading one first meant the very first clack found
+           nothing there, turned back, and never started anything -- and every clack
+           after it found nothing for the same reason. The table was mute from launch,
+           and silently so: there is no error in a sound that is never asked for. */
         start()
-        player.volume = gain * (level == 1 ? 0.4 : 1)
+        guard let buffer = pick() else { return }
+        /// the page's loud(): level over two, so soft is half and full is all of it
+        player.volume = gain * (level == 1 ? 0.5 : 1)
         player.scheduleBuffer(buffer, at: nil, options: [], completionHandler: nil)
     }
 
-    /// a tile landing on the table
-    static func clack(_ gain: Float = 0.8) { play(clackBuffer, gain: gain) }
-    /// a set going face up: lower, heavier
-    static func meld() { play(knockBuffer, gain: 0.9) }
+    /// a tile landing on the table, at the page's own full strength
+    static func clack(_ strength: Float = 1) { play({ knocks.randomElement() }, gain: strength) }
+
+    /* A set going face up says nothing. The page lays three knocks down under the call
+       and then switches them off -- MELD_SILENT in sound.mjs -- because the call carries
+       the moment on its own and the knocks only made it busier. The app was still
+       knocking here, which the page has not done for some time. */
+    static func meld() { }
 
     /// the tiles pushed around between hands
     static func wash(seconds: Double = 2.6) {

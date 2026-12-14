@@ -49,6 +49,9 @@ struct Lesson {
     var say: String = ""
     /// the say text read as a numbered sequence rather than one paragraph
     var steps: Bool = false
+    /* A suit introduced: the line is read on its own, the tiles it is about are counted
+       out under it a tile at a time, and only then does the question join them. */
+    var intro: Bool = false
     var cards: [LessonCard] = []
     var row: [String] = []
     /// the opening tour, which shows the whole set before anything is asked
@@ -74,13 +77,16 @@ enum Lessons {
     static let all: [Lesson] = [
         Lesson(
             title: "A mahjong set is 144 tiles.",
+            /* The page's own order, which is not the order they end up in: the middle
+               place in each row is taken last, or a kind crossing to the far side would
+               pass straight over whatever was already sitting in the middle. */
             tour: [
                 LessonCard(cap: "Characters", tiles: ["characters-1", "characters-5", "characters-9"], note: ""),
-                LessonCard(cap: "Dots", tiles: ["dots-1", "dots-5", "dots-9"], note: ""),
                 LessonCard(cap: "Bamboo", tiles: ["bamboo-1", "bamboo-5", "bamboo-9"], note: ""),
+                LessonCard(cap: "Dots", tiles: ["dots-1", "dots-5", "dots-9"], note: ""),
                 LessonCard(cap: "Dragons", tiles: ["red-dragon", "green-dragon", "white-dragon"], note: ""),
-                LessonCard(cap: "Winds", tiles: ["east", "south", "west", "north"], note: ""),
                 LessonCard(cap: "Flowers", tiles: ["flower-1", "flower-2", "season-1", "season-2"], note: ""),
+                LessonCard(cap: "Winds", tiles: ["east", "south", "west", "north"], note: ""),
             ],
             task: .sort(prompt: "Tap a tile, then tap its kind.",
                         row: sortHand, bins: kinds,
@@ -90,6 +96,7 @@ enum Lessons {
         Lesson(
             title: "Here are the characters in numerical order.",
             say: "[[characters-1 characters-2 characters-3 characters-4 characters-5 characters-6 characters-7 characters-8 characters-9]]",
+            intro: true,
             task: .order(prompt: "Tap these in order, one to nine.",
                          row: ["characters-4", "characters-9", "characters-1", "characters-7", "characters-3",
                                "characters-6", "characters-2", "characters-8", "characters-5"],
@@ -99,6 +106,7 @@ enum Lessons {
         Lesson(
             title: "Dots are counted by their circles.",
             say: "[[dots-1 dots-2 dots-3 dots-4 dots-5 dots-6 dots-7 dots-8 dots-9]]",
+            intro: true,
             task: .order(prompt: "Tap the dots in order, one to nine.",
                          row: ["dots-6", "dots-2", "dots-9", "dots-4", "dots-7", "dots-1", "dots-5", "dots-3", "dots-8"],
                          answer: [5, 1, 7, 3, 6, 0, 4, 8, 2],
@@ -107,6 +115,7 @@ enum Lessons {
         Lesson(
             title: "Bamboo is counted in sticks. The 1 is drawn as a bird.",
             say: "[[bamboo-1 bamboo-2 bamboo-3 bamboo-4 bamboo-5 bamboo-6 bamboo-7 bamboo-8 bamboo-9]]",
+            intro: true,
             task: .order(prompt: "Tap the bamboo in order, one to nine.",
                          row: ["bamboo-3", "bamboo-8", "bamboo-1", "bamboo-5", "bamboo-9", "bamboo-2", "bamboo-7", "bamboo-4", "bamboo-6"],
                          answer: [2, 5, 0, 7, 3, 8, 6, 1, 4],
@@ -115,6 +124,7 @@ enum Lessons {
         Lesson(
             title: "Chow",
             say: "Three running numbers in the same suit.\n[[bamboo-2 bamboo-3 bamboo-4]]",
+            intro: true,
             task: .pick(need: 3, rule: .chow,
                         prompt: "Find a chow in this hand. Tap its three tiles.",
                         row: ["bamboo-2", "dots-6", "characters-9", "east", "dots-5", "white-dragon", "bamboo-8",
@@ -123,21 +133,9 @@ enum Lessons {
                         wrong: "This is incorrect. Try again.")
         ),
         Lesson(
-            title: "Runs",
-            say: "A run — a chow, or shung — is three tiles in a row in one suit. You can build one quietly in your hand and show it only when the hand is over.\nOr you can claim one. If the player on your left discards the tile you need, say so: the run goes down in front of you, face up, there and then.\nOnly that player’s discard will do. You cannot reach across the table for a run, or cut in ahead of somebody else’s turn. The one exception is the tile that wins the hand — that you may take from anyone.",
-            steps: true,
-            cards: [
-                LessonCard(cap: "Open at both ends", tiles: ["dots-4", "dots-5"], note: "A 3 or a 6 finishes it."),
-                LessonCard(cap: "Closed at the end", tiles: ["dots-8", "dots-9"], note: "Only a 7 will do."),
-            ],
-            task: .choice(prompt: "You hold the 8 and 9 of dots. Which tile finishes the run?",
-                          options: ["The 7 of dots", "The 10 of dots", "The 7 of bamboo"], answer: 0,
-                          note: "Only a 7, because a suit stops at 9. A run at either end can be filled from one side alone, which is what makes 1-2-3 and 7-8-9 harder to put together than the runs in the middle.",
-                          wrong: "A run is three in a row in one suit, and the numbers stop at 9.")
-        ),
-        Lesson(
             title: "Pung",
             say: "Three of the same tile.\n[[red-dragon red-dragon red-dragon]]",
+            intro: true,
             task: .pick(need: 3, rule: .pung,
                         prompt: "Find a pung in this hand. Tap its three tiles.",
                         row: ["dots-3", "east", "bamboo-7", "east", "characters-2", "red-dragon", "east",
@@ -148,6 +146,7 @@ enum Lessons {
         Lesson(
             title: "Kong",
             say: "Four of the same tile.\n[[dots-5 dots-5 dots-5 dots-5]]",
+            intro: true,
             task: .pick(need: 4, rule: .kong,
                         prompt: "Find the kong in this hand. Tap its four tiles.",
                         row: ["characters-8", "dots-2", "characters-8", "bamboo-6", "characters-8", "green-dragon",
@@ -158,6 +157,7 @@ enum Lessons {
         Lesson(
             title: "Flowers",
             say: "If you draw one, lay it face up in front of you and take a replacement from the dead wall.\n[[flower-1 flower-2 season-1 season-2]]",
+            intro: true,
             task: .pick(need: 1, rule: .bonus,
                         prompt: "One of these would be set aside at once. Tap it.",
                         row: ["bamboo-2", "season-3", "dots-6", "characters-4"],
@@ -167,6 +167,7 @@ enum Lessons {
         Lesson(
             title: "Mahjong",
             say: "Mahjong is a set of 14 tiles with four sets and one pair.\n[[dots-2 dots-3 dots-4 bamboo-5 bamboo-5 bamboo-5 characters-6 characters-7 characters-8 west west west east east]]",
+            intro: true,
             task: .pick(need: 2, rule: .pair,
                         prompt: "This hand is one pair short. Tap the two tiles that make it.",
                         row: ["bamboo-1", "green-dragon", "dots-4", "green-dragon", "characters-5"],

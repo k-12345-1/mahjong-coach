@@ -87,6 +87,10 @@ disclaimer has been removed from the privacy page as no longer needed. The bundl
 identifier `com.mahjonggpt.MahjongGPT` is unchanged — it is never shown to a user,
 and changing it would mean a new App ID and a new App Store record.
 
+The **App Store listing** goes out under the longer `Hong Kong Mahjong Coach`,
+while the app itself stays `Mahjong Coach` on the home screen and in the
+wordmark. See "Why the store name and the in-app name differ" below.
+
 Everything below this line is the record of the decision as it stood while the
 name was still MahjongGPT. It is kept for the reasoning, not as an open action.
 
@@ -536,15 +540,52 @@ closed by renaming rather than by disclaiming. **MahjongGPT is now Mahjong Coach
 The ASC session had expired when this was written, so none of this is done yet.
 All of it is on the app record, Apple ID `6847421810`:
 
-1. **App Information ▸ Name** — change to `Mahjong Coach`. Apple checks
-   availability at this point; if it is taken, the alternates considered were
-   Mahjong Sifu, Red Dragon Mahjong and Mahjong Tutor.
+1. **App Information ▸ Name** — set to `Hong Kong Mahjong Coach` (23 characters,
+   inside the 30 limit). Checked clear against every published app in the US,
+   HK, GB, CA, AU and SG storefronts on 15 December 2026 — see the table below.
 2. **Description** — strike the closing line "MahjongGPT is not affiliated with,
    endorsed by, or connected to OpenAI." It describes a name the app no longer
    has, and leaving it in raises a question a reviewer would not otherwise ask.
-3. **Promotional text** — no change needed; it never used the name.
-4. **Keywords** — no change needed.
-5. The reserved name *MahjongGPT* is released when the name is changed.
+3. **Subtitle** — currently "Hong Kong mahjong with a coach", which now repeats
+   the name almost word for word. Apple reads that as keyword padding. Replace
+   it with something the name does not already say, for example
+   `Every discard, explained` (24).
+4. **Promotional text** — no change needed; it never used the name.
+5. **Keywords** — no change needed.
+6. The reserved name *MahjongGPT* is released when the name is changed.
+
+## Why the store name and the in-app name differ
+
+| Surface | Name | Why |
+|---|---|---|
+| App Store listing | Hong Kong Mahjong Coach | What is reserved and searched. The ruleset is what separates it from *Mahjong Coach: American Rules*. |
+| Home screen (`CFBundleDisplayName`) | Mahjong Coach | iOS truncates home-screen labels at about twelve characters; the long form renders as "Hong Kong M...". |
+| Title wordmark | MAHJONG / COACH | A three-line hero would mean re-tuning the dragon mask, the rise timing and the glass sizing. |
+
+A store name that adds a descriptive qualifier to the in-app name is ordinary
+practice and well within 2.3.8 — the two read as plainly the same product.
+
+## What the name search found, 15 December 2026
+
+Checked with the public iTunes Search API against published apps. It cannot see
+names merely **reserved** in App Store Connect and never shipped, which also
+block a reservation — so App Store Connect remains the definitive check.
+
+**Taken:** Mahjong Sifu (Nicholas Hwang) · Mahjong Shifu · Mahjong Master ·
+Hong Kong Mahjong (Benjamin Schubert) · Dragon Mahjong · Mahjong Table
+
+**Clear, held in reserve if the first choice fails:** The Mahjong Coach ·
+Mahjong Coach HK · Mahjong Tutor · Mahjong Mentor · Mahjong Teacher ·
+Mahjong Companion · Mahjong Hong Kong · Red Dragon Mahjong · Kowloon Mahjong ·
+Nine Gates Mahjong · Lacquer Mahjong · Mahjong Faan
+
+**Why not the bare "Mahjong Coach":** the exact string is free, but two apps
+already lead with it — *Mahjong Coach: Learn & Play* (Shanghai Shuchui
+Technology, Feb 2026) and *Mahjong Coach: American Rules* (Tanner James Yarro,
+Sep 2026). Both are free with zero ratings, so neither is an established
+competitor and neither would have blocked the reservation. The cost was
+discovery, not approval: a search for "Mahjong Coach" would have returned three
+near-identical names.
 
 ## What this does not fix
 

@@ -84,7 +84,9 @@ What is left needs the account, and so needs you:
    collected" and "no tracking". With a project set, it is the address you sign in with
    and the saved game, both linked to you, both for app functionality, neither used for
    tracking -- which is what `PrivacyInfo.xcprivacy` now declares.
-5. **The name.** The app is called **Mahjong Coach**. It was MahjongGPT until 15 December
+5. **The name.** The app is called **Mahjong Coach**, and it is listed on the App Store
+   as **Hong Kong Mahjong Coach** — the longer form is what is reserved and searched, the
+   shorter one is what fits a home-screen label. It was MahjongGPT until 15 December
    2026, renamed because "GPT" is OpenAI's trademark and Apple has rejected app names that
    use it. The display name is set in one place — `INFOPLIST_KEY_CFBundleDisplayName` in the
    project. The bundle identifier still reads `com.mahjonggpt.MahjongGPT`, which is fine:

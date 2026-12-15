@@ -22,6 +22,10 @@ struct TableView: View {
        and has to be told, or a hand cannot be lifted off the place it was lying. */
     @State private var felt: CGRect = .zero
 
+    /// whether the tiles are being mixed between one hand and the next
+    @State private var washing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     /// the seat whose hand the curtain has off the table just now
     private var lifted: Int? {
         guard let curtain, curtain >= 0, curtain < table.finalScores.count else { return nil }
@@ -198,6 +202,7 @@ struct TableView: View {
             ForEach(0..<4, id: \.self) { p in
                 river(p, side: S, tile: tile, gap: gap)
             }
+            .opacity(washing ? 0 : 1)
             ForEach(0..<4, id: \.self) { p in
                 /* The curtain draws the hand it has hold of itself, starting from this
                    very spot, so the board must not also be drawing it: the two would
@@ -205,6 +210,10 @@ struct TableView: View {
                    its seat and stayed on it. */
                 seat(p, side: S, tile: tile, gap: gap).opacity(lifted == p ? 0 : 1)
             }
+            /// what is being watched while the tiles are mixed is the tiles, not the rows
+            .opacity(washing ? 0 : 1)
+
+            if washing { Wash(side: S, tile: tile) }
 
             if let word = table.callWord {
                 Text(word)
@@ -518,6 +527,22 @@ struct TableView: View {
         table.phase == .offer || table.canDeclareWin || table.phase == .ended
     }
 
+    /* The tiles are mixed on the table before the next hand is dealt, the way they are
+       at a table, and the wash is played over the mixing rather than after it -- the
+       deal at the end of it is told not to sound a second one. Someone who has asked
+       for less movement gets the pause and the sound without the milling. */
+    private func washThenDeal() {
+        guard !washing else { return }
+        washing = true
+        let seconds: Double = reduceMotion ? 0.5 : 2.4
+        Sound.wash(seconds: seconds)
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(seconds))
+            table.nextHand(sounding: false)
+            washing = false
+        }
+    }
+
     /// whatever the table is asking for right now, and nothing when it asks nothing
     private var pills: some View {
         HStack(spacing: 8) {
@@ -530,7 +555,7 @@ struct TableView: View {
             if table.canDeclareWin { pill("Win") { table.declareSelfDraw() } }
             if table.phase == .ended {
                 if table.match.winner == nil {
-                    pill("Next hand") { table.nextHand() }
+                    pill("Next hand") { washThenDeal() }
                 } else {
                     pill("New match") { table.newMatch() }
                 }

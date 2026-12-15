@@ -110,16 +110,28 @@ check(nextDeal(dealer: 3, round: 3, dealt: 3, winner: 1).over, "and after North 
    the drawn row has to stop short of both bands, with room for the ring and the NEW tab
    that are drawn outside the tiles themselves. */
 let S: CGFloat = 1000
-let band = S * Felt.inset + S * Felt.tile * Felt.aspect
-for n in 1...20 {
-    let drawn = Felt.row(n, side: S) * Felt.fit(n, side: S)
-    let decoration = S * Felt.tile          // the air clear() sets aside, per end
-    check(S / 2 - drawn / 2 >= band + decoration - 0.5,
-          "a row of \(n) stops short of the seat beside it")
+/// a row against three seats holding the same as it, which is the ordinary board
+func evenFit(_ n: Int) -> CGFloat {
+    Felt.fit(seat: 0, hands: [Int](repeating: n, count: 4), open: [0, 0, 0, 0], side: S)
 }
-check(Felt.fit(8, side: S) == 1, "a short row is drawn at the page's own size")
-check(Felt.fit(14, side: S) < 1, "a full hand is what the page draws too wide, so it shrinks")
-check(Felt.fit(20, side: S) < Felt.fit(14, side: S), "a longer row shrinks further")
+/// and one against three seats holding nothing at all
+func aloneFit(_ n: Int) -> CGFloat {
+    Felt.fit(seat: 0, hands: [n, 0, 0, 0], open: [0, 0, 0, 0], side: S)
+}
+for n in 1...20 {
+    let drawn = Felt.row(n, side: S) * aloneFit(n)
+    check(S / 2 - drawn / 2 >= S * Felt.inset - 0.5,
+          "a row of \(n) beside empty seats still stops short of the rail")
+}
+check(evenFit(8) == 1, "a short row is drawn at the page's own size")
+check(evenFit(13) == 1, "and so is a full hand on a board where nothing is in its way")
+check(evenFit(20) < 1, "a row long enough to reach the corner is drawn down")
+check(evenFit(20) < evenFit(17), "and a longer one further")
+/// a seat with a kong down costs its neighbours size, but not as much as it used to
+let kong = Felt.fit(seat: 0, hands: [14, 14, 14, 14], open: [0, 14, 0, 0], side: S)
+check(kong > 0.7, "a hand beside a seat with everything face up is still readable")
+check(Felt.fit(seat: 0, hands: [14, 3, 14, 3], open: [0, 0, 0, 0], side: S) == 1,
+      "and a hand between two short seats is not drawn down at all")
 
 /* And no two tiles on the whole felt may ever meet. The rule above only holds a row off
    the seats beside it at their ordinary depth; a seat with sets or flowers face up
@@ -147,8 +159,7 @@ func felt(hands: [Int], opens: [Int]) -> [Box] {
         let open = opens[p]
         let deep = open > 0 ? (tileH + S * Felt.rowGap) / 2 : 0
         let d = insetC + deep
-        let f = Felt.fit(max(hands[p], open), side: S,
-                         neighbour: max(opens[(p + 3) % 4], opens[(p + 1) % 4]))
+        let f = Felt.fit(seat: p, hands: hands, open: opens, side: S)
         let (cx, cy): (CGFloat, CGFloat) = switch p {
         case 0: (S/2, S - d); case 1: (S - d, S/2); case 2: (S/2, d); default: (d, S/2) }
         /// the hand keeps its place and what is open hangs off it towards the middle

@@ -212,10 +212,13 @@ final class Table {
         reset()
     }
 
-    func nextHand() {
+    /* `sounding` is off when the table has already been heard being washed: the screen
+       mixes the tiles where you can see it and plays the wash over that, so the deal at
+       the end of it must not start a second one. */
+    func nextHand(sounding: Bool = true) {
         guard phase == .ended, match.winner == nil else { return }
         dealer = match.nextDealer
-        reset()
+        reset(sounding: sounding)
     }
 
     private func sortPlayer() {
@@ -777,8 +780,8 @@ final class Table {
        side. Both the board and the curtain that lifts a hand off it need this, and they
        have to agree to the point or a hand does not come up from where it was lying. */
     func seatFit(_ p: Int, side S: CGFloat) -> CGFloat {
-        let neighbour = max(faceUp((p + 3) % 4).count, faceUp((p + 1) % 4).count)
-        return Felt.fit(max(hands[p].count, faceUp(p).count), side: S, neighbour: neighbour)
+        Felt.fit(seat: p, hands: (0..<4).map { hands[$0].count },
+                 open: (0..<4).map { faceUp($0).count }, side: S)
     }
 
 }

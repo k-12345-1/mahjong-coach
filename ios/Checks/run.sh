@@ -150,3 +150,11 @@ if ! grep -q 'FeltFrame.self' MahjongGPT/Views/TableView.swift \
    || ! grep -q 'lifted == p ? 0 : 1' MahjongGPT/Views/TableView.swift; then
   echo "FAIL: a lifted hand is drawn twice, or comes off nowhere"; exit 1; fi
 echo "a hand comes off the place on the felt it was lying"
+
+# The tiles are mixed on the table between hands, the way they are at a table, and the
+# wash is played over the mixing rather than after it.
+if ! grep -q 'struct Wash' MahjongGPT/Views/Wash.swift \
+   || ! grep -q 'if washing { Wash(side:' MahjongGPT/Views/TableView.swift \
+   || ! grep -q 'table.nextHand(sounding: false)' MahjongGPT/Views/TableView.swift; then
+  echo "FAIL: the tiles are no longer washed before a hand is dealt"; exit 1; fi
+echo "the tiles are washed between one hand and the next"

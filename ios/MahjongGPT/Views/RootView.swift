@@ -9,7 +9,7 @@ enum Screen: String, CaseIterable {
         case .home: "HOME"
         case .play: "PLAY"
         case .learn: "LEARN TO PLAY"
-        case .chat: "MAHJONG GPT"
+        case .chat: "ASK THE COACH"
         }
     }
 }
@@ -287,7 +287,7 @@ struct RootView: View {
         }
         .frame(width: size.width, height: size.height)
         .accessibilityElement()
-        .accessibilityLabel("Turn your device sideways. MahjongGPT opens in a moment.")
+        .accessibilityLabel("Turn your device sideways. Mahjong Coach opens in a moment.")
     }
 
     // MARK: - the full-screen menu
@@ -402,7 +402,7 @@ struct HeroView: View {
         }
         .frame(width: width, height: height)
         .accessibilityElement()
-        .accessibilityLabel("MahjongGPT")
+        .accessibilityLabel("Mahjong Coach")
         .task(id: "\(glass.width)x\(glass.height)x\(width)") { mask = letters() }
         .task { staged = true }
         .onAppear { if !hold { risen = true } }
@@ -412,7 +412,7 @@ struct HeroView: View {
     private func wordmark(flat: Bool) -> some View {
         VStack(spacing: 0) {
             line("MAHJONG", size: size, from: 0, flat: flat)
-            line("GPT", size: size, from: 7, flat: flat)
+            line("COACH", size: size, from: 7, flat: flat)
         }
     }
 
@@ -437,19 +437,17 @@ struct HeroView: View {
     }
 
     /* The page sets the name a letter at a time, which throws away the font's own kerning,
-       and then hands four pairs the space back by hand. Setting it the same way here is
+       and then hands three pairs the space back by hand. Setting it the same way here is
        what makes the two wordmarks the same width to the pixel. */
-    /* The page's own pairs, but for PT, which it sets at 0.02. Against the -0.045
-       tracking that leaves the T's arm over the bowl of the P at this size. */
-    private static let kern: [String: CGFloat] = ["MA": 0.063, "AH": 0.058, "HJ": 0.03, "PT": 0.085]
+    private static let kern: [String: CGFloat] = ["MA": 0.063, "AH": 0.058, "HJ": 0.03]
 
     /* The page's figures are 0.15s before the first letter, 45ms between them and 0.9s
        for each to come up -- a second and a half in all. On the page that runs over a
        page that is already there; here it runs over an empty window at the end of a
        cold launch, so the whole of it is time spent looking at plain red. Shortened to
        about half, which keeps the letters rising one after another and takes most of
-       the wait out. The two words are one run of ten, which is why GPT is counted from
-       seven rather than starting again. */
+       the wait out. The two words are one run of twelve, which is why COACH is counted
+       from seven rather than starting again. */
     private static let riseFrom = 0.06, riseStep = 0.03, riseDur = 0.5
 
     private func line(_ word: String, size: CGFloat, from: Int, flat: Bool = false) -> some View {

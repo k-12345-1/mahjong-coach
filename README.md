@@ -1,4 +1,4 @@
-# Mahjong GPT
+# Mahjong Coach
 
 Hong Kong mahjong in a browser: a hero page, a school that teaches the game a
 screen at a time, a practice table, and a chat panel that answers questions

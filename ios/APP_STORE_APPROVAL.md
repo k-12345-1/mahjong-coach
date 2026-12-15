@@ -78,10 +78,17 @@ while the manifest declares nothing collected, or the reverse. Tested both ways.
 
 ## RISK FLAG
 
-### 1. "GPT" in the app name — 4.1(c) — **name kept, decided 14 December 2026**
+### 1. "GPT" in the app name — 4.1(c) — **CLOSED: renamed 15 December 2026**
 
-**Decision:** the app ships as **MahjongGPT**. This section is kept as a record of
-the risk being carried deliberately, not as an open action.
+**Resolution:** the app was renamed to **Mahjong Coach**. The wordmark, the menu
+label (now "ASK THE COACH"), the home-screen display name, both policy pages and
+the public site all carry the new name, and the "not affiliated with OpenAI"
+disclaimer has been removed from the privacy page as no longer needed. The bundle
+identifier `com.mahjonggpt.MahjongGPT` is unchanged — it is never shown to a user,
+and changing it would mean a new App ID and a new App Store record.
+
+Everything below this line is the record of the decision as it stood while the
+name was still MahjongGPT. It is kept for the reasoning, not as an open action.
 
 **Evidence:** `PRODUCT_BUNDLE_IDENTIFIER = com.mahjonggpt.MahjongGPT`, the wordmark
 on the home screen (`Views/RootView.swift:354`), the menu label "MAHJONG GPT"
@@ -294,8 +301,8 @@ which eight discards did not produce. See RISK FLAG 4.
 - [ ] Paid Apps agreement accepted; banking and tax complete
 - [ ] Price set to $2.99 in Pricing and Availability
 - [ ] Built with the iOS 26 SDK / Xcode 26+, including on CI (ITMS-90725)
-- [x] App name settled — MahjongGPT, kept deliberately; see RISK FLAG 1 (4.1(c))
-- [ ] Fallback name chosen and held in reserve, in case of a 4.1(c) rejection
+- [x] App name settled — renamed to Mahjong Coach, 15 December 2026; see RISK FLAG 1 (4.1(c))
+- [x] Fallback name no longer needed — the 4.1(c) exposure is gone with the old name
 - [ ] Listing carries no AI, GPT or OpenAI wording — subtitle, keywords, description, screenshots
 - [ ] Icon and app name use no other developer's brand (4.1(c))
 - [ ] Export compliance answered — TestFlight is not stuck on "Missing Compliance"
@@ -384,3 +391,166 @@ tile is about 13×17pt at the current board size. The "essential presentation"
 exception covers it (a fourteen-tile hand on a phone cannot be drawn larger
 and still be a hand), and VoiceOver gives a full alternative path, but it
 should be a conscious decision rather than an oversight.
+
+---
+
+# Reviewer walkthrough and App Store Connect setup — 14 December 2026
+
+Run against a **Release** build on iPhone 17 Pro (iOS 26.4), driven as a reviewer
+would drive it: every control on every screen.
+
+## What was exercised, and what it did
+
+| Control | Result |
+|---|---|
+| Cold launch, portrait | Launch frame carries the turn-your-screen mark on the **first** frame — no bare red. The fix is confirmed at runtime. |
+| Rotate to landscape | Title screen: dragon animating behind the wordmark, menu button bottom-right |
+| Menu button | Opens HOME · PLAY · LEARN TO PLAY · MAHJONG GPT |
+| PLAY | Deals a hand. Coach reads "Discard south — a lone honour with nothing built on it." Status: "You drew 8 bamboo · Your discard · East round · 89 in wall" |
+| Tap a tile | Selects it and raises a drop target in the middle of the felt (select-then-confirm) |
+| Tap the drop target | Discard lands in the river, South replies with 5 dots, wall 89 to 88, hand dims, coach switches to "Watching the table." |
+| Settings (gear) | Difficulty, Faan minimum, Between turns, Play with coach, plus START NEW MATCH. No account row, no IAP, no restore. |
+| Dismiss settings | Clean, returns to the table with state intact |
+| LEARN TO PLAY | Lesson 1 "A mahjong set is 144 tiles."; next chevron reaches an **interactive sorting exercise** - tap a tile, tap its kind - with six labelled bins |
+| Sorting exercise | Tapping the 3 characters tile then CHARACTERS moved it into the bin and closed the stack up |
+| MAHJONG GPT | Ask box. "who pays" returned the correct HK settlement answer and offered a follow-up prompt. All local, no network. |
+
+No crash, no placeholder, no dead control, no broken link, nothing unfinished.
+**4.2 minimum functionality is comfortably met** - the sorting exercise alone
+answers it.
+
+## What the walkthrough adds to the risk list
+
+### 1. The name and the ask box together - 4.1(c)
+RISK FLAG 1 was raised on the name alone. Seen on screen it is sharper: the
+MAHJONG GPT screen is a chat-style ask box in an app called MahjongGPT. A
+reviewer will read that as an OpenAI-derived assistant. It is in fact a local
+keyword table (`Content/Book.swift`) with no network call of any kind.
+
+**Resolved 15 December 2026 by renaming.** The app is now **Mahjong Coach** and the
+ask screen is **ASK THE COACH**, so neither the app name nor the screen name
+suggests OpenAI. The disclaimer line has been removed from the privacy page, and
+the App Store description still needs the same line struck - see below.
+
+### 2. No visible way to start from the title screen
+A first-time user sees the wordmark, the dragon, and a small hamburger in the
+corner - PLAY lives one tap inside that menu. Not a guideline breach, but it is
+the kind of thing that produces "I could not work out how to begin" in a review
+note. A PLAY affordance on the title screen itself would remove the risk.
+
+### 3. RISK FLAG 4 is now closed
+The claim row was previously never seen on screen. The discard path was walked
+end to end this run and behaves correctly.
+
+## App Store Connect - what is now set
+
+App record created: **MahjongGPT**, Apple ID `6847421810`, bundle
+`com.mahjonggpt.MahjongGPT` (App ID registered under team TA274AR6D5).
+
+| Item | State |
+|---|---|
+| Subtitle | "Hong Kong mahjong with a coach" |
+| Category | Games > Board > Strategy |
+| Age rating | Questionnaire answered; **4+** in 172 regions |
+| Privacy policy URL | https://k-12345-1.github.io/mahjong-gpt/privacy.html (verified 200) |
+| Support URL | https://k-12345-1.github.io/mahjong-gpt/support.html (verified 200) |
+| Marketing URL | https://k-12345-1.github.io/mahjong-gpt/ |
+| App Privacy | **Data Not Collected** - saved, **not yet published** (one button) |
+| Description, keywords, promo text, copyright | Written and saved |
+| Price | **$2.99** USD base, Apple's equivalents across 175 regions |
+| Availability | All 175 countries or regions |
+| In-app purchases / subscriptions | None, as intended |
+
+### Still outstanding before submission
+
+1. **Screenshots.** Required at 6.9 inch (2868 x 1320 landscape). Not captured:
+   the iPhone 17 Pro Max simulator would not accept a rotation in this
+   environment, and the 17 Pro only yields 2622 x 1206. Best candidates seen
+   during the walkthrough: the dealt table with the coach panel, the Learn to
+   Play sorting exercise, and the MAHJONG GPT answer screen.
+2. **Build upload.** Needs a distribution-signed archive from Xcode.
+3. **Content Rights declaration.** Unanswered deliberately - see below.
+4. **App Privacy, Publish.** Answers are saved; the publish button is unpressed.
+5. **App Review Information.** Contact name, phone and email. No demo account is
+   needed, since nothing is gated.
+
+### Two territory obligations that came with "all regions"
+
+- **China mainland** - App Store Connect is asking for a completed Security
+  Assessment and an AIGC services declaration. Either file them or deselect
+  China mainland under Availability.
+- **Korea** - the age-rating panel shows "Add RCN"; games distributed in Korea
+  need a GRAC rating classification number. Same choice: obtain one or deselect.
+
+### Content Rights - left for a human to answer
+
+The question is "does your app contain, show, or access third-party content?"
+What ships that is not original code: **Instrument Serif** and **JetBrains Mono**
+(both SIL OFL, which permits embedding) and three.js (MIT) inside the one bundled
+web page. On those alone the answer is No.
+
+What is not established from the repository is the provenance of the **gold
+dragon artwork** and the **tile faces**. If both are original or properly
+licensed, answer No. If either came from a stock library, that answer changes.
+
+---
+*This section records what was observed on 14 December 2026. It is not legal
+advice, and Apple's guidelines change.*
+
+---
+
+# Renamed to Mahjong Coach — 15 December 2026
+
+The 4.1(c) exposure that RISK FLAG 1 and walkthrough finding 1 both described is
+closed by renaming rather than by disclaiming. **MahjongGPT is now Mahjong Coach.**
+
+## What changed in the repository
+
+| Surface | Was | Is |
+|---|---|---|
+| Home-screen name (`INFOPLIST_KEY_CFBundleDisplayName`) | MahjongGPT | Mahjong Coach |
+| Title wordmark, second line (`RootView.swift`) | GPT | COACH |
+| Ask screen / menu label (`Screen.title`) | MAHJONG GPT | ASK THE COACH |
+| Accessibility labels (hero, rotate prompt) | MahjongGPT | Mahjong Coach |
+| Site title, brand, nav, footer | MahjongGPT | Mahjong Coach |
+| Public route for the ask screen | `/mahjong-gpt/` | `/ask/` |
+| privacy.html, support.html | MahjongGPT | Mahjong Coach |
+| privacy.html OpenAI disclaimer | present | removed |
+
+## What deliberately did not change
+
+- **`PRODUCT_BUNDLE_IDENTIFIER = com.mahjonggpt.MahjongGPT`** — never shown to a
+  user. Changing it means a new App ID, a new App Store record, and losing the
+  one already created.
+- **The Xcode target, scheme, folder and `MahjongGPTApp.swift`** — internal names
+  with no user-visible surface.
+- **The keychain service `com.mahjonggpt.account`** — renaming it would orphan
+  anything already stored under the old key.
+- **The internal `gpt` identifier in `play/`** — 56 occurrences across the module
+  name, the screen key and the CSS selectors, none of them visible to a user.
+- **`Curtain.swift`'s "MAHJONG"** — that is the call for a winning hand, not the
+  app's name.
+
+## What App Store Connect still needs
+
+The ASC session had expired when this was written, so none of this is done yet.
+All of it is on the app record, Apple ID `6847421810`:
+
+1. **App Information ▸ Name** — change to `Mahjong Coach`. Apple checks
+   availability at this point; if it is taken, the alternates considered were
+   Mahjong Sifu, Red Dragon Mahjong and Mahjong Tutor.
+2. **Description** — strike the closing line "MahjongGPT is not affiliated with,
+   endorsed by, or connected to OpenAI." It describes a name the app no longer
+   has, and leaving it in raises a question a reviewer would not otherwise ask.
+3. **Promotional text** — no change needed; it never used the name.
+4. **Keywords** — no change needed.
+5. The reserved name *MahjongGPT* is released when the name is changed.
+
+## What this does not fix
+
+Walkthrough finding 2 stands: the title screen still has no visible way to start
+a game. PLAY is one tap inside the corner menu.
+
+---
+*This section records changes made on 15 December 2026. It is not legal advice,
+and Apple's guidelines change.*

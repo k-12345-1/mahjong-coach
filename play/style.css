@@ -14,8 +14,7 @@
 header{background:var(--red);color:var(--cream);display:flex;justify-content:space-between;align-items:center;padding:0 5vw;min-height:70px;border-bottom:1px solid #ffffff35;gap:16px}.brand{font:20px var(--display-font);white-space:nowrap;letter-spacing:.02em}.brand b{display:inline-grid;place-items:center;border:1px solid #ffffff72;width:31px;height:34px;margin-right:7px;font-size:19px}nav{display:flex;gap:26px}nav a{padding:23px 2px;color:#ffe4d7;border-bottom:2px solid transparent}nav a[aria-current]{color:#fff;border-color:#fff}.edition,.eyebrow,footer{font:11px var(--mono-font);letter-spacing:.15em;text-transform:uppercase}.edition i{display:inline-block;width:4px;height:4px;background:#efad7c;border-radius:50%;margin:0 6px}
 .hero{background:var(--red);color:var(--cream);position:relative;overflow:hidden}.wrap{width:min(1200px,90vw);margin:auto}.hero .wrap{position:relative;padding:30px 0 39px;z-index:1}.hero img{position:absolute;width:clamp(220px,31vw,430px);right:5vw;top:-75px;opacity:.27;transform:rotate(-24deg);pointer-events:none}.eyebrow{display:block;color:inherit}.hero h1{font:clamp(55px,10vw,130px)/.92 var(--display-font);letter-spacing:-.075em;margin:10px 0 13px}.hero p{margin:0;color:#ffe0cb;max-width:350px}.content{padding:29px 0 42px}.columns{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(245px,1fr);gap:18px;align-items:start}.btn{display:inline-flex;align-items:center;justify-content:center;padding:9px 13px;background:var(--red);color:var(--cream);border:1px solid var(--red);border-radius:5px}.btn.ghost{background:transparent;color:var(--dark);border-color:var(--line)}.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.table{background:#751510;color:#fff3df;border-radius:7px;padding:12px;position:relative}.seat{font:10px var(--mono-font);letter-spacing:.12em}.seat.top{grid-column:2}.discards{min-width:0}.discards .tiles{justify-content:center;margin:7px 0}.tiles{display:flex;gap:5px;align-items:center;flex-wrap:wrap}.rack{margin:14px 0 11px;padding-bottom:5px}.tile{border:1px solid #c8ac8e;border-bottom:4px solid #c99d6d;border-radius:5px;background:#fff9eb;color:#325448;display:inline-grid;place-items:center;min-width:32px;width:clamp(31px,4.1vw,48px);height:clamp(44px,5.6vw,62px);padding:2px;flex-shrink:0;box-shadow:0 2px 0 #5f2a1d20}.tile.red{color:#a11c14}.tile small{font:8px var(--mono-font);letter-spacing:.03em}.muted{color:var(--muted);font-size:13px}form{display:flex;gap:8px;margin-top:14px}input{min-width:0;flex:1;padding:10px;border:1px solid var(--line);border-radius:5px;background:#fffdf7;color:var(--ink)}footer{border-top:1px solid var(--line);display:flex;justify-content:space-between;padding:16px 5vw;color:var(--muted)}
 /* The footer sets everything in it uppercase, which is right for the line beside it and
-   wrong for a name: MahjongGPT run through it comes out MAHJONGGPT, with the join between
-   the two words gone. The wordmark keeps its own casing. */
+   wrong for a name. The wordmark keeps its own casing. */
 footer .wordmark{text-transform:none}
 @media(max-width:700px){header{padding:0 4vw;flex-wrap:wrap;gap:0}.brand{font-size:16px}nav{gap:12px}nav a{font-size:13px;padding:18px 0}.edition{display:none}.columns{grid-template-columns:1fr}.hero .wrap{padding:25px 0}.hero img{right:-53px;opacity:.18}.rack{gap:4px}}
 @media(max-width:440px){.hero h1{font-size:clamp(35px,10.5vw,55px)}}
@@ -505,7 +504,7 @@ body[data-screen=play] #open-menu{
    5px rectangle, with 19px of padding against 13px. */
 #app[data-section=play] .practice-actions .btn{border-radius:999px;padding:7px 19px}
 
-/* Learn to play and Mahjong GPT are blank red screens, the same as they are from the
+/* Learn to play and Ask the Coach are blank red screens, the same as they are from the
    hero's menu: the lacquer, and nothing on it but the menu button. */
 body[data-screen=instructions]>header,body[data-screen=gpt]>header{
   min-height:0;padding:0;border:0;background:none;
@@ -735,7 +734,7 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
     + var(--tile-gap) + var(--hand-tile-height) + var(--run-gap));
 }
 
-/* ---- Mahjong GPT: the coach you can ask --------------------------------------------
+/* ---- Ask the Coach: the coach you can ask --------------------------------------------
    One red surface you talk to. The coach's words sit straight on the felt-red with no
    card around them, and only your own questions are set in one, so the thread reads as a
    conversation held on the page rather than a chat window dropped onto it. */

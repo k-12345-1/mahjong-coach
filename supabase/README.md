@@ -5,7 +5,7 @@ mid-hand, the lesson you reached in the school, and how loud it is. Nothing else
 is nothing else the game keeps.
 
 You reach it the same way in both: open the menu, and **SETTINGS** is the fifth line
-after MAHJONG GPT. Pressing it hands the menu over to the panel, and BACK gives it back.
+after ASK THE COACH. Pressing it hands the menu over to the panel, and BACK gives it back.
 
 An account is one account. Make it on the phone and it signs in on the web, and the
 other way about — same project, same list of people, same email and password. The

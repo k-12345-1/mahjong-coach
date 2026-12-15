@@ -6,7 +6,7 @@
 document.head.querySelectorAll('link[rel~="icon"]').forEach(function(o){if(o!==l)o.remove();});
 document.head.appendChild(l);
 var a=document.createElement("link");a.rel="apple-touch-icon";a.href=l.href;document.head.appendChild(a);})();</script>
-<title>MahjongGPT</title>
+<title>Mahjong Coach</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&display=swap">
@@ -128,7 +128,7 @@ body{color:var(--chalk);font-family:var(--mono);font-size:13.5px;line-height:1.6
       <li style="animation-delay:.08s"><a href="#home">Home</a></li>
       <li style="animation-delay:.14s"><a href="#play">Play</a></li>
       <li style="animation-delay:.20s"><a href="#instructions">Learn to Play</a></li>
-      <li style="animation-delay:.26s"><a href="#gpt">MahjongGPT</a></li>
+      <li style="animation-delay:.26s"><a href="#ask">Ask the Coach</a></li>
     </ul>
   </div>
 </nav>
@@ -143,7 +143,7 @@ body{color:var(--chalk);font-family:var(--mono);font-size:13.5px;line-height:1.6
     <div class="hero-stage">
       <span class="hero-line a"><span class="word" id="wordA">MAHJONG</span></span>
       <div class="hero-row-b">
-        <span class="hero-line b"><span class="word" id="wordB">GPT</span></span>
+        <span class="hero-line b"><span class="word" id="wordB">COACH</span></span>
       </div>
     </div>
   </div>
@@ -160,7 +160,7 @@ var $ = function (s) { return document.querySelector(s); };
    origin to tuck under the H, and T's crossbar reaches back under P's bowl at the
    same height as the bowl itself. Keyed by pair, and measured: each value is what
    it takes to land that pair's ink gap near .017em, where the untouched pairs sit. */
-var KERN = { MA: 0.063, AH: 0.058, HJ: 0.03, PT: 0.02 };
+var KERN = { MA: 0.063, AH: 0.058, HJ: 0.03 };
 var RISE_FROM = 0.15, RISE_STEP = 0.045, RISE_DUR = 0.9;
 function renderWord(id, text, offset) {
   var host = $(id);
@@ -197,10 +197,10 @@ function setMenu(open) {
 /* ---- boot ---- */
 function boot() {
   renderWord('#wordA', 'MAHJONG', 0);
-  renderWord('#wordB', 'GPT', 7);
+  renderWord('#wordB', 'COACH', 7);
   /* The dragon waits for the title: one source of truth for when that is, so changing
      the wordmark cannot leave it coming in over the letters. */
-  var letters = 'MAHJONG'.length + 'GPT'.length;
+  var letters = 'MAHJONG'.length + 'COACH'.length;
   document.documentElement.style.setProperty('--after-title',
     (RISE_FROM + (letters - 1) * RISE_STEP + RISE_DUR).toFixed(3) + 's');
   $('#menuBtn').addEventListener('click', function () { setMenu($('#menu').hidden); });
@@ -210,12 +210,12 @@ function boot() {
     e.preventDefault();
     setMenu(false);
     var href = a.getAttribute('href');
-    /* Play is the game and Ask Mahjong GPT is the coach, each a page of its own next to
+    /* Play is the game and Ask the Coach is the reference, each a page of its own next to
        this one, with its own way back here. The blank page is now only ever the fallback
        for a link with nowhere to go. */
     if (href === '#play') { location.href = 'play/'; return; }
     if (href === '#instructions') { location.href = 'learn-to-play/'; return; }
-    if (href === '#gpt') { location.href = 'mahjong-gpt/'; return; }
+    if (href === '#ask') { location.href = 'ask/'; return; }
     $('#blankPage').hidden = href === '#home';
     if (href !== '#home') return;
     /* the target may not be on the page; closing the menu is then the whole action */

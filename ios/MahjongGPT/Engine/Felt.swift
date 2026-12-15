@@ -39,6 +39,22 @@ enum Felt {
        their own band and a tile of air besides. The air is for the decorations, which
        are drawn outside the tile they belong to: a ring 3pt beyond its edges, the NEW
        tab a third of a tile above its own. */
+    /* Where a seat's hand lies on the board and which way up it is drawn, in the
+       board's own square. The hand keeps this distance from its edge whether or not the
+       seat has anything open: what is open is hung off the hand towards the middle, so
+       it is the second row that moves, never the hand. You are at the foot and the
+       seats run round to the right. */
+    static func hand(_ p: Int, side S: CGFloat, fit: CGFloat = 1) -> (at: CGPoint, turn: Double) {
+        let d = S * inset + S * tile * fit * aspect / 2
+        let at: CGPoint = switch p {
+        case 0: CGPoint(x: S / 2, y: S - d)
+        case 1: CGPoint(x: S - d, y: S / 2)
+        case 2: CGPoint(x: S / 2, y: d)
+        default: CGPoint(x: d, y: S / 2)
+        }
+        return (at, Double(p) * -90)
+    }
+
     static func clear(side S: CGFloat, deepNeighbour: Bool = false) -> CGFloat {
         S - 2 * band(deep: deepNeighbour, side: S) - 2 * S * tile
     }

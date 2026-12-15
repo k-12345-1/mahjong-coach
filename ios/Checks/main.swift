@@ -221,5 +221,33 @@ let a = Knock.samples(rate: rate, noise: hush, cutoff: 820, body: 250)
 let b = Knock.samples(rate: rate, noise: hush, cutoff: 980, body: 280)
 check(a != b, "two rolls of the dice give two different knocks")
 
+/* Where a seat's hand lies, which the board draws from and the curtain lifts from.
+   They read it off the one function so that a hand comes up from the place it was
+   lying; if that place is wrong, it is wrong in both and nothing on screen disagrees,
+   so it is worth pinning here. */
+let B: CGFloat = 300
+for f in [CGFloat(1), 0.845, 0.672] {
+    let deep = B * Felt.inset + B * Felt.tile * f * Felt.aspect / 2
+    let seats = (0..<4).map { Felt.hand($0, side: B, fit: f) }
+
+    /// each hand sits that one distance in from its own edge, and the four agree
+    check(abs(B - seats[0].at.y - deep) < 0.001 && abs(B - seats[1].at.x - deep) < 0.001
+          && abs(seats[2].at.y - deep) < 0.001 && abs(seats[3].at.x - deep) < 0.001,
+          "at \(f) every hand lies the same distance in from its own rail")
+
+    /// and square on it: seats facing one another are mirrored about the middle
+    check(abs(seats[0].at.x - B / 2) < 0.001 && abs(seats[2].at.x - B / 2) < 0.001
+          && abs(seats[1].at.y - B / 2) < 0.001 && abs(seats[3].at.y - B / 2) < 0.001,
+          "at \(f) every hand is centred on its own rail")
+
+    /// a hand drawn smaller stands further in, never off the felt or over the middle
+    check(seats.allSatisfy { $0.at.x > 0 && $0.at.x < B && $0.at.y > 0 && $0.at.y < B },
+          "at \(f) no hand is laid off the felt")
+    check(deep < B / 2, "at \(f) no hand reaches past the middle of the felt")
+}
+/// and each seat is turned to face its own rail, a quarter at a time round the table
+check((0..<4).map { Felt.hand($0, side: B).turn } == [0, -90, -180, -270],
+      "the seats are turned a quarter at a time round the table")
+
 print(failed == 0 ? "\(passed) checks passed" : "\(passed) passed, \(failed) FAILED")
 exit(failed == 0 ? 0 : 1)

@@ -770,4 +770,15 @@ final class Table {
         counting = false; seat = 0; phase = .player
         return true
     }
+    /// what a seat has face up in front of it: its sets, then its flowers
+    func faceUp(_ p: Int) -> [Int] { melds[p].flatMap { $0 } + bonuses[p] }
+
+    /* How far down a seat's rows are drawn so that they never run into the seats either
+       side. Both the board and the curtain that lifts a hand off it need this, and they
+       have to agree to the point or a hand does not come up from where it was lying. */
+    func seatFit(_ p: Int, side S: CGFloat) -> CGFloat {
+        let neighbour = max(faceUp((p + 3) % 4).count, faceUp((p + 1) % 4).count)
+        return Felt.fit(max(hands[p].count, faceUp(p).count), side: S, neighbour: neighbour)
+    }
+
 }

@@ -19,7 +19,11 @@ struct Curtain: View {
        board is a square in the middle of a landscape window, and a row held to that
        square would come out less than half the size the page reads at. It takes the
        width the screen has instead, which is the same row the page shows. */
-    let span: CGFloat
+    let glass: CGSize
+    /// where the board is sitting in that same space, which is where a hand comes from
+    let felt: CGRect
+
+    private var span: CGFloat { glass.width }
     /// -1 is the call; 0 upwards is a seat in finalScores order; nil is not up at all
     @Binding var step: Int?
 
@@ -66,11 +70,6 @@ struct Curtain: View {
 
             if let row {
                 hand(row)
-                    .opacity(home ? 0 : 1)
-                    .scaleEffect(home ? 0.86 : 1)
-                    /// back towards the seat it belongs to, which is where it came from
-                    .offset(away(row.seat, home: home))
-                    .animation(.easeOut(duration: 0.4), value: home)
             }
         }
         /* The whole curtain takes the tap, not just the dark behind it: a tap that lands
@@ -96,14 +95,14 @@ struct Curtain: View {
         let head = max(9, side * 0.036)
         let foot = max(7.5, side * 0.026)
 
-        VStack(spacing: side * 0.045) {
-            Text(caption(r))
-                .font(MG.monoBold(head))
-                .tracking(head * 0.09)
-                .foregroundStyle(r.won ? Lacquer.gold : Lacquer.cream)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
+        /* The row is drawn in the middle and carried from there to the seat and back,
+           so it has to be the middle: with the words in the stack with it, the stack's
+           centre is a little above the tiles and the hand lands beside its seat rather
+           than on it. They are hung off the row instead and faded as it goes. */
+        let tall = w * Felt.aspect
+        let place = onTable(r.seat, drawn: w)
 
+        ZStack {
             HStack(spacing: gap) {
                 ForEach(Array(all.enumerated()), id: \.offset) { i, t in
                     Turn(tile: t, width: w, over: up)
@@ -114,14 +113,32 @@ struct Curtain: View {
                                    value: up)
                 }
             }
+            /* Drawn down to the size it is on the felt, laid the way that seat lies, and
+               carried out to it. Read from the inside out: the row shrinks about its own
+               middle, turns about it, and only then is taken across. */
+            .scaleEffect(home ? place.down : 1)
+            .rotationEffect(.degrees(home ? place.turn : 0))
+            .offset(home ? place.go : .zero)
+
+            Text(caption(r))
+                .font(MG.monoBold(head))
+                .tracking(head * 0.09)
+                .foregroundStyle(r.won ? Lacquer.gold : Lacquer.cream)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .offset(y: -(tall / 2 + side * 0.045 + head * 0.6))
+                .opacity(home ? 0 : 1)
 
             Text(step == rows.count - 1 ? "TAP TO CLOSE" : "TAP TO CONTINUE")
                 .font(MG.monoBold(foot))
                 .tracking(foot * 0.14)
                 .foregroundStyle(Lacquer.cream.opacity(0.55))
-                /// nothing to tap for while a hand is on its way back to its seat
-                .opacity(up ? 1 : 0)
+                .offset(y: tall / 2 + side * 0.045 + foot * 0.6)
+                /// nothing to tap for while a hand is on its way to or from its seat
+                .opacity(up && !home ? 1 : 0)
         }
+        /// the words belong to the row standing in the middle, not to it on the table
+        .animation(.easeOut(duration: 0.4), value: home)
         .padding(.horizontal, span * 0.03)
     }
 
@@ -134,18 +151,20 @@ struct Curtain: View {
         return line + "  \u{00b7}  " + worth.uppercased()
     }
 
-    /* Which way a seat lies from the middle of the board, so a hand can be put back
-       towards its own place rather than dropped where it stands. You are at the foot,
-       and the seats run round to the right. */
-    private func away(_ seat: Int, home: Bool) -> CGSize {
-        guard home else { return .zero }
-        let d = side * 0.3
-        switch seat {
-        case 0:  return CGSize(width: 0, height: d)
-        case 1:  return CGSize(width: d, height: 0)
-        case 2:  return CGSize(width: 0, height: -d)
-        default: return CGSize(width: -d, height: 0)
-        }
+    /* Where a seat's hand is lying on the glass, as against the middle of the window
+       where the lifted row is drawn: how far to carry it, how much to draw it down by
+       to be the size it is on the felt, and which way round it lies there. With the
+       board's square unknown -- the first frame, before it has reported itself -- the
+       hand is left in the middle rather than thrown to a corner. */
+    private func onTable(_ seat: Int, drawn w: CGFloat) -> (go: CGSize, down: CGFloat, turn: Double) {
+        guard felt.width > 0, w > 0 else { return (.zero, 1, 0) }
+        let S = felt.width
+        let fit = table.seatFit(seat, side: S)
+        let place = Felt.hand(seat, side: S, fit: fit)
+        return (CGSize(width: felt.minX + place.at.x - glass.width / 2,
+                       height: felt.minY + place.at.y - glass.height / 2),
+                S * Felt.tile * fit / w,
+                place.turn)
     }
 
     /* A tap puts the hand on show back where it came from and brings up the next one.
@@ -161,6 +180,13 @@ struct Curtain: View {
        The tiles come over first, where they stand; only once the row is green does it
        go back to its seat, and only then is the next hand lifted. The three do not
        overlap, or the board reads as one row dissolving into another. */
+    /// how long a hand takes to cross the felt, either way
+    private static let carry = 0.46
+
+    /* A tap turns the hand on show back over where it stands and then carries it home
+       to its seat, and only once it is down is the next one picked up. The three do not
+       overlap: a hand that travelled while it turned would read as a card being dealt
+       rather than as a hand somebody is putting back. */
     private func advance() {
         guard let now = step else { return }
         if now < 0 { step = 0; return }   // still on the call; the first hand comes up
@@ -170,23 +196,26 @@ struct Curtain: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(turning(seat)))
             guard step == now else { return }
-            withAnimation(.easeOut(duration: 0.4)) { home = true }
-            try? await Task.sleep(for: .milliseconds(430))
+            withAnimation(.easeOut(duration: Self.carry)) { home = true }
+            try? await Task.sleep(for: .milliseconds(Int(Self.carry * 1000) + 60))
             guard step == now else { return }
             step = now + 1 >= rows.count ? nil : now + 1
         }
     }
 
-    /* A hand is lifted off its own seat and turned over on the way up, which is the
-       other half of the same gesture. It is mounted down and face down first, so that
-       both are seen to happen rather than arriving already done. */
+    /* A hand is turned over where it lies and only then brought in, which is how it is
+       done over a table: nobody carries a hand to the middle and turns it there. It is
+       mounted on its own seat and face down first, so that both are seen to happen
+       rather than arriving already done. */
     private func lift() {
         up = false
         home = true
+        let seat = rows[max(step ?? 0, 0)].seat
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(60))
-            withAnimation(.easeOut(duration: 0.4)) { home = false }
             withAnimation(.easeOut(duration: 0.34)) { up = true }
+            try? await Task.sleep(for: .milliseconds(turning(seat)))
+            withAnimation(.easeOut(duration: Self.carry)) { home = false }
         }
     }
 }

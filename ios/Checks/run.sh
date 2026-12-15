@@ -135,7 +135,18 @@ echo "the screen turns before the name"
 # goes home, and only then is the next one raised. One flag for each or the row fades
 # out before anybody sees it come over.
 if ! grep -q 'var home = true' MahjongGPT/Views/Curtain.swift \
-   || ! grep -q 'func away(_ seat: Int, home: Bool)' MahjongGPT/Views/Curtain.swift \
+   || ! grep -q 'func onTable' MahjongGPT/Views/Curtain.swift \
    || ! grep -q 'func turning' MahjongGPT/Views/Curtain.swift; then
   echo "FAIL: a hand is no longer put back on its own seat"; exit 1; fi
 echo "a hand is lifted off its seat and put back on it"
+
+# And it comes off the real place it was lying, not off a guess: the board tells the
+# curtain where it is, the two work the seat out from one piece of arithmetic, and the
+# board stops drawing the hand the curtain has hold of.
+if ! grep -q 'static func hand(_ p: Int, side S: CGFloat' MahjongGPT/Engine/Felt.swift \
+   || ! grep -q 'func seatFit' MahjongGPT/Engine/Table.swift; then
+  echo "FAIL: the board and the curtain no longer agree where a seat's hand lies"; exit 1; fi
+if ! grep -q 'FeltFrame.self' MahjongGPT/Views/TableView.swift \
+   || ! grep -q 'lifted == p ? 0 : 1' MahjongGPT/Views/TableView.swift; then
+  echo "FAIL: a lifted hand is drawn twice, or comes off nowhere"; exit 1; fi
+echo "a hand comes off the place on the felt it was lying"

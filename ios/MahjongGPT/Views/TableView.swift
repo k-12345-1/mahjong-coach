@@ -17,6 +17,16 @@ struct TableView: View {
     @State private var down = false
     /// how far the end-of-hand curtain has got: -1 the call, 0 up a seat, nil not up
     @State private var curtain: Int? = nil
+    /* Where the felt is sitting on the glass. The curtain is hung over the whole window
+       rather than over the board, so it cannot see the board's square from where it is
+       and has to be told, or a hand cannot be lifted off the place it was lying. */
+    @State private var felt: CGRect = .zero
+
+    /// the seat whose hand the curtain has off the table just now
+    private var lifted: Int? {
+        guard let curtain, curtain >= 0, curtain < table.finalScores.count else { return nil }
+        return table.finalScores[curtain].seat
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -137,11 +147,15 @@ struct TableView: View {
             if curtain != nil {
                 GeometryReader { g in
                     Curtain(table: table, side: min(g.size.width, g.size.height),
-                            span: g.size.width, step: $curtain)
+                            glass: g.size, felt: felt, step: $curtain)
                         .frame(width: g.size.width, height: g.size.height)
                 }
             }
         }
+        /* One space for the board and the curtain both, so that what the curtain is
+           told about the felt means the same thing to it as to the board. */
+        .coordinateSpace(name: "glass")
+        .onPreferenceChange(FeltFrame.self) { felt = $0 }
         .sheet(isPresented: $reviewOpen) { ReviewSheet() }
         .onChange(of: table.phase) { _, now in
             if now == .ended { Haptics.thud() }
@@ -185,7 +199,11 @@ struct TableView: View {
                 river(p, side: S, tile: tile, gap: gap)
             }
             ForEach(0..<4, id: \.self) { p in
-                seat(p, side: S, tile: tile, gap: gap)
+                /* The curtain draws the hand it has hold of itself, starting from this
+                   very spot, so the board must not also be drawing it: the two would
+                   stand one on the other and the hand would read as having both left
+                   its seat and stayed on it. */
+                seat(p, side: S, tile: tile, gap: gap).opacity(lifted == p ? 0 : 1)
             }
 
             if let word = table.callWord {
@@ -200,6 +218,9 @@ struct TableView: View {
             }
         }
         .frame(width: S, height: S)
+        .background(GeometryReader { g in
+            Color.clear.preference(key: FeltFrame.self, value: g.frame(in: .named("glass")))
+        })
         .animation(.easeOut(duration: 0.25), value: table.callWord)
     }
 
@@ -294,11 +315,6 @@ struct TableView: View {
         .position(centre)
     }
 
-    /// what a seat has face up in front of it: its sets, then its flowers
-    private func faceUp(_ p: Int) -> [Int] {
-        table.melds[p].flatMap { $0 } + table.bonuses[p]
-    }
-
     /// which discard of this seat currently occupies that place on the felt
     private func slotIndex(_ p: Int, _ slot: Int) -> Int {
         var last = -1
@@ -308,7 +324,7 @@ struct TableView: View {
 
     private func seat(_ p: Int, side S: CGFloat, tile: CGFloat, gap: CGFloat) -> some View {
         let inset = S * Felt.inset + tile * Felt.aspect / 2
-        let open = faceUp(p)
+        let open = table.faceUp(p)
         /* A row may not run into the seats to either side of it. Those two stand a tile's
            depth in from their own edge, so what is left is the board less both of their
            bands, less a tile of air at each end. That air is what the decorations need:
@@ -317,9 +333,7 @@ struct TableView: View {
            the tiles themselves still fit. The page's proportions give a fourteen-tile
            hand more than what is left, and melds and flowers can make a row longer still,
            so a row that does not fit is drawn smaller rather than over its neighbours. */
-        /// the most either neighbour has face up, which is what can crowd this row's ends
-        let neighbour = max(faceUp((p + 3) % 4).count, faceUp((p + 1) % 4).count)
-        let fit = Felt.fit(max(table.hands[p].count, open.count), side: S, neighbour: neighbour)
+        let fit = table.seatFit(p, side: S)
         /* A seat with sets or flowers face up is two rows deep, and both rows were being
            centred on the one distance -- so that seat's hand came to rest half a row
            nearer the rail than the hand of a seat holding nothing, and the four seats sat
@@ -559,4 +573,13 @@ struct TableView: View {
 enum Haptics {
     static func tap() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
     static func thud() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+}
+
+/// where the felt is sitting, so the curtain can lift a hand off the place it was lying
+private struct FeltFrame: PreferenceKey {
+    static let defaultValue: CGRect = .zero
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
+        let next = nextValue()
+        if next != .zero { value = next }
+    }
 }

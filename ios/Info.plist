@@ -4,11 +4,25 @@
 <dict>
 	<!-- The launch frame is the lacquer too, so no black flashes before the window
 	     paints. Xcode has no INFOPLIST_KEY_ for the colour, so the dict lives here
-	     and GENERATE_INFOPLIST_FILE merges the rest of the keys in. -->
+	     and GENERATE_INFOPLIST_FILE merges the rest of the keys in.
+
+	     It carries the turn-your-screen mark too, so the very first frame iOS puts
+	     up is already the card the app goes on to show. As bare colour it was plain
+	     red for as long as the app took to draw -- past three seconds from cold --
+	     and none of that time is the app's to shorten: it is spent before any of
+	     our code runs. The launch frame centres the image at its own size rather
+	     than fitting it to the screen, so the file is cut to the size the mark
+	     shows at, which is the size the app draws it, and the handover is not seen.
+
+	     If it ever stops appearing on a simulator, erase the device before
+	     believing it: a launch frame that failed once is cached per app, and
+	     uninstalling does not clear it. -->
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
 		<string>Lacquer</string>
+		<key>UIImageName</key>
+		<string>rotate-mark</string>
 	</dict>
 </dict>
 </plist>

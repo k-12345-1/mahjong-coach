@@ -158,3 +158,12 @@ if ! grep -q 'struct Wash' MahjongGPT/Views/Wash.swift \
    || ! grep -q 'table.nextHand(sounding: false)' MahjongGPT/Views/TableView.swift; then
   echo "FAIL: the tiles are no longer washed before a hand is dealt"; exit 1; fi
 echo "the tiles are washed between one hand and the next"
+
+# The launch frame carries the turn-your-screen mark, so the first frame iOS puts up is
+# already the card the app shows. Left as bare colour it is plain red for as long as the
+# app takes to draw, which from cold ran past three seconds.
+if ! grep -q '<string>rotate-mark</string>' Info.plist \
+   || ! grep -q 'UIImageName' Info.plist \
+   || [ ! -f MahjongGPT/Assets.xcassets/rotate-mark.imageset/rotate-mark.png ]; then
+  echo "FAIL: the launch frame is back to bare red with nothing on it"; exit 1; fi
+echo "the launch frame opens on the turn-your-screen mark"

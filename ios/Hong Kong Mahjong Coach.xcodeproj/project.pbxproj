@@ -7,14 +7,14 @@
 	objects = {
 
 /* Begin PBXFileReference section */
-		MG0000000000000000000A /* MahjongGPT.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MahjongGPT.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		MG0000000000000000000A /* Hong Kong Mahjong Coach.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Hong Kong Mahjong Coach.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		MG00000000000000000019 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		MG0000000000000000000B /* MahjongGPT */ = {
+		MG0000000000000000000B /* Hong Kong Mahjong Coach */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = MahjongGPT;
+			path = "Hong Kong Mahjong Coach";
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -33,7 +33,7 @@
 		MG0000000000000000000D = {
 			isa = PBXGroup;
 			children = (
-				MG0000000000000000000B /* MahjongGPT */,
+				MG0000000000000000000B /* Hong Kong Mahjong Coach */,
 				MG00000000000000000019 /* Signing.xcconfig */,
 				MG0000000000000000000E /* Products */,
 			);
@@ -42,7 +42,7 @@
 		MG0000000000000000000E /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				MG0000000000000000000A /* MahjongGPT.app */,
+				MG0000000000000000000A /* Hong Kong Mahjong Coach.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -50,9 +50,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		MG0000000000000000000F /* MahjongGPT */ = {
+		MG0000000000000000000F /* Hong Kong Mahjong Coach */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = MG00000000000000000010 /* Build configuration list for PBXNativeTarget "MahjongGPT" */;
+			buildConfigurationList = MG00000000000000000010 /* Build configuration list for PBXNativeTarget "Hong Kong Mahjong Coach" */;
 			buildPhases = (
 				MG00000000000000000011 /* Sources */,
 				MG0000000000000000000C /* Frameworks */,
@@ -63,11 +63,11 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				MG0000000000000000000B /* MahjongGPT */,
+				MG0000000000000000000B /* Hong Kong Mahjong Coach */,
 			);
-			name = MahjongGPT;
-			productName = MahjongGPT;
-			productReference = MG0000000000000000000A /* MahjongGPT.app */;
+			name = "Hong Kong Mahjong Coach";
+			productName = "Hong Kong Mahjong Coach";
+			productReference = MG0000000000000000000A /* Hong Kong Mahjong Coach.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -85,7 +85,7 @@
 					};
 				};
 			};
-			buildConfigurationList = MG00000000000000000014 /* Build configuration list for PBXProject "MahjongGPT" */;
+			buildConfigurationList = MG00000000000000000014 /* Build configuration list for PBXProject "Hong Kong Mahjong Coach" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -99,7 +99,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				MG0000000000000000000F /* MahjongGPT */,
+				MG0000000000000000000F /* Hong Kong Mahjong Coach */,
 			);
 		};
 /* End PBXProject section */
@@ -187,7 +187,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_ASSET_PATHS = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -222,7 +222,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_ASSET_PATHS = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -253,7 +253,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		MG00000000000000000010 /* Build configuration list for PBXNativeTarget "MahjongGPT" */ = {
+		MG00000000000000000010 /* Build configuration list for PBXNativeTarget "Hong Kong Mahjong Coach" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				MG00000000000000000017 /* Debug */,
@@ -262,7 +262,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		MG00000000000000000014 /* Build configuration list for PBXProject "MahjongGPT" */ = {
+		MG00000000000000000014 /* Build configuration list for PBXProject "Hong Kong Mahjong Coach" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				MG00000000000000000015 /* Debug */,

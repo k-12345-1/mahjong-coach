@@ -2,7 +2,7 @@ import SwiftUI
 import CoreText
 
 @main
-struct MahjongGPTApp: App {
+struct MahjongCoachApp: App {
     @State private var table = Table()
 
     init() { Self.registerFonts() }

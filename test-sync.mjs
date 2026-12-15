@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 const web = readFileSync('play/account.mjs', 'utf8');
-const app = readFileSync('ios/MahjongGPT/Engine/Account.swift', 'utf8');
+const app = readFileSync('ios/Hong Kong Mahjong Coach/Engine/Account.swift', 'utf8');
 
 /* const CARRIED = ['a', 'b', 'c']; */
 const carried = [...web.match(/const CARRIED = \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)]

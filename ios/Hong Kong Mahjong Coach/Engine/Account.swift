@@ -11,6 +11,21 @@ import Security
    Signed out, or with no project behind it, every call here returns at once and the app
    is the app it was -- the saves stay on the phone and no account appears in the menu. */
 
+/* Why PrivacyInfo.xcprivacy says the build collects nothing, and what would have to
+   change if it ever did. Signing in is the only thing that would send anything anywhere,
+   and it is switched off: `project` and `publishable` below are both empty, so
+   `configured` is false, the sign-in panel never appears in the menu and no request is
+   ever made. The table, the lesson reached and the sound setting sit in UserDefaults on
+   the device and go nowhere -- that one access is what the manifest declares, under
+   NSPrivacyAccessedAPICategoryUserDefaults with reason CA92.1.
+   Fill a project in and the manifest has to say so before that build is uploaded: an
+   email address under NSPrivacyCollectedDataTypeEmailAddress and the save under
+   NSPrivacyCollectedDataTypeGameplayContent, both linked, neither tracking, purpose app
+   functionality -- and the App Privacy answers in App Store Connect have to match.
+   Keep that note here rather than in the manifest: Apple reads every key-shaped word in
+   that file, comments included, and rejected build 2 with ITMS-91056 over these very
+   names sitting in a comment. */
+
 /// What travels, and the two names it goes by.
 enum Carried: CaseIterable {
     case table, school, sound

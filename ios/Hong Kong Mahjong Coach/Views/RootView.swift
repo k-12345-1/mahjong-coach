@@ -126,7 +126,7 @@ struct RootView: View {
             }
             .frame(width: full.width, height: full.height)
             .overlay { if settingsOpen { SettingsCard { settingsOpen = false } } }
-            .overlay { if menuOpen { menu(width: full.width, height: full.height, edge: edge) } }
+            .overlay { if menuOpen { menu(width: full.width, height: full.height) } }
             /* Last, so it stands over all of it: the screen turns before the game opens. */
             .overlay { if opening || upright { opener(size: full) } }
         }
@@ -304,7 +304,7 @@ struct RootView: View {
             .frame(height: size, alignment: .center)
     }
 
-    private func menu(width w: CGFloat, height h: CGFloat, edge: EdgeInsets) -> some View {
+    private func menu(width w: CGFloat, height h: CGFloat) -> some View {
         /* The menu's words are the page's title. In landscape the short side is the height,
            so the size is taken mostly off it -- bigger than the old 9vh cap, which shrank the
            words when the screen turned. */
@@ -336,8 +336,10 @@ struct RootView: View {
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            /* the links keep the same distance from the edge as everything else */
-            .padding(.leading, edge.leading + 16).padding(.trailing, edge.trailing + 16)
+            /* Out to the same margin the corner bar stands on. This frame is already
+               inside the safe area, so taking `edge` again on top held the words a
+               thumb's width clear of the glass -- the very thing the bar came out of. */
+            .padding(.horizontal, min(w, h) * 0.045)
 
             Button { menuOpen = false } label: {
                 Glyph(paths: Icon.close, size: 44 * 0.42)
@@ -387,7 +389,13 @@ struct HeroView: View {
 
     var body: some View {
         ZStack {
-            wordmark(flat: false)
+            /* Centred on the glass, not on the safe area. The hero is laid out inside
+               the insets like every other screen, and sideways the indicator takes a
+               strip off the foot while the head gives nothing back -- so letters
+               centred in that rect sit a little above the middle of the screen the
+               eye is actually measuring. The scene already swims on the glass; the
+               name stands on it too. */
+            wordmark(flat: false).offset(x: drift.width, y: drift.height)
             /* Over the letters, as z-index:3 puts the frame on the page -- and over is
                not in front: the scene is given the letters as depth and keeps the whole
                creature on one side of the type, swapping sides only while no part of it
@@ -426,7 +434,7 @@ struct HeroView: View {
     @MainActor private func letters() -> String? {
         let page = ZStack {
             Color.clear
-            wordmark(flat: true).position(x: heart.x, y: heart.y)
+            wordmark(flat: true).position(x: glass.width / 2, y: glass.height / 2)
         }
         .frame(width: glass.width, height: glass.height)
         let render = ImageRenderer(content: page)

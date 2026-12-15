@@ -1,4 +1,4 @@
-# MahjongGPT for iOS
+# Hong Kong Mahjong Coach for iOS
 
 The same game as the web app, written again in Swift and SwiftUI so it can be shipped
 through the App Store. No web view anywhere: the rules, the scoring and the coach are
@@ -16,13 +16,13 @@ its safe area as that viewport, which is what keeps the two in step.
 ## Running it
 
 ```sh
-open ios/MahjongGPT.xcodeproj
+open "ios/Hong Kong Mahjong Coach.xcodeproj"
 ```
 
 Pick a simulator and press run. From the command line:
 
 ```sh
-xcodebuild -project ios/MahjongGPT.xcodeproj -scheme MahjongGPT \
+xcodebuild -project "ios/Hong Kong Mahjong Coach.xcodeproj" -scheme "Hong Kong Mahjong Coach" \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' build
 ```
 
@@ -51,22 +51,22 @@ reason the port can be trusted to count a hand the same way.
 
 | path | what it is |
 | --- | --- |
-| `MahjongGPT/Engine/Tiles.swift` | the 42 faces, and what each one is called |
-| `MahjongGPT/Engine/Hand.swift` | four sets and a pair: winning, partitioning, distance from ready |
-| `MahjongGPT/Engine/Scoring.swift` | `faanFor` — the Hong Kong "new chapter" faan table |
-| `MahjongGPT/Engine/Coach.swift` | what to throw, what the hand could still be worth, which hand it is becoming |
-| `MahjongGPT/Engine/Deal.swift` | how the deal and the round pass round the table |
-| `MahjongGPT/Engine/Table.swift` | the table itself: the wall, the turns, the claims, the match |
-| `MahjongGPT/Engine/Sound.swift` | the tiles, synthesised rather than recorded, and the calls spoken |
-| `MahjongGPT/Engine/Account.swift` | signing in and carrying the saves -- URLSession, no package, session in the keychain |
-| `MahjongGPT/Views/Theme.swift` | the colours, the two faces, and the ground -- the numbers read off the page |
-| `MahjongGPT/Views/Icons.swift` | the site's own SVG paths, parsed and stroked, so a button is the button on the page |
-| `MahjongGPT/Views/AccountBlock.swift` | signing in — what the menu's SETTINGS opens, as on the web |
-| `MahjongGPT/Views/` | the four screens and the tile |
-| `MahjongGPT/Fonts/` | Instrument Serif and JetBrains Mono, converted from the woff2 the site serves, with their licences |
-| `MahjongGPT/Content/Lessons.swift` | the school: 16 lessons, tapped rather than dragged |
-| `MahjongGPT/Content/Book.swift` | the coach's offline book, generated from the web app's own `gpt.mjs` |
-| `MahjongGPT/Assets.xcassets` | the rendered tiles, the felt, and the app icon |
+| `Hong Kong Mahjong Coach/Engine/Tiles.swift` | the 42 faces, and what each one is called |
+| `Hong Kong Mahjong Coach/Engine/Hand.swift` | four sets and a pair: winning, partitioning, distance from ready |
+| `Hong Kong Mahjong Coach/Engine/Scoring.swift` | `faanFor` — the Hong Kong "new chapter" faan table |
+| `Hong Kong Mahjong Coach/Engine/Coach.swift` | what to throw, what the hand could still be worth, which hand it is becoming |
+| `Hong Kong Mahjong Coach/Engine/Deal.swift` | how the deal and the round pass round the table |
+| `Hong Kong Mahjong Coach/Engine/Table.swift` | the table itself: the wall, the turns, the claims, the match |
+| `Hong Kong Mahjong Coach/Engine/Sound.swift` | the tiles, synthesised rather than recorded, and the calls spoken |
+| `Hong Kong Mahjong Coach/Engine/Account.swift` | signing in and carrying the saves -- URLSession, no package, session in the keychain |
+| `Hong Kong Mahjong Coach/Views/Theme.swift` | the colours, the two faces, and the ground -- the numbers read off the page |
+| `Hong Kong Mahjong Coach/Views/Icons.swift` | the site's own SVG paths, parsed and stroked, so a button is the button on the page |
+| `Hong Kong Mahjong Coach/Views/AccountBlock.swift` | signing in — what the menu's SETTINGS opens, as on the web |
+| `Hong Kong Mahjong Coach/Views/` | the four screens and the tile |
+| `Hong Kong Mahjong Coach/Fonts/` | Instrument Serif and JetBrains Mono, converted from the woff2 the site serves, with their licences |
+| `Hong Kong Mahjong Coach/Content/Lessons.swift` | the school: 16 lessons, tapped rather than dragged |
+| `Hong Kong Mahjong Coach/Content/Book.swift` | the coach's offline book, generated from the web app's own `gpt.mjs` |
+| `Hong Kong Mahjong Coach/Assets.xcassets` | the rendered tiles, the felt, and the app icon |
 
 ## Before it can go to the App Store
 
@@ -89,8 +89,11 @@ What is left needs the account, and so needs you:
    shorter one is what fits a home-screen label. It was MahjongGPT until 15 December
    2026, renamed because "GPT" is OpenAI's trademark and Apple has rejected app names that
    use it. The display name is set in one place — `INFOPLIST_KEY_CFBundleDisplayName` in the
-   project. The bundle identifier still reads `com.mahjonggpt.MahjongGPT`, which is fine:
-   it is never shown to a user.
+   project. The Xcode project, its target and its scheme carry the listed name, so what
+   Xcode shows and what the App Store shows are the same words. The bundle identifier
+   still reads `com.mahjonggpt.MahjongGPT`, and stays that way: it is never shown to a
+   user, and the App ID and the App Store record are both registered against it, so
+   changing it would mean a new record rather than a rename.
 
 ## What is not here yet
 

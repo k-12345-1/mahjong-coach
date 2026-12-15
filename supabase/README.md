@@ -38,7 +38,7 @@ Supabase allows only one free one per account, so that would cost money.)
 | file | constants |
 | --- | --- |
 | `play/account.mjs` | `PROJECT`, `PUBLISHABLE` |
-| `ios/MahjongGPT/Engine/Account.swift` | `project`, `publishable` |
+| `ios/Hong Kong Mahjong Coach/Engine/Account.swift` | `project`, `publishable` |
 
 `PROJECT` is `https://<ref>.supabase.co`, with no trailing slash. The publishable key
 belongs in the page and in the app — that is what it is for. It carries no rights of its

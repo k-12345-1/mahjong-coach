@@ -36,8 +36,13 @@ struct RootView: View {
     @Environment(Table.self) private var table
     @State private var screen: Screen = .home
     @State private var menuOpen = false
-    /// the turn-your-screen card, up only while the phone really is being held upright
+    /// the turn-your-screen card, up while the phone really is being held upright
     @State private var upright = false
+    /* And up on its own for the first five seconds of every launch, held or not. The
+       game only ever stands sideways, so the turn is the first thing it asks for, and
+       it asks before the name rather than only of the people it catches holding the
+       phone the wrong way. Nothing is played over it. */
+    @State private var opening = true
     /// whether the menu is showing its five links or what the fifth one opens
     @State private var menuSettings = false
     @State private var settingsOpen = false
@@ -82,7 +87,8 @@ struct RootView: View {
                 /* The hero is not inset: a stage that stopped at the writing area
                    left a red band down each side for the dragon to turn inside. */
                 if screen == .home {
-                    HeroView(width: w, height: h, glass: glass, heart: heart, hold: upright)
+                    HeroView(width: w, height: h, glass: glass, heart: heart,
+                             hold: opening || upright)
                         .frame(width: w, height: h)
                         .padding(edge)
                 } else if screen == .play {
@@ -122,15 +128,19 @@ struct RootView: View {
             .overlay { if settingsOpen { SettingsCard { settingsOpen = false } } }
             .overlay { if menuOpen { menu(width: full.width, height: full.height, edge: edge) } }
             /* Last, so it stands over all of it: the screen turns before the game opens. */
-            .overlay { if upright { opener(size: full) } }
+            .overlay { if opening || upright { opener(size: full) } }
         }
-        /* The card used to stand for five seconds on every single launch, whichever way
-           the phone was being held -- a fixed wait in front of a game that was already
-           drawn and waiting behind it. It is advice, not a loading screen, so it is
-           shown to the people it is advice for and nobody else. The app is landscape
-           only, so the window comes up sideways however the phone is lying and says
-           nothing about how it is being held: the device itself is asked. Held sideways
-           already, which is every launch after the first, the card never appears. */
+        /* Five seconds on every launch, whichever way the phone is being held, and the
+           name rises behind it as it goes rather than standing there already up. The
+           card was cut back to a reply to the device -- shown only to someone actually
+           holding the phone upright -- and that is still what keeps it up past the five
+           seconds, below. The app is landscape only, so the window comes up sideways
+           however the phone is lying and says nothing about how it is being held: the
+           device itself is asked. */
+        .task {
+            try? await Task.sleep(for: .seconds(5))
+            withAnimation(.easeOut(duration: 0.45)) { opening = false }
+        }
         .task {
             UIDevice.current.beginGeneratingDeviceOrientationNotifications()
             /* The first reading is not in the instant generation starts -- the device

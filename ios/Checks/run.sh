@@ -87,13 +87,9 @@ if ! grep -q 'table.pause()' MahjongGPT/Views/RootView.swift; then
   echo "FAIL: leaving the Play screen no longer stops the table"; exit 1; fi
 echo "the table stands still while you are not at it"
 
-# The rotate card is advice for someone holding the phone upright, not a loading screen:
-# it may never go back to standing for a fixed count on every launch.
-if grep -q 'Task.sleep(for: .seconds(5))' MahjongGPT/Views/RootView.swift; then
-  echo "FAIL: the opening card is back on a five-second timer"; exit 1; fi
 if ! grep -q 'orientation.isPortrait' MahjongGPT/Views/RootView.swift; then
-  echo "FAIL: the opening card is shown without asking how the phone is held"; exit 1; fi
-echo "the rotate card waits for a phone that is upright, and nobody else"
+  echo "FAIL: the card no longer stays up for a phone held upright"; exit 1; fi
+echo "the rotate card stays up past its five seconds for a phone held upright"
 
 # A win is called the way it is called across a table, not named after the button.
 if grep -q "string: word)" MahjongGPT/Engine/Sound.swift; then
@@ -126,3 +122,20 @@ echo "the table goes green side up when a hand ends"
 if ! grep -q 'let quietBar = 40' MahjongGPT/Views/TableView.swift; then
   echo "FAIL: the claim row is budgeted short again and will run off the bottom"; exit 1; fi
 echo "a claim's buttons stay clear of the foot of the glass"
+
+# The way in: the screen is asked to turn for five seconds before the name rises, and
+# the name is held down behind it rather than standing there already up.
+if ! grep -q 'var opening = true' MahjongGPT/Views/RootView.swift \
+   || ! grep -q 'if opening || upright { opener' MahjongGPT/Views/RootView.swift \
+   || ! grep -q 'hold: opening || upright' MahjongGPT/Views/RootView.swift; then
+  echo "FAIL: the screen is no longer asked to turn before the name"; exit 1; fi
+echo "the screen turns before the name"
+
+# A hand is lifted off its seat and put back on it: it turns green where it stands, then
+# goes home, and only then is the next one raised. One flag for each or the row fades
+# out before anybody sees it come over.
+if ! grep -q 'var home = true' MahjongGPT/Views/Curtain.swift \
+   || ! grep -q 'func away(_ seat: Int, home: Bool)' MahjongGPT/Views/Curtain.swift \
+   || ! grep -q 'func turning' MahjongGPT/Views/Curtain.swift; then
+  echo "FAIL: a hand is no longer put back on its own seat"; exit 1; fi
+echo "a hand is lifted off its seat and put back on it"

@@ -19,6 +19,9 @@ mkdir preview
   printf '\n</body>\n</html>\n'
 } > preview/index.html
 cp -f dragon.webp icon.png preview/
+# The two pages the App Store requires of every listing, served beside the game. They
+# are whole documents already -- nothing to wrap -- so they are copied as they are.
+cp -f privacy.html support.html preview/
 # The dragon on the hero: a page of its own, carried in a frame. It carries its own sculpt
 # inline as base64 and loads three from the CDN, so nothing else travels with it.
 cp -f dragon.html preview/dragon.html

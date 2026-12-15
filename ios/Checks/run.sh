@@ -111,3 +111,18 @@ if ! grep -q 'r.mark' MahjongGPT/Views/Curtain.swift \
    || ! grep -q 'faan' MahjongGPT/Views/Curtain.swift; then
   echo "FAIL: a lifted hand no longer says whose wind it is or what it was worth"; exit 1; fi
 echo "a hand is closed out as the page closes it"
+
+# A hand ends with the table face down -- your hand, the discards and everything on show
+# turn over, and the green is what is left. The counts that used to stand beside each
+# seat are gone: the curtain says whose hand it is and what it was worth.
+if ! grep -q 'over: !down' MahjongGPT/Views/TableView.swift; then
+  echo "FAIL: the table no longer turns itself face down at the end of a hand"; exit 1; fi
+if grep -q 'match.wins\[p\]' MahjongGPT/Views/TableView.swift; then
+  echo "FAIL: the win counts are back beside the hands"; exit 1; fi
+echo "the table goes green side up when a hand ends"
+
+# The claim row has to fit above the foot of the glass: sized off its quiet height, Pung
+# and Pass grew down onto the home indicator.
+if ! grep -q 'let quietBar = 40' MahjongGPT/Views/TableView.swift; then
+  echo "FAIL: the claim row is budgeted short again and will run off the bottom"; exit 1; fi
+echo "a claim's buttons stay clear of the foot of the glass"

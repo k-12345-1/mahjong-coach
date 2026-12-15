@@ -31,7 +31,11 @@ enum Sound {
 
     static func load() {
         level = UserDefaults.standard.object(forKey: "mahjong-sound") as? Int ?? 2
-        watchDevice()
+        /* The audio session is switched on a beat later. Bringing one up is a tenth of a
+           second and more on the main thread, and done while the opening frame is going
+           up it is a tenth of a second of plain red. Nothing can be played before the
+           first frame anyway, and the glyph only needs the figure read above. */
+        Task { @MainActor in watchDevice() }
     }
 
     /* Turning the phone's own volume down should show on the glyph, not just in the

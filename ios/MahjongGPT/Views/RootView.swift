@@ -360,6 +360,11 @@ struct HeroView: View {
     @State private var mask: String?
     /// the letters are below the line until this turns over, and then they rise
     @State private var risen = false
+    /* The scene is hung a beat after the first frame. Building a web view and handing it
+       the sculpt is work on the main thread, and done while the window is still being
+       drawn it is work the opening frame waits on. Nobody sees the dragon in that beat
+       anyway: the letters have not finished rising. */
+    @State private var staged = false
 
     private var size: CGFloat { width * 0.233 }
 
@@ -378,7 +383,7 @@ struct HeroView: View {
                creature on one side of the type, swapping sides only while no part of it
                is crossing one. Gone altogether under reduced motion, which is what the
                stylesheet does with it. */
-            if !reduceMotion {
+            if !reduceMotion && staged {
                 DragonStage(mask: mask)
                     .frame(width: glass.width, height: glass.height)
                     .offset(x: drift.width, y: drift.height)
@@ -389,6 +394,7 @@ struct HeroView: View {
         .accessibilityElement()
         .accessibilityLabel("MahjongGPT")
         .task(id: "\(glass.width)x\(glass.height)x\(width)") { mask = letters() }
+        .task { staged = true }
         .onAppear { if !hold { risen = true } }
         .onChange(of: hold) { _, still in if !still { risen = true } }
     }
@@ -427,10 +433,14 @@ struct HeroView: View {
        tracking that leaves the T's arm over the bowl of the P at this size. */
     private static let kern: [String: CGFloat] = ["MA": 0.063, "AH": 0.058, "HJ": 0.03, "PT": 0.085]
 
-    /* The page's own figures: the first letter waits 0.15s, each next one 45ms behind the
-       last, and every one of them takes 0.9s to come up. The two words are one run of ten,
-       which is why GPT is counted from seven rather than starting again. */
-    private static let riseFrom = 0.15, riseStep = 0.045, riseDur = 0.9
+    /* The page's figures are 0.15s before the first letter, 45ms between them and 0.9s
+       for each to come up -- a second and a half in all. On the page that runs over a
+       page that is already there; here it runs over an empty window at the end of a
+       cold launch, so the whole of it is time spent looking at plain red. Shortened to
+       about half, which keeps the letters rising one after another and takes most of
+       the wait out. The two words are one run of ten, which is why GPT is counted from
+       seven rather than starting again. */
+    private static let riseFrom = 0.06, riseStep = 0.03, riseDur = 0.5
 
     private func line(_ word: String, size: CGFloat, from: Int, flat: Bool = false) -> some View {
         let letters = Array(word)

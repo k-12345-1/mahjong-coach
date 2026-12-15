@@ -10,8 +10,11 @@ struct TableView: View {
        happens to use. Turn Larger Text up and the table gives ground to the advice. */
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var reviewOpen = false
-    /// whether the hands have gone face up; the hand ending is what turns them
-    @State private var revealed = false
+    /* Whether the table has turned itself face down. A hand ending is what turns it:
+       everything that is finished with -- what you were holding, the discards, the sets
+       and flowers on show -- goes over, and what is left is an even table of green. The
+       hands are read afterwards, one at a time, by the curtain lifting them. */
+    @State private var down = false
     /// how far the end-of-hand curtain has got: -1 the call, 0 up a seat, nil not up
     @State private var curtain: Int? = nil
 
@@ -34,7 +37,14 @@ struct TableView: View {
                    bottom of it. The board is placed off the one-line case so it does not
                    shift when the advice runs long; the second line grows downwards. */
                 let k = MG.scale(typeSize)
-                let quietBar = 24 * k         // the row with the status in it and nothing else
+                /* The row under the coach, at the height it needs when a claim puts
+                   buttons in it. It was sized off its quiet height instead, and a row
+                   that filled with buttons grew downwards past the foot of the glass:
+                   Pung and Pass came to rest on the home indicator. The sixteen points
+                   are reserved in every hand now, which costs the felt that much and is
+                   the only place they can come from -- above the row sit the coach's
+                   card and the board, both of them already full. */
+                let quietBar = 40 * k
                 /* The advice runs to two lines when it names a second tile or a hand to
                    aim at, and the slot holds the room for both whether or not this turn
                    needs it. Reserving one line read as ten points saved and cost the
@@ -135,7 +145,7 @@ struct TableView: View {
         .sheet(isPresented: $reviewOpen) { ReviewSheet() }
         .onChange(of: table.phase) { _, now in
             if now == .ended { Haptics.thud() }
-            revealed = now == .ended
+            down = now == .ended
             if now != .ended { curtain = nil }
         }
         /* What the table does to close a hand out, as the page does it: the hands go
@@ -251,9 +261,10 @@ struct TableView: View {
         return HStack(spacing: gap) {
             ForEach(0..<4, id: \.self) { slot in
                 if let n = shown[slot] {
-                    TileView(tile: n, width: tile,
-                             ring: table.lastDiscard?.seat == p
-                                && table.rivers[p].count - 1 == slotIndex(p, slot) ? .solid : .none)
+                    Turn(tile: n, width: tile, over: !down,
+                         ring: table.lastDiscard?.seat == p && !down
+                            && table.rivers[p].count - 1 == slotIndex(p, slot) ? .solid : .none)
+                        .animation(.easeOut(duration: 0.4).delay(Double(slot) * 0.05), value: down)
                 }
                 else { Color.clear.frame(width: tile, height: tile * Felt.aspect) }
             }
@@ -329,8 +340,9 @@ struct TableView: View {
         return VStack(spacing: S * Felt.rowGap) {
             if !open.isEmpty {
                 HStack(spacing: gap) {
-                    ForEach(Array(open.enumerated()), id: \.offset) { _, n in
-                        TileView(tile: n, width: tile)
+                    ForEach(Array(open.enumerated()), id: \.offset) { i, n in
+                        Turn(tile: n, width: tile, over: !down)
+                            .animation(.easeOut(duration: 0.4).delay(Double(i) * 0.05), value: down)
                     }
                 }
             }
@@ -339,32 +351,6 @@ struct TableView: View {
                    the hands coming over are read together with what they have won. It
                    is an overlay and not another row: a row would push every hand half a
                    tile towards the middle the moment a hand ended. */
-                .overlay(alignment: .bottom) {
-                    if revealed {
-                        let size = max(7.5, min(11, tile * 0.5))
-                        /* The seat's own wind and what it has taken -- a mark rather
-                           than the word, so it is short enough to stand in the band of
-                           felt between a hand and the rail. */
-                        Text((p == 0 ? "YOU" : Tiles.windMarks[table.wind(of: p)])
-                             + " " + String(table.match.wins[p]))
-                            .font(MG.monoBold(size))
-                            .tracking(size * 0.08)
-                            .foregroundStyle(p == table.match.lastWinner
-                                             ? Lacquer.gold : Lacquer.status)
-                            .lineLimit(1)
-                            .fixedSize()
-                            /* Turned back out of the seat's rotation where the room
-                               allows it. Across the top it does: the label is as wide
-                               either way up. At the two side seats it does not -- the
-                               hand runs up the screen there and an upright label, lying
-                               across that band, puts its own tail out onto the rail. So
-                               those two stay with their seat, as their tiles do. */
-                            .rotationEffect(.degrees(p % 2 == 0 ? Double(p) * 90 : 0))
-                            .offset(y: tile * Felt.aspect * 0.5
-                                    + MG.monoBoldHeight(size) * 0.66)
-                            .transition(.opacity)
-                    }
-                }
         }
         .scaleEffect(fit)
         .rotationEffect(.degrees(Double(p) * -90))
@@ -393,12 +379,16 @@ struct TableView: View {
                         /* picked up: it lifts and takes a solid ring. Just drawn: the same
                            ring and the NEW tab over it. The coach's pick is dashed, so at a
                            glance it is never read as either of those. */
-                        TileView(tile: n, width: tile,
-                                 lifted: table.choice == i,
-                                 ring: table.choice == i || i == table.newTileIndex ? .solid
-                                     : (n == pick ? .dashed : .none))
+                        Turn(tile: n, width: tile, over: !down,
+                             lifted: table.choice == i,
+                             ring: table.choice == i || i == table.newTileIndex ? .solid
+                                 : (n == pick ? .dashed : .none))
+                            /// a tile every twentieth of a second, the speed a hand goes over
+                            .animation(.easeOut(duration: 0.4).delay(Double(i) * 0.05),
+                                       value: down)
                             .overlay(alignment: .top) {
-                                if i == table.newTileIndex && table.choice != i {
+                                /// and nothing is newly drawn once the table is face down
+                                if i == table.newTileIndex && table.choice != i && !down {
                                     Text("NEW")
                                         /* One word on one line, standing clear above the
                                            tile. Sized off the tile and held to its width,
@@ -432,13 +422,9 @@ struct TableView: View {
             }
         } else {
             HStack(spacing: gap) {
-                ForEach(Array(table.hands[p].enumerated()), id: \.offset) { i, n in
-                    /* They go over one after another rather than all at once, a seat at
-                       a time and a tile every twentieth of a second within it, which is
-                       the speed a hand is pushed over by a hand. */
-                    Turn(tile: n, width: tile, over: revealed)
-                        .animation(.easeOut(duration: 0.4)
-                            .delay(Double(p - 1) * 0.2 + Double(i) * 0.05), value: revealed)
+                ForEach(Array(table.hands[p]), id: \.self) { _ in
+                    /// a seat across the table never shows its hand on the felt
+                    TileView(tile: nil, width: tile)
                 }
             }
         }

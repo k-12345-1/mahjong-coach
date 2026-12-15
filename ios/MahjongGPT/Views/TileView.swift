@@ -10,15 +10,21 @@ import SwiftUI
 struct Turn: View {
     let tile: Int
     var width: CGFloat
-    /// whether it has gone over yet; animate this and the tile turns
+    /// whether its face is showing; animate this and the tile turns
     var over: Bool
+    /* What the face is wearing. They are passed through rather than put on outside,
+       because a tile that swapped one view for another to turn would change identity
+       half way and jump instead of turning. */
+    var lifted = false
+    var ring: TileView.Ring = .none
 
     var body: some View {
         ZStack {
-            TileView(tile: nil, width: width).opacity(over ? 0 : 1)
+            TileView(tile: nil, width: width, lifted: lifted).opacity(over ? 0 : 1)
             /* The face is mounted back to front inside the turn, so that by the time the
                tile has come round it is the right way up rather than mirrored. */
-            TileView(tile: tile, width: width).opacity(over ? 1 : 0)
+            TileView(tile: tile, width: width, lifted: lifted, ring: ring)
+                .opacity(over ? 1 : 0)
                 .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
         }
         .rotation3DEffect(.degrees(over ? 180 : 0), axis: (x: 0, y: 1, z: 0),

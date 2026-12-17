@@ -360,7 +360,11 @@ const feltHTML = kind =>
   '<div class="felt-stage" data-felt="' + kind + '" data-beat="0" data-lit="-1"'
   + ' role="img" aria-label="' + esc(FELT[kind].beats.map(b => b[0]).join(' ')) + '">'
   + '<div class="felt-board">' + COMPASS
-  + [0, 1, 2, 3].map(p => row(p, 6, 'felt-seat')).join('')
+  /* The wall lesson deals its own hands, at the same place round the felt, so it must
+     not also carry the shared seat rows: the two sat one on top of the other and the
+     felt showed a ring of tiles that was really two. The app has always drawn only the
+     hands there; this is the page catching up. */
+  + (kind === 'wall' ? '' : [0, 1, 2, 3].map(p => row(p, 6, 'felt-seat')).join(''))
   /* Who is sitting where, in letters, on the one lesson whose question is which seat
      follows which. The compass carries the winds the way the table does -- each facing
      its own seat, so three of the four are turned away -- and that cannot be read. */

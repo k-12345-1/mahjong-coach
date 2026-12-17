@@ -82,10 +82,11 @@ struct SchoolStage: View {
        four hundred points tall and the lesson has a title, the caption and a question
        to fit under it, so the square is cut to what is left rather than the width. */
     private var side: CGFloat {
-        /* Sideways the glass is four hundred points tall and the lesson still has a
-           title above and a question with its answers below, so the square is cut to
-           what is left rather than to the width. */
-        wide ? min(width * 0.36, 152) : min(width, 300)
+        /* Upright the felt takes the lesson's whole column, as the board takes the
+           glass in Play. Sideways there are four hundred points of height for a title,
+           the felt, a question and its answers, so there the square is cut to what is
+           left over rather than to the width. */
+        wide ? min(width * 0.40, 172) : width
     }
 
     var body: some View {
@@ -193,6 +194,10 @@ struct SchoolStage: View {
        strength over the lacquer green, not faded into a tint of it. The board three
        lessons are played out on should be the board you then sit down at. */
     private var felt: some View {
+        /* Play draws the board as a bare square -- the picture over the lacquer green,
+           no rounding and no stroke, because the wooden rail is in the picture. A
+           rounded corner and a black outline on top of it made this a different table
+           from the one the lesson is teaching you to sit down at. */
         ZStack {
             Image("tile-table")
                 .resizable()
@@ -200,10 +205,7 @@ struct SchoolStage: View {
                 .frame(width: side, height: side)
                 .clipped()
                 .background(Lacquer.felt)
-                .clipShape(RoundedRectangle(cornerRadius: side * 0.035, style: .continuous))
             compass
-            RoundedRectangle(cornerRadius: side * 0.035, style: .continuous)
-                .strokeBorder(Color.black.opacity(0.35), lineWidth: side * 0.018)
         }
     }
 
@@ -276,11 +278,26 @@ extension SchoolStage {
     func reach(_ w: CGFloat) -> CGFloat {
         side * 0.5 - side * Felt.inset - w * Felt.aspect / 2
     }
+
+    /* The widest a row of `n` tiles may be drawn and still clear the two rows that turn
+       the corner beside it. Four rows at `out` from the middle, each turned a quarter
+       from the last, make a square ring whose inner edge is at `out - w*aspect/2`; a
+       row's half-length has to stay inside that, or its ends run over its neighbours.
+       The wall was nine tiles long by eye and overlapped at all four corners. Sizes are
+       capped by this rather than set by it, so a row that already fits keeps the size
+       the board deals it. */
+    func fits(_ n: CGFloat, out: CGFloat) -> CGFloat {
+        let gap = side * Felt.gap
+        return max(1, (2 * out - (n - 1) * gap) / (n + Felt.aspect))
+    }
+
     /// a seat's own tiles, at the size the board deals them
-    var seatTile: CGFloat { side * 0.063 }
+    var seatTile: CGFloat { min(side * 0.063, fits(8, out: side * 0.402)) }
     /// the wall stands inside the seats, between the players and the middle
-    var wallTile: CGFloat { side * 0.062 }
     var wallOut: CGFloat { reach(seatTile) - seatTile * Felt.aspect - side * 0.022 }
+    /* Nine stacks, plus the four fifths of a tile the break opens up in the wall that
+       was opened, and a hair for the dashed ring drawn round the dead wall. */
+    var wallTile: CGFloat { min(side * 0.062, fits(9.8, out: wallOut - side * 0.006)) }
 }
 
 // MARK: - sitting down

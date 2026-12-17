@@ -321,4 +321,24 @@ if grep -q "until everyone holds twelve" "$SRC/Content/Lessons.swift" \
 if ! grep -q 'AnyLayout(wide ? AnyLayout(HStackLayout' "$SRC/Views/SchoolStage.swift"; then
   echo "FAIL: sideways the felt is back above its line and the question is off the glass"
   exit 1; fi
+# The school's felt is Play's board: a bare square, because the wooden rail is in the
+# picture. A rounded corner and a black outline made it a different table from the one
+# the lesson teaches you to sit down at.
+if grep -q 'strokeBorder(Color.black' "$SRC/Views/SchoolStage.swift" \
+  || grep -q 'clipShape(RoundedRectangle' "$SRC/Views/SchoolStage.swift"; then
+  echo "FAIL: the school's felt has a border Play's board does not"; exit 1; fi
+if grep -qE '\.felt-board\{[^}]*border-radius:calc' "$WEB/play/style.css"; then
+  echo "FAIL: the page's school felt is rounded and Play's board is not"; exit 1; fi
+# Four rows turned a quarter from each other make a ring, and a row longer than the ring
+# runs over its neighbours. Every row's width is capped by that, never set by eye.
+for ROW in seatTile wallTile; do
+  if ! grep -qE "var $ROW: CGFloat \{ min\(.*fits\(" "$SRC/Views/SchoolStage.swift"; then
+    echo "FAIL: $ROW is set by eye and can outgrow the ring it sits in"; exit 1; fi
+done
+# The wall lesson deals its own hands at the seats, so it must not also carry the shared
+# seat rows: the two sat one on the other and the felt showed a ring that was really two.
+if ! grep -q "kind === 'wall' ? '' : \[0, 1, 2, 3\].map(p => row(p, 6, 'felt-seat'))" \
+  "$WEB/play/learn.mjs"; then
+  echo "FAIL: the page's wall lesson draws seat rows under the hands it deals"; exit 1; fi
+echo "the school's felt is Play's board, and no row outgrows its ring"
 echo "three lessons are played out, in the app and on the page"

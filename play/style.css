@@ -1419,30 +1419,46 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
    drawing of a table rather than as a table. The app draws these same beats in
    SwiftUI; this is the same board in CSS, so the two cannot drift apart. */
 .felt-stage{
-  --fs:min(300px,74vw,34vh);
+  --fs:min(360px,42vw,46vh);
+  --gap:calc(var(--fs)*.008);
+  /* Where each ring of tiles stands from the middle. The seats sit where Play's own
+     arithmetic puts them; the wall stands inside them, between the players and the
+     compass. The app computes the same two numbers in SchoolStage.swift. */
+  --seat-out:calc(var(--fs)*.4018);
+  --wall-out:calc(var(--fs)*.2974);
+  --seat-tile:calc(var(--fs)*.063);
+  /* The widest the wall may be drawn and still clear the three walls that turn the
+     corner beside it: nine stacks, the four fifths of a tile the break opens, and a
+     hair for the dashed ring round the dead wall, divided by 9.8 plus a tile's aspect.
+     It was nine tiles wide by eye, and all four corners ran over each other. */
+  --wall-tile:min(calc(var(--fs)*.062),
+                  calc((2*var(--wall-out) - var(--fs)*.0824) / 11.1077));
   display:flex;align-items:center;justify-content:center;gap:clamp(18px,3vw,30px);
   flex-wrap:wrap;margin:.2em auto 1.1em;cursor:pointer;
 }
+/* Exactly the board Play lays out: a bare square, the picture over the lacquer green
+   with no rounding and no outline, because the wooden rail is in the picture. */
 .felt-board{
   position:relative;flex:0 0 auto;width:var(--fs);height:var(--fs);
   container-type:size;      /* the compass is sized in cqw, as it is on the board */
-  border-radius:calc(var(--fs)*.035);
+  border:0;border-radius:0;
   background:#10382b url("tile-art/table.webp") center/100% 100% no-repeat;
-  box-shadow:inset 0 0 0 calc(var(--fs)*.018) #00000059, 0 6px 18px #3a040259;
+  box-shadow:0 10px 28px #41040080;
 }
 .felt-board>*{position:absolute;left:50%;top:50%;z-index:1}
 .felt-compass{z-index:0}
 
 /* A tile, at the size the board deals them. */
 .felt-tile{
-  display:block;width:calc(var(--fs)*.063);height:auto;
+  display:block;width:var(--seat-tile);height:auto;
   border-radius:calc(var(--fs)*.0072);
 }
+.felt-wall .felt-tile,.felt-wallbar .felt-tile{width:var(--wall-tile)}
 .felt-face{filter:drop-shadow(0 1px 2px #00000059)}
 
 /* A seat's row, lying along that seat's own edge. */
 .felt-seat,.felt-hand,.felt-wall,.felt-wallbar{
-  display:flex;gap:calc(var(--fs)*.008);
+  display:flex;gap:var(--gap);
   transform:translate(-50%,-50%) rotate(var(--turn)) translateY(var(--out,38%));
   transition:transform .6s cubic-bezier(.2,.75,.2,1),opacity .45s ease;
 }
@@ -1450,9 +1466,9 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
 .p1{--turn:-90deg}
 .p2{--turn:-180deg}
 .p3{--turn:-270deg}
-.felt-seat,.felt-hand{--out:calc(var(--fs)*.402)}
+.felt-seat,.felt-hand{--out:var(--seat-out)}
 /* The wall stands inside the seats, between the players and the middle. */
-.felt-wall,.felt-wallbar{--out:calc(var(--fs)*.30)}
+.felt-wall,.felt-wallbar{--out:var(--wall-out)}
 
 /* Who is sitting where, set in from the tiles rather than beside them: ranged
    against the row they name, EAST and SOUTH ran under the row to their right. */
@@ -1523,10 +1539,10 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
 .felt-stage[data-felt="wall"][data-beat="0"] .felt-wall{--out:calc(var(--fs)*.355)}
 /* The break: a gap cut in the wall that was opened, and past it the tiles replacements
    come from. Only that wall -- a mark on all four said all four were dead. */
-.felt-gap{display:none;width:calc(var(--fs)*.05);flex:0 0 auto}
+.felt-gap{display:none;width:calc(var(--wall-tile)*.8);flex:0 0 auto}
 .felt-stage[data-felt="wall"]:is([data-beat="4"],[data-beat="5"],[data-beat="6"],[data-beat="7"])
   .felt-wall.p2 .felt-gap{display:block}
-.felt-deadrun{display:flex;gap:calc(var(--fs)*.008);border-radius:2px}
+.felt-deadrun{display:flex;gap:var(--gap);border-radius:2px}
 /* Marked the way the coach marks a tile on the board -- a gold dashed ring. */
 .felt-stage[data-felt="wall"][data-beat="7"] .felt-wall.p2 .felt-deadrun{
   outline:1.5px dashed #f9d782;outline-offset:2px;
@@ -1591,7 +1607,7 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
 .felt-dots i{width:5px;height:5px;border-radius:50%;background:#ffffff21;transition:background .3s ease}
 .felt-dots i.on{background:#f9d782}
 @media(max-width:620px){
-  .felt-stage{--fs:min(300px,80vw,38vh);flex-direction:column;gap:14px}
+  .felt-stage{--fs:min(360px,86vw,42vh);flex-direction:column;gap:14px}
   /* Stacked, the column is the main axis, so the fifteen-rem basis that gives the
      line its width beside the felt became fifteen rems of empty height under it. */
   .felt-side{flex:0 0 auto;text-align:center;max-width:26rem}

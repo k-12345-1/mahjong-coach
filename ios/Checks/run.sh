@@ -397,3 +397,32 @@ for F in "$SRC/Views/SchoolStage.swift" "$WEB/play/learn.mjs"; do
 done
 echo "the question waits for the felt, three dice are thrown, and the square shuts"
 echo "three lessons are played out, in the app and on the page"
+
+# A die is thrown beside the tiles, so it has to read as smaller than one. Both figures
+# are read out of the source and compared, rather than trusting a number typed twice.
+DIE=$(grep -o 'let d = side \* 0\.[0-9]*' "$SRC/Views/SchoolStage.swift" | grep -o '0\.[0-9]*')
+WDIE=$(grep -o 'width:calc(var(--fs)\*\.[0-9]*);height' "$WEB/play/style.css" | head -1 \
+  | grep -o '\.[0-9]*' | head -1)
+TILE=$(grep -o 'static let tile: CGFloat = 0\.[0-9]*' "$SRC/Engine/Felt.swift" | grep -o '0\.[0-9]*')
+awk -v d="$DIE" -v w="0$WDIE" -v t="$TILE" 'BEGIN{exit !(d>0 && w>0 && d<t && w<t)}' \
+  || { echo "FAIL: a die is drawn as wide as the tiles it is thrown beside ($DIE/$WDIE vs $TILE)"; exit 1; }
+
+# Before they are pushed in, the walls stand angled. A row turned by A swings its leading
+# end A along itself, so the slide back has to beat that or the corners cross.
+ANG=$(grep -o 'home ? 0 : -[0-9.]*' "$SRC/Views/SchoolStage.swift" | grep -o '[0-9.]*$')
+SLIDE=$(grep -o 'wallShift - side \* 0\.[0-9]*' "$SRC/Views/SchoolStage.swift" | grep -o '0\.[0-9]*')
+awk -v a="$ANG" -v s="$SLIDE" 'BEGIN{exit !(a>0 && s > 0.3396*sin(a*3.14159265/180))}' \
+  || { echo "FAIL: the angled walls bite into each other at the corners ($ANG deg, $SLIDE)"; exit 1; }
+
+# The end of a hand: one row read across the middle of the board, with the felt cleared
+# under it. A row crossing three columns of tile backs is a row nobody can read.
+grep -q 'opacity(washing || reading ? 0 : 1)' "$SRC/Views/TableView.swift" \
+  || { echo "FAIL: the app's lifted hand is drawn over the tiles still on the felt"; exit 1; }
+grep -q 'private var reading: Bool' "$SRC/Views/TableView.swift" \
+  || { echo "FAIL: the app's table does not know when a hand is up off it"; exit 1; }
+grep -q '\.curtain:has(\.curtain-tile\.up) \.curtain-tile:not(\.up)' "$WEB/play/style.css" \
+  || { echo "FAIL: the page's lifted hand is drawn over the tiles still on the felt"; exit 1; }
+# And it is read on the board, not in the middle of a window the board does not fill.
+grep -q 'felt.midX - glass.width / 2' "$SRC/Views/Curtain.swift" \
+  || { echo "FAIL: the curtain is hung on the glass rather than on the table"; exit 1; }
+echo "a die is smaller than a tile, the angled walls clear each other, and a lifted hand is read over bare felt"

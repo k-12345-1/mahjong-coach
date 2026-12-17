@@ -24,6 +24,12 @@ struct Curtain: View {
     let felt: CGRect
 
     private var span: CGFloat { glass.width }
+    /* How far the board's middle is from the window's. Nothing is drawn against the
+       glass's centre: it is the felt that is being read. */
+    private var middle: CGSize {
+        guard felt.width > 0 else { return .zero }
+        return CGSize(width: felt.midX - glass.width / 2, height: felt.midY - glass.height / 2)
+    }
     /// -1 is the call; 0 upwards is a seat in finalScores order; nil is not up at all
     @Binding var step: Int?
 
@@ -59,18 +65,25 @@ struct Curtain: View {
                 /// the dark goes to the glass; what is written on it does not
                 .ignoresSafeArea()
 
-            if step == -1 {
-                Text("Mahjong")
-                    .font(MG.display(side * Felt.callType))
-                    .tracking(side * Felt.callType * 0.04)
-                    .foregroundStyle(Lacquer.gold)
-                    .shadow(color: .black.opacity(0.7), radius: 18)
-                    .transition(.scale(scale: 1.2).combined(with: .opacity))
-            }
+            /* Hung on the board rather than on the glass. The dark goes to the edges
+               of the window, but what is written on it belongs to the table it is
+               written about -- and on a tall phone the glass's middle is a good inch
+               below the felt's, which put the call, the hand and its caption low. */
+            ZStack {
+                if step == -1 {
+                    Text("Mahjong")
+                        .font(MG.display(side * Felt.callType))
+                        .tracking(side * Felt.callType * 0.04)
+                        .foregroundStyle(Lacquer.gold)
+                        .shadow(color: .black.opacity(0.7), radius: 18)
+                        .transition(.scale(scale: 1.2).combined(with: .opacity))
+                }
 
-            if let row {
-                hand(row)
+                if let row {
+                    hand(row)
+                }
             }
+            .offset(middle)
         }
         /* The whole curtain takes the tap, not just the dark behind it: a tap that lands
            on the hand it is showing is still a tap asking for the next one. */
@@ -162,8 +175,8 @@ struct Curtain: View {
         /// the felt's one scale, so a tile flying onto it arrives the size it lands at
         let fit = table.tableFit(side: S)
         let place = Felt.hand(seat, side: S, fit: fit)
-        return (CGSize(width: felt.minX + place.at.x - glass.width / 2,
-                       height: felt.minY + place.at.y - glass.height / 2),
+        /// measured from the middle of the felt, which is where the row is drawn
+        return (CGSize(width: place.at.x - S / 2, height: place.at.y - S / 2),
                 S * Felt.tile * fit / w,
                 place.turn)
     }

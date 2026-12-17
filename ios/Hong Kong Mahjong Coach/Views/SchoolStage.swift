@@ -411,7 +411,10 @@ extension SchoolStage {
 
     /// A die, with its pips. Turned a little while it is still tumbling.
     func die(_ n: Int, _ i: Int) -> some View {
-        let d = side * 0.082
+        /* A die is smaller than a tile: thrown at 0.082 of the board they came out
+           half again as wide as the tiles they were thrown beside, which reads as
+           three dominoes rather than three dice. Play's tile is 0.044865. */
+        let d = side * 0.036
         let pip = d * 0.16
         let face = Self.spots[min(max(n, 1), 6) - 1]
         return RoundedRectangle(cornerRadius: d * 0.2, style: .continuous)
@@ -429,14 +432,14 @@ extension SchoolStage {
             /* Each one turns a different way and lands a little apart from the others,
                so three dice read as three thrown dice and not as a row of three. */
             .rotationEffect(.degrees(tumbling ? [-38, 29, -21][i % 3] : [-7, 5, -3][i % 3]))
-            .offset(y: tumbling ? [-1, 1, -1][i % 3] * side * 0.022 : 0)
+            .offset(y: tumbling ? [-1, 1, -1][i % 3] * side * 0.012 : 0)
             .animation(.easeOut(duration: 0.12), value: tumbling)
             .animation(.easeOut(duration: 0.12), value: dice)
     }
 
     /// The three of them, as they are thrown.
     var roll: some View {
-        HStack(spacing: side * 0.022) {
+        HStack(spacing: side * 0.012) {
             ForEach(0..<3, id: \.self) { i in die(dice[i], i) }
         }
     }
@@ -470,7 +473,10 @@ extension SchoolStage {
     @ViewBuilder var wall: some View {
         let w = wallTile
         /// apart while they are being built, pushed in from the second beat
-        let out = beat >= 1 ? wallOut : wallOut + side * 0.055
+        /* How far out the walls stand before they are pushed in. Far enough to be
+           seen moving, near enough that the angled square still reads as a square:
+           at 0.055 out and five degrees over it read as four loose rows. */
+        let out = beat >= 1 ? wallOut : wallOut + side * 0.008
 
         ForEach(0..<4, id: \.self) { p in
             wallRow(p, width: w, out: out, broken: p == 2 && beat >= 4,
@@ -543,8 +549,11 @@ extension SchoolStage {
                     }
             }
         }
-        .rotationEffect(.degrees(home ? 0 : -5))
-        .offset(x: home ? wallShift : wallShift - side * 0.05, y: out)
+        .rotationEffect(.degrees(home ? 0 : -3))
+        /* Slid back along itself by more than the angle swings its leading end
+           (wallOut * sin 3 is about 0.018 of the board), so the corners come close
+           without ever biting into each other. */
+        .offset(x: home ? wallShift : wallShift - side * 0.02, y: out)
         .rotationEffect(.degrees(Double(p) * -90))
     }
 }

@@ -1289,6 +1289,13 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
   opacity:0;transition:opacity .9s ease;
 }
 .curtain-dim.in{opacity:1}
+/* A hand lifted off the felt is read across the middle of the board, which is where
+   the seats either side are lying. The rest of the table is put away while one hand is
+   up rather than crossed by it: no two tiles are ever drawn one over the other. The
+   transition has to win over the inline one each tile is given as it is moved. */
+.curtain:has(.curtain-tile.up) .curtain-tile:not(.up){
+  opacity:0;transition:opacity .35s ease !important;
+}
 /* The call, over the darkened table, before any hand is lifted. One word in the face
    the rest of the site says things in, at the size of a heading rather than a title,
    and it simply arrives: no gold, no shadow under it, nothing swelling into place. */
@@ -1509,12 +1516,12 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
 .felt-stage[data-felt="seating"][data-beat="0"] .felt-seat:not(.p0),
 .felt-stage[data-felt="seating"][data-beat="0"] .felt-name:not(.p0){opacity:0}
 .felt-dice{
-  display:flex;gap:calc(var(--fs)*.03);transform:translate(-50%,-50%);
+  display:flex;gap:calc(var(--fs)*.012);transform:translate(-50%,-50%);
   opacity:0;transition:opacity .4s ease;
 }
 .felt-dice i{
-  width:calc(var(--fs)*.082);height:calc(var(--fs)*.082);
-  border-radius:calc(var(--fs)*.016);background:#fffaf0;box-shadow:0 1px 2px #00000066;
+  width:calc(var(--fs)*.036);height:calc(var(--fs)*.036);
+  border-radius:calc(var(--fs)*.007);background:#fffaf0;box-shadow:0 1px 2px #00000066;
   background-size:33.3% 33.3%;background-repeat:no-repeat;
   --pip:radial-gradient(circle,#aa1a14 24%,transparent 25%);
 }
@@ -1547,13 +1554,13 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
 .felt-dice i:nth-child(2){transform:rotate(5deg)}
 .felt-dice i:nth-child(3){transform:rotate(-3deg)}
 .felt-stage[data-tumbling="1"] .felt-dice i:nth-child(1){
-  transform:rotate(-38deg) translateY(calc(var(--fs)*-.022));
+  transform:rotate(-38deg) translateY(calc(var(--fs)*-.010));
 }
 .felt-stage[data-tumbling="1"] .felt-dice i:nth-child(2){
-  transform:rotate(29deg) translateY(calc(var(--fs)*.022));
+  transform:rotate(29deg) translateY(calc(var(--fs)*.010));
 }
 .felt-stage[data-tumbling="1"] .felt-dice i:nth-child(3){
-  transform:rotate(-21deg) translateY(calc(var(--fs)*-.022));
+  transform:rotate(-21deg) translateY(calc(var(--fs)*-.010));
 }
 .felt-stage[data-felt="seating"][data-beat="0"] .felt-dice,
 .felt-stage[data-felt="wall"][data-beat="2"] .felt-dice,
@@ -1587,9 +1594,9 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
    out of the square, slid back along themselves and a few degrees off true. */
 .felt-stage[data-felt="wall"][data-beat="0"] .felt-wall{
   transform:translate(-50%,-50%) rotate(var(--turn,0deg))
-            translate(calc(var(--wall-shift) - var(--fs)*.05),
-                      calc(var(--out) + var(--fs)*.055))
-            rotate(-5deg);
+            translate(calc(var(--wall-shift) - var(--fs)*.02),
+                      calc(var(--out) + var(--fs)*.008))
+            rotate(-3deg);
 }
 /* The break: a gap cut in the wall that was opened, and past it the tiles replacements
    come from. Only that wall -- a mark on all four said all four were dead. */

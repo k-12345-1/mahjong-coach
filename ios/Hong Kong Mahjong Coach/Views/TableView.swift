@@ -32,6 +32,13 @@ struct TableView: View {
         return table.finalScores[curtain].seat
     }
 
+    /* Whether a hand is up off the felt. The lifted row is read across the middle of
+       the board, which is exactly where the seats either side are lying, so the felt is
+       cleared under it: a row crossing three columns of tile backs is a row nobody can
+       read, and no two tiles on this table are ever drawn one over the other. The call
+       itself is not that -- nothing is up yet, and the table it is called over stays. */
+    private var reading: Bool { (curtain ?? -1) >= 0 }
+
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
@@ -240,7 +247,8 @@ struct TableView: View {
             ForEach(0..<4, id: \.self) { p in
                 river(p, side: S, tile: tile, gap: gap)
             }
-            .opacity(washing ? 0 : 1)
+            .opacity(washing || reading ? 0 : 1)
+            .animation(.easeOut(duration: 0.4), value: reading)
             ForEach(0..<4, id: \.self) { p in
                 /* The curtain draws the hand it has hold of itself, starting from this
                    very spot, so the board must not also be drawing it: the two would
@@ -249,7 +257,8 @@ struct TableView: View {
                 seat(p, side: S, tile: tile, gap: gap).opacity(lifted == p ? 0 : 1)
             }
             /// what is being watched while the tiles are mixed is the tiles, not the rows
-            .opacity(washing ? 0 : 1)
+            .opacity(washing || reading ? 0 : 1)
+            .animation(.easeOut(duration: 0.4), value: reading)
 
             if washing { Wash(side: S, tile: tile) }
 

@@ -27,6 +27,8 @@ struct SchoolStage: View {
     let width: CGFloat
     /// the long way round, where there is no room to spare
     let wide: Bool
+    /// set once the beats have run through, which is when the question may be asked
+    @Binding var played: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var beat = 0
@@ -36,6 +38,13 @@ struct SchoolStage: View {
        "count seven seats along" are both a finger going round the table and neither
        reads as anything if the table just sits there. */
     @State var runner = -1
+    /* The three dice. Hong Kong is thrown with three, and they are thrown, not laid
+       out: three pictures of dice sitting still is a diagram of a roll. */
+    @State var dice = [1, 2, 4]
+    @State var tumbling = false
+    /* Whether this instance has played once. The felt is rebuilt for each lesson,
+       so a fresh one clears the question and a tap that replays it does not. */
+    @State private var ran = false
 
     private var beats: [Beat] {
         switch kind {
@@ -51,7 +60,8 @@ struct SchoolStage: View {
         case .wall: return [
             Beat(say: "Each player builds a wall, two tiles high and eighteen long.",
                  hold: 2.8),
-            Beat(say: "The four are pushed together into a square.", hold: 2.2),
+            Beat(say: "Each is pushed in at an angle, so the corners meet with no gaps.",
+                 hold: 2.8),
             Beat(say: "East rolls a seven.", hold: 2.0),
             Beat(say: "Counting round from East as one, the seventh seat is West.",
                  hold: 3.2),
@@ -151,7 +161,8 @@ struct SchoolStage: View {
     private func run() async {
         /* Reduced motion gets the whole thing at once -- the last beat, which is the
            settled picture -- and the lines are in the label above either way. */
-        if reduceMotion { beat = beats.count - 1; return }
+        if !ran { played = false; ran = true }
+        if reduceMotion { beat = beats.count - 1; played = true; return }
         running = true
         beat = 0
         for i in beats.indices {
@@ -160,6 +171,9 @@ struct SchoolStage: View {
             if Task.isCancelled { running = false; return }
         }
         running = false
+        /* Only ever set, never cleared: tapping the felt plays it again and the question
+           stays where it is. The next lesson clears it. */
+        withAnimation(.easeOut(duration: 0.4)) { played = true }
     }
 
     /* The finger going round. Seating runs it for ever while that beat holds, because
@@ -177,6 +191,12 @@ struct SchoolStage: View {
                     if Task.isCancelled { return }
                 }
             }
+        case (.seating, 0):
+            /* Everyone rolls and the highest takes East, so East's own throw is a high
+               one. The number is not counted on in this lesson; in the wall's it is. */
+            await throwDice([6, 5, 4])
+        case (.wall, 2):
+            await throwDice([1, 2, 4])
         case (.wall, 3):
             for i in 0..<7 {
                 withAnimation(.easeInOut(duration: 0.18)) { runner = i }
@@ -291,13 +311,28 @@ extension SchoolStage {
         return max(1, (2 * out - (n - 1) * gap) / (n + Felt.aspect))
     }
 
-    /// a seat's own tiles, at the size the board deals them
-    var seatTile: CGFloat { min(side * 0.063, fits(8, out: side * 0.402)) }
-    /// the wall stands inside the seats, between the players and the middle
-    var wallOut: CGFloat { reach(seatTile) - seatTile * Felt.aspect - side * 0.022 }
-    /* Nine stacks, plus the four fifths of a tile the break opens up in the wall that
-       was opened, and a hair for the dashed ring drawn round the dead wall. */
-    var wallTile: CGFloat { min(side * 0.062, fits(9.8, out: wallOut - side * 0.006)) }
+    /* A seat's own tiles, at the size the board deals them -- Play's own measure, so a
+       hand in the lesson is the hand you are looking at a minute later. They were half
+       again as big, which reads as a different table. */
+    var seatTile: CGFloat { min(side * Felt.tile, fits(8, out: side * 0.402)) }
+    var wallTile: CGFloat { side * Felt.tile }
+
+    /* ponytail: thirteen stacks a side, not eighteen. Eighteen at the size Play deals a
+       tile is a wall half again as long as the felt has room for between the hands and
+       the compass; the caption says the true number. Thirteen is what closes the square
+       exactly at this tile size, and a square that closes is the point of the lesson.
+
+       A pinwheel of four rows closes only when each row's half-length equals its own
+       distance from the middle -- then its leading end lands on the next wall's inner
+       face and its trailing end on the one behind's outer face, with the whole row slid
+       back by half a tile's depth. So the distance is read off the row rather than
+       picked, and the stacks are counted to suit. */
+    var wallStacks: Int { 13 }
+    var wallOut: CGFloat {
+        (CGFloat(wallStacks) * wallTile + CGFloat(wallStacks - 1) * max(1, side * Felt.gap)) / 2
+    }
+    /// how far back along itself each wall is pushed, which is what shuts the corners
+    var wallShift: CGFloat { -wallTile * Felt.aspect / 2 }
 }
 
 // MARK: - sitting down
@@ -324,7 +359,7 @@ extension SchoolStage {
 
         /* The two dice, in the middle where they are thrown, and gone once a seat has
            been settled on. */
-        HStack(spacing: side * 0.03) { die(3); die(5) }
+        roll
             .opacity(beat == 0 ? 1 : 0)
             .animation(.easeInOut(duration: 0.4), value: beat)
 
@@ -364,19 +399,26 @@ extension SchoolStage {
         }
     }
 
-    /// A die, with its pips, for the roll.
-    func die(_ n: Int) -> some View {
+    /// Where the pips sit on each face, in a box running -1 to 1.
+    static let spots: [[(CGFloat, CGFloat)]] = [
+        [(0, 0)],
+        [(-1, -1), (1, 1)],
+        [(-1, -1), (0, 0), (1, 1)],
+        [(-1, -1), (1, -1), (-1, 1), (1, 1)],
+        [(-1, -1), (1, -1), (0, 0), (-1, 1), (1, 1)],
+        [(-1, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (1, 1)],
+    ]
+
+    /// A die, with its pips. Turned a little while it is still tumbling.
+    func die(_ n: Int, _ i: Int) -> some View {
         let d = side * 0.082
         let pip = d * 0.16
-        let spots: [Int: [(CGFloat, CGFloat)]] = [
-            3: [(-1, -1), (0, 0), (1, 1)],
-            5: [(-1, -1), (1, -1), (0, 0), (-1, 1), (1, 1)],
-        ]
+        let face = Self.spots[min(max(n, 1), 6) - 1]
         return RoundedRectangle(cornerRadius: d * 0.2, style: .continuous)
             .fill(Lacquer.cream)
             .frame(width: d, height: d)
             .overlay {
-                ForEach(Array((spots[n] ?? []).enumerated()), id: \.offset) { _, s in
+                ForEach(Array(face.enumerated()), id: \.offset) { _, s in
                     Circle()
                         .fill(Color(red: 170/255, green: 26/255, blue: 20/255))
                         .frame(width: pip, height: pip)
@@ -384,6 +426,35 @@ extension SchoolStage {
                 }
             }
             .shadow(color: .black.opacity(0.4), radius: 2, y: 1)
+            /* Each one turns a different way and lands a little apart from the others,
+               so three dice read as three thrown dice and not as a row of three. */
+            .rotationEffect(.degrees(tumbling ? [-38, 29, -21][i % 3] : [-7, 5, -3][i % 3]))
+            .offset(y: tumbling ? [-1, 1, -1][i % 3] * side * 0.022 : 0)
+            .animation(.easeOut(duration: 0.12), value: tumbling)
+            .animation(.easeOut(duration: 0.12), value: dice)
+    }
+
+    /// The three of them, as they are thrown.
+    var roll: some View {
+        HStack(spacing: side * 0.022) {
+            ForEach(0..<3, id: \.self) { i in die(dice[i], i) }
+        }
+    }
+
+    /* The throw. The faces are changed fast while the dice are in the air and then
+       settle, which is the whole of what makes a roll look like a roll -- a still
+       picture of three dice is a diagram of one. Seven is what the beats are counted
+       on, so the wall's throw always comes to rest on seven. */
+    func throwDice(_ settle: [Int]) async {
+        guard !reduceMotion else { dice = settle; return }
+        tumbling = true
+        for _ in 0..<11 {
+            dice = (0..<3).map { _ in Int.random(in: 1...6) }
+            try? await Task.sleep(for: .milliseconds(70))
+            if Task.isCancelled { tumbling = false; return }
+        }
+        tumbling = false
+        dice = settle
     }
 }
 
@@ -398,15 +469,16 @@ extension SchoolStage {
        a screen big enough to carry them. */
     @ViewBuilder var wall: some View {
         let w = wallTile
-        /// apart while they are being built, pushed together from the second beat
+        /// apart while they are being built, pushed in from the second beat
         let out = beat >= 1 ? wallOut : wallOut + side * 0.055
 
         ForEach(0..<4, id: \.self) { p in
-            wallRow(p, width: w, out: out, broken: p == 2 && beat >= 4)
-                .animation(.timingCurve(0.2, 0.75, 0.2, 1, duration: 0.6), value: beat)
+            wallRow(p, width: w, out: out, broken: p == 2 && beat >= 4,
+                    home: beat >= 1)
+                .animation(.timingCurve(0.2, 0.75, 0.2, 1, duration: 0.7), value: beat)
         }
 
-        HStack(spacing: side * 0.03) { die(3); die(5) }
+        roll
             .opacity(beat == 2 || beat == 3 ? 1 : 0)
             .animation(.easeInOut(duration: 0.4), value: beat)
 
@@ -431,11 +503,31 @@ extension SchoolStage {
     /* One wall. Once it is opened it comes apart at the break: the live wall on one side
        of the gap, and past it the tiles replacements are drawn from, which the last beat
        marks. */
-    private func wallRow(_ p: Int, width w: CGFloat, out: CGFloat, broken: Bool) -> some View {
+    /* A wall is not pushed straight in. Each player shoves theirs forward AND along,
+       so that its leading end closes the corner against the next wall's inner edge and
+       the four lock together like a pinwheel -- four walls pushed straight in meet
+       corner to corner with a gap at each one, and the gaps are the thing the pushing
+       is for. The shift is worked out from the row at its longest, which is once the
+       break has opened it, so the corner never closes past its neighbour.
+
+       `home` is false while they are still being built, and then they come in: out of
+       the square, slid back along themselves and turned a few degrees off true. */
+    private func wallRow(_ p: Int, width w: CGFloat, out: CGFloat, broken: Bool,
+                         home: Bool) -> some View {
         let gap = max(1, side * Felt.gap)
+        /* The break is the stack that was lifted out, so it is drawn as a hole where a
+           stack stood and not as a space wedged between them: the wall is the same
+           length opened as closed, and the square stays shut either way. Wedged in, it
+           pushed both ends of that wall a half-tile into its neighbours; and taking the
+           tile out of the row entirely left SwiftUI animating a tile away across the
+           felt every time the wall opened. */
+        let live = wallStacks - 3
         return HStack(spacing: gap) {
-            ForEach(0..<6, id: \.self) { _ in TileView(tile: nil, width: w, labelled: false) }
-            if broken { Color.clear.frame(width: w * 0.8) }
+            ForEach(0..<live, id: \.self) { i in
+                TileView(tile: nil, width: w, labelled: false)
+                    .opacity(broken && i == live - 1 ? 0 : 1)
+                    .animation(.easeInOut(duration: 0.35), value: broken)
+            }
             ForEach(0..<3, id: \.self) { _ in
                 TileView(tile: nil, width: w, labelled: false)
                     .overlay {
@@ -451,7 +543,8 @@ extension SchoolStage {
                     }
             }
         }
-        .offset(y: out)
+        .rotationEffect(.degrees(home ? 0 : -5))
+        .offset(x: home ? wallShift : wallShift - side * 0.05, y: out)
         .rotationEffect(.degrees(Double(p) * -90))
     }
 }

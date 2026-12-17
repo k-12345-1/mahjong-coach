@@ -331,14 +331,69 @@ if grep -qE '\.felt-board\{[^}]*border-radius:calc' "$WEB/play/style.css"; then
   echo "FAIL: the page's school felt is rounded and Play's board is not"; exit 1; fi
 # Four rows turned a quarter from each other make a ring, and a row longer than the ring
 # runs over its neighbours. Every row's width is capped by that, never set by eye.
-for ROW in seatTile wallTile; do
-  if ! grep -qE "var $ROW: CGFloat \{ min\(.*fits\(" "$SRC/Views/SchoolStage.swift"; then
-    echo "FAIL: $ROW is set by eye and can outgrow the ring it sits in"; exit 1; fi
-done
+# (The wall is kept off its neighbours by the pinwheel instead -- see below.)
+if ! grep -qE "var seatTile: CGFloat \{ min\(.*fits\(" "$SRC/Views/SchoolStage.swift"; then
+  echo "FAIL: seatTile is set by eye and can outgrow the ring it sits in"; exit 1; fi
 # The wall lesson deals its own hands at the seats, so it must not also carry the shared
 # seat rows: the two sat one on the other and the felt showed a ring that was really two.
 if ! grep -q "kind === 'wall' ? '' : \[0, 1, 2, 3\].map(p => row(p, 6, 'felt-seat'))" \
   "$WEB/play/learn.mjs"; then
   echo "FAIL: the page's wall lesson draws seat rows under the hands it deals"; exit 1; fi
 echo "the school's felt is Play's board, and no row outgrows its ring"
+
+# The question is asked only once the felt has finished its run: the seating lesson
+# asks which seat follows yours and names the seats on its second beat.
+grep -q '@Binding var played' "$SRC/Views/SchoolStage.swift" \
+  || { echo "FAIL: the school's felt cannot tell the lesson it has finished"; exit 1; }
+grep -q 'lesson.stage != nil && !played' "$SRC/Views/LearnView.swift" \
+  || { echo "FAIL: the question is shown under a stage that is still playing"; exit 1; }
+grep -q "card.classList.add('felt-hold')" "$WEB/play/learn.mjs" \
+  || { echo "FAIL: the page asks its question before the felt has played"; exit 1; }
+grep -q 'felt-hold .learn-ask' "$WEB/play/style.css" \
+  || { echo "FAIL: the page has nothing that hides a question it is holding"; exit 1; }
+
+# Three dice, and they are thrown: a still picture of dice is a diagram of a roll.
+grep -q 'ForEach(0..<3, id: \\.self) { i in die(dice\[i\], i) }' "$SRC/Views/SchoolStage.swift" \
+  || { echo "FAIL: the app's school does not throw three dice"; exit 1; }
+grep -q 'func throwDice' "$SRC/Views/SchoolStage.swift" \
+  || { echo "FAIL: the app's dice are laid out rather than rolled"; exit 1; }
+grep -q "'<i></i><i></i><i></i>'" "$WEB/play/learn.mjs" \
+  || { echo "FAIL: the page's school does not throw three dice"; exit 1; }
+grep -q 'const roll = settle =>' "$WEB/play/learn.mjs" \
+  || { echo "FAIL: the page's dice are laid out rather than rolled"; exit 1; }
+# The wall's beats are counted on seven, so the throw has to come to rest on it.
+for F in "$SRC/Views/SchoolStage.swift" "$WEB/play/learn.mjs"; do
+  grep -qE '\[1, ?2, ?4\]' "$F" \
+    || { echo "FAIL: the wall's dice do not settle on the seven its beats count"; exit 1; }
+done
+
+# Four rows turned a quarter from each other close into a square only when each row's
+# half-length equals its own distance from the middle, with the row slid back half a
+# tile's depth. Both sides read the distance off the row rather than picking it.
+grep -q 'var wallOut: CGFloat {' "$SRC/Views/SchoolStage.swift" \
+  && grep -q 'CGFloat(wallStacks) \* wallTile' "$SRC/Views/SchoolStage.swift" \
+  || { echo "FAIL: the app's walls stand at a distance picked by eye, so the corners gap"; exit 1; }
+grep -q 'var wallShift: CGFloat { -wallTile \* Felt.aspect / 2 }' "$SRC/Views/SchoolStage.swift" \
+  || { echo "FAIL: the app's walls are pushed straight in and meet corner to corner"; exit 1; }
+grep -q 'wall-shift' "$WEB/play/style.css" \
+  || { echo "FAIL: the page's walls are pushed straight in and meet corner to corner"; exit 1; }
+# A term CSS cannot resolve drops the whole transform, and an unclassed row has no --turn.
+grep -q 'var(--turn))' "$WEB/play/style.css" \
+  && { echo "FAIL: a --turn with no fallback drops a row's transform entirely"; exit 1; }
+# Play's own tile, so a hand in the lesson is the hand you sit down to.
+grep -q 'var wallTile: CGFloat { side \* Felt.tile }' "$SRC/Views/SchoolStage.swift" \
+  || { echo "FAIL: the app's school deals a tile Play does not"; exit 1; }
+grep -q -- '--seat-tile:calc(var(--fs)\*.044865)' "$WEB/play/style.css" \
+  || { echo "FAIL: the page's school deals a tile Play does not"; exit 1; }
+# The break is a hole where a stack stood, not a wedge that lengthens the wall.
+grep -q 'broken && i == live - 1' "$SRC/Views/SchoolStage.swift" \
+  || { echo "FAIL: the app's break lengthens the wall it opens"; exit 1; }
+grep -q 'felt-wall.p2 .felt-break{opacity:0}' "$WEB/play/style.css" \
+  || { echo "FAIL: the page's break lengthens the wall it opens"; exit 1; }
+# What the beat says is what the walls do.
+for F in "$SRC/Views/SchoolStage.swift" "$WEB/play/learn.mjs"; do
+  grep -q 'pushed in at an angle' "$F" \
+    || { echo "FAIL: the wall lesson still says the walls are pushed straight together"; exit 1; }
+done
+echo "the question waits for the felt, three dice are thrown, and the square shuts"
 echo "three lessons are played out, in the app and on the page"

@@ -1424,15 +1424,25 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
   /* Where each ring of tiles stands from the middle. The seats sit where Play's own
      arithmetic puts them; the wall stands inside them, between the players and the
      compass. The app computes the same two numbers in SchoolStage.swift. */
-  --seat-out:calc(var(--fs)*.4018);
-  --wall-out:calc(var(--fs)*.2974);
-  --seat-tile:calc(var(--fs)*.063);
+  /* Play's own tile and Play's own seat arithmetic, so a hand in the lesson sits
+     where it sits a minute later on the board. */
+  --seat-tile:calc(var(--fs)*.044865);
+  --seat-out:calc(var(--fs)*.413638);
+  /* A pinwheel of four walls closes only when each row's half-length equals its own
+     distance from the middle: then its leading end lands on the next wall's inner face
+     and its trailing end on the one behind's outer face, with the row slid back half a
+     tile's depth. So the distance is read off the row -- thirteen stacks and twelve
+     gaps -- rather than picked, and the shift shuts the corners. */
+  /* (13*.044865 + 12*.008)/2 and .044865*1.3077/2, written out: a calc() nested
+     inside a multiplication is dropped, and a dropped transform leaves every wall
+     piled in the board's top-left corner. */
+  --wall-out:calc(var(--fs)*.3396225);
+  --wall-shift:calc(var(--fs)*-.029333);
   /* The widest the wall may be drawn and still clear the three walls that turn the
      corner beside it: nine stacks, the four fifths of a tile the break opens, and a
      hair for the dashed ring round the dead wall, divided by 9.8 plus a tile's aspect.
      It was nine tiles wide by eye, and all four corners ran over each other. */
-  --wall-tile:min(calc(var(--fs)*.062),
-                  calc((2*var(--wall-out) - var(--fs)*.0824) / 11.1077));
+  --wall-tile:var(--seat-tile);
   display:flex;align-items:center;justify-content:center;gap:clamp(18px,3vw,30px);
   flex-wrap:wrap;margin:.2em auto 1.1em;cursor:pointer;
 }
@@ -1459,7 +1469,7 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
 /* A seat's row, lying along that seat's own edge. */
 .felt-seat,.felt-hand,.felt-wall,.felt-wallbar{
   display:flex;gap:var(--gap);
-  transform:translate(-50%,-50%) rotate(var(--turn)) translateY(var(--out,38%));
+  transform:translate(-50%,-50%) rotate(var(--turn,0deg)) translateY(var(--out,38%));
   transition:transform .6s cubic-bezier(.2,.75,.2,1),opacity .45s ease;
 }
 .p0{--turn:0deg}
@@ -1469,6 +1479,11 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
 .felt-seat,.felt-hand{--out:var(--seat-out)}
 /* The wall stands inside the seats, between the players and the middle. */
 .felt-wall,.felt-wallbar{--out:var(--wall-out)}
+.felt-wall{
+  transform:translate(-50%,-50%) rotate(var(--turn,0deg))
+            translate(var(--wall-shift),var(--out));
+  transition:transform .7s cubic-bezier(.2,.75,.2,1);
+}
 
 /* Who is sitting where, set in from the tiles rather than beside them: ranged
    against the row they name, EAST and SOUTH ran under the row to their right. */
@@ -1503,13 +1518,42 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
   background-size:33.3% 33.3%;background-repeat:no-repeat;
   --pip:radial-gradient(circle,#aa1a14 24%,transparent 25%);
 }
-.felt-dice .d3{
+/* All six faces, because the dice are thrown rather than laid out: runFelt changes the
+   face fast while they are in the air and then settles them. */
+.felt-dice i[data-face="1"]{background-image:var(--pip);background-position:50% 50%}
+.felt-dice i[data-face="2"]{
+  background-image:var(--pip),var(--pip);background-position:17% 17%,83% 83%;
+}
+.felt-dice i[data-face="3"]{
   background-image:var(--pip),var(--pip),var(--pip);
   background-position:17% 17%,50% 50%,83% 83%;
 }
-.felt-dice .d5{
+.felt-dice i[data-face="4"]{
+  background-image:var(--pip),var(--pip),var(--pip),var(--pip);
+  background-position:17% 17%,83% 17%,17% 83%,83% 83%;
+}
+.felt-dice i[data-face="5"]{
   background-image:var(--pip),var(--pip),var(--pip),var(--pip),var(--pip);
   background-position:17% 17%,83% 17%,50% 50%,17% 83%,83% 83%;
+}
+.felt-dice i[data-face="6"]{
+  background-image:var(--pip),var(--pip),var(--pip),var(--pip),var(--pip),var(--pip);
+  background-position:17% 17%,83% 17%,17% 50%,83% 50%,17% 83%,83% 83%;
+}
+/* Each turns its own way and lands a little apart, so three dice read as three thrown
+   dice and not as a row of three. */
+.felt-dice i{transition:transform .12s ease-out}
+.felt-dice i:nth-child(1){transform:rotate(-7deg)}
+.felt-dice i:nth-child(2){transform:rotate(5deg)}
+.felt-dice i:nth-child(3){transform:rotate(-3deg)}
+.felt-stage[data-tumbling="1"] .felt-dice i:nth-child(1){
+  transform:rotate(-38deg) translateY(calc(var(--fs)*-.022));
+}
+.felt-stage[data-tumbling="1"] .felt-dice i:nth-child(2){
+  transform:rotate(29deg) translateY(calc(var(--fs)*.022));
+}
+.felt-stage[data-tumbling="1"] .felt-dice i:nth-child(3){
+  transform:rotate(-21deg) translateY(calc(var(--fs)*-.022));
 }
 .felt-stage[data-felt="seating"][data-beat="0"] .felt-dice,
 .felt-stage[data-felt="wall"][data-beat="2"] .felt-dice,
@@ -1536,16 +1580,35 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
 .felt-stage[data-lit="3"] .felt-ring{--spin:-135deg}
 
 /* Breaking the wall. */
-.felt-stage[data-felt="wall"][data-beat="0"] .felt-wall{--out:calc(var(--fs)*.355)}
+/* A wall is not pushed straight in. Each player shoves theirs forward AND along, so
+   that its leading end closes the corner against the next wall's inner edge -- four
+   walls pushed straight in meet corner to corner with a gap at each one, and the gaps
+   are the thing the pushing is for. On the first beat they are still being built:
+   out of the square, slid back along themselves and a few degrees off true. */
+.felt-stage[data-felt="wall"][data-beat="0"] .felt-wall{
+  transform:translate(-50%,-50%) rotate(var(--turn,0deg))
+            translate(calc(var(--wall-shift) - var(--fs)*.05),
+                      calc(var(--out) + var(--fs)*.055))
+            rotate(-5deg);
+}
 /* The break: a gap cut in the wall that was opened, and past it the tiles replacements
    come from. Only that wall -- a mark on all four said all four were dead. */
-.felt-gap{display:none;width:calc(var(--wall-tile)*.8);flex:0 0 auto}
+/* The break is the stack that was lifted out, so it is a hole where a stack stood and
+   not a space wedged between them: the wall is the same length opened as closed, and
+   the square it closes stays shut. */
+.felt-break{display:flex;transition:opacity .35s ease}
 .felt-stage[data-felt="wall"]:is([data-beat="4"],[data-beat="5"],[data-beat="6"],[data-beat="7"])
-  .felt-wall.p2 .felt-gap{display:block}
+  .felt-wall.p2 .felt-break{opacity:0}
 .felt-deadrun{display:flex;gap:var(--gap);border-radius:2px}
 /* Marked the way the coach marks a tile on the board -- a gold dashed ring. */
 .felt-stage[data-felt="wall"][data-beat="7"] .felt-wall.p2 .felt-deadrun{
   outline:1.5px dashed #f9d782;outline-offset:2px;
+}
+/* The question waits for the felt: asking it under a stage that is still playing
+   invites an answer to a thing you have not been shown yet. */
+.learn-inner .learn-ask,.learn-inner .learn-play{transition:opacity .4s ease}
+.learn-inner.felt-hold .learn-ask,.learn-inner.felt-hold .learn-play{
+  opacity:0;pointer-events:none;
 }
 .felt-deadcap{
   font:500 calc(var(--fs)*.032)/1 var(--mono-font);letter-spacing:.16em;color:#f9d782;
@@ -1555,9 +1618,9 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
 .felt-stage[data-felt="wall"][data-beat="7"] .felt-deadcap{opacity:1}
 /* The hands, dealt from the break. They sit outside the wall, between it and the
    player, which is where a hand sits -- and East ends with one more. */
-.felt-stage[data-felt="wall"] .felt-hand{opacity:0;transform:translate(-50%,-50%) rotate(var(--turn)) translateY(var(--out)) scale(.86)}
+.felt-stage[data-felt="wall"] .felt-hand{opacity:0;transform:translate(-50%,-50%) rotate(var(--turn,0deg)) translateY(var(--out)) scale(.86)}
 .felt-stage[data-felt="wall"]:is([data-beat="5"],[data-beat="6"],[data-beat="7"]) .felt-hand{
-  opacity:1;transform:translate(-50%,-50%) rotate(var(--turn)) translateY(var(--out));
+  opacity:1;transform:translate(-50%,-50%) rotate(var(--turn,0deg)) translateY(var(--out));
 }
 .felt-hand i.extra{display:none}
 .felt-stage[data-felt="wall"]:is([data-beat="6"],[data-beat="7"]) .felt-hand.p0 i.extra{display:block}

@@ -116,6 +116,11 @@ struct LearnView: View {
     /* Nothing has been told yet. Set at the end instead, a lesson's tiles were drawn
        once at full strength and then taken away again to be counted back in. */
     @State private var told = 0
+    /* Whether a lesson played out on the felt has finished its run. The question used
+       to sit under a stage that was still playing, which invites an answer to a thing
+       you have not been shown yet -- the seating lesson asks which seat follows yours
+       and only names the seats on its second beat. */
+    @State private var played = false
     /* What a row of tiles has to fit in. The lesson's frame is also what the scroll
        clips at, so a row let out past it to use the writing margin was not wider -- it
        was cut, at both ends, which took a tile off either side of every row in the
@@ -348,7 +353,8 @@ struct LearnView: View {
         /* A lesson played out on the felt rather than read: the beats carry what the
            paragraphs used to, and the question underneath is unchanged. */
         if let stage = lesson.stage {
-            SchoolStage(kind: stage, width: inner, wide: screen.width > screen.height)
+            SchoolStage(kind: stage, width: inner, wide: screen.width > screen.height,
+                        played: $played)
                 .padding(.bottom, screen.width > screen.height ? 10 : 18)
                 .rises(1)
                 .id(state.step)
@@ -420,9 +426,14 @@ struct LearnView: View {
             TaskView(task: task, state: $state, tile: schoolTile, width: inner,
                      wide: screen.width > screen.height)
                 .rises(3)
-                /* the last tile has landed, so the question joins it */
-                .opacity(lesson.intro && told < 3 ? 0 : 1)
+                /* the last tile has landed, or the felt has finished playing, so the
+                   question joins it */
+                .opacity(lesson.intro && told < 3 ? 0 : (lesson.stage != nil && !played ? 0 : 1))
                 .animation(.easeOut(duration: 0.3), value: told)
+                .animation(.easeOut(duration: 0.4), value: played)
+                /* Tapping the felt plays it again; the question does not go away again
+                   once it has been shown. It comes back only on the next lesson. */
+                .onChange(of: state.step) { played = false }
                 .folded(open)
         }
 

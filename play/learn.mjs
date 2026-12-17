@@ -302,7 +302,7 @@ const FELT = {
   wall: {
     beats: [
       ['Each player builds a wall, two tiles high and eighteen long.', 2800],
-      ['The four are pushed together into a square.', 2200],
+      ['Each is pushed in at an angle, so the corners meet with no gaps.', 2800],
       ['East rolls a seven.', 2000],
       ['Counting round from East as one, the seventh seat is West.', 3200],
       ['Seven stacks in from that wall’s right-hand end: the break.', 2800],
@@ -373,18 +373,21 @@ const feltHTML = kind =>
           + ['EAST', 'SOUTH', 'WEST', 'NORTH'][p] + '</b>').join('')
       : '')
   + (kind === 'wall'
-      /* ponytail: nine stacks a side, not eighteen. At three hundred points across,
-         eighteen is a tile every four points, which reads as a dotted line and not as
-         a wall; the caption says the true number. */
+      /* ponytail: thirteen stacks a side, not eighteen. Eighteen at the size Play deals
+         a tile is a wall half again as long as the felt has room for between the hands
+         and the compass; the caption says the true number. Thirteen is what closes the
+         square exactly at this tile size, and a square that closes is the lesson.
+         The last live stack is the break: it is hidden where it stood rather than taken
+         out of the row, so the wall is the same length opened as closed. */
       ? [0, 1, 2, 3].map(p => '<span class="felt-wall p' + p + '">'
-          + back().repeat(6) + '<i class="felt-gap"></i>'
+          + back().repeat(9) + '<i class="felt-break">' + back() + '</i>'
           + '<span class="felt-deadrun">' + back().repeat(3) + '</span></span>').join('')
         + [0, 1, 2, 3].map(p => row(p, 7, 'felt-hand')
             .replace('</span>', '<i class="extra">' + back() + '</i></span>')).join('')
         + '<b class="felt-deadcap">DEAD WALL</b>'
       : '')
   + (kind === 'turn'
-      ? '<span class="felt-wallbar">' + back().repeat(6) + '</span>'
+      ? '<span class="felt-wallbar">' + back().repeat(9) + '</span>'
         + '<span class="felt-drawn">' + front('bamboo-5') + '</span>'
         + '<span class="felt-disc">' + front('characters-3') + '</span>'
         + '<div class="felt-order"><b>WIN</b><b>PUNG · KONG</b><b>CHOW</b></div>'
@@ -392,8 +395,10 @@ const feltHTML = kind =>
   + (kind === 'seating'
       ? '<span class="felt-thrown">' + front('bamboo-5') + '</span><i class="felt-ring"></i>'
       : '')
+  /* Hong Kong is thrown with three dice, and they are thrown: three pictures of dice
+     sitting still is a diagram of a roll. runFelt tumbles them and settles them. */
   + (kind === 'seating' || kind === 'wall'
-      ? '<span class="felt-dice"><i class="d3"></i><i class="d5"></i></span>' : '')
+      ? '<span class="felt-dice">' + '<i></i><i></i><i></i>' + '</span>' : '')
   + '</div>'
   + '<div class="felt-side"><p class="felt-say"></p><div class="felt-dots">'
   + FELT[kind].beats.map(() => '<i></i>').join('') + '</div></div>'
@@ -409,12 +414,37 @@ function runFelt(el) {
   const say = el.querySelector('.felt-say');
   const dots = [...el.querySelectorAll('.felt-dots i')];
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let inner = null;
+  let inner = null, rolling = null;
+
+  /* The throw. The faces are changed fast while the dice are in the air and then
+     settle, which is the whole of what makes a roll look like a roll. Seven is what
+     the wall's beats are counted on, so its throw always comes to rest on seven. */
+  const pips = el.querySelectorAll('.felt-dice i');
+  const faces = n => { pips.forEach((d, k) => d.dataset.face = n[k]); };
+  const roll = settle => {
+    clearInterval(rolling);
+    if (still) { faces(settle); return; }
+    el.dataset.tumbling = '1';
+    let n = 0;
+    rolling = setInterval(() => {
+      n += 1;
+      if (n > 11) {
+        clearInterval(rolling); rolling = null;
+        el.dataset.tumbling = '0'; faces(settle); return;
+      }
+      faces([0, 0, 0].map(() => 1 + Math.floor(Math.random() * 6)));
+    }, 70);
+  };
+  faces(kind === 'wall' ? [1, 2, 4] : [6, 5, 4]);
 
   const show = i => {
     el.dataset.beat = i;
     say.textContent = spec.beats[i][0];
     dots.forEach((d, j) => d.classList.toggle('on', j === i));
+    /* Everyone rolls and the highest takes East, so East's own throw is a high one;
+       in the wall's lesson the number is counted on, so that one lands on seven. */
+    if (kind === 'seating' && i === 0) roll([6, 5, 4]);
+    if (kind === 'wall' && i === 2) roll([1, 2, 4]);
     clearInterval(inner); inner = null;
     const mode = spec.lit[i];
     if (still || typeof mode !== 'string') { el.dataset.lit = mode == null ? -1 : mode; return; }
@@ -428,7 +458,14 @@ function runFelt(el) {
     }, mode === 'count' ? 340 : 520);
   };
 
-  if (still) { show(spec.beats.length - 1); return; }
+  /* The question waits for the felt. Asking it under a stage that is still playing
+     invites an answer to a thing you have not been shown yet -- the seating lesson
+     asks which seat follows yours and only names the seats on its second beat. */
+  const card = el.closest('.learn-inner');
+  if (card) card.classList.add('felt-hold');
+  /* Only ever cleared: tapping the felt plays it again and the question stays put. */
+  const done = () => card && card.classList.remove('felt-hold');
+  if (still) { show(spec.beats.length - 1); done(); return; }
   let i = 0;
   show(0);
   const tick = () => {
@@ -436,6 +473,7 @@ function runFelt(el) {
     if (i >= spec.beats.length) { clearInterval(inner); return; }
     show(i);
     clock.push(setTimeout(tick, spec.beats[i][1]));
+    if (i === spec.beats.length - 1) clock.push(setTimeout(done, spec.beats[i][1]));
   };
   clock.push(setTimeout(tick, spec.beats[0][1]));
   /* tapping the felt plays it again; the lesson's own tap carries you on once the

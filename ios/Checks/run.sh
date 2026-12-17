@@ -282,16 +282,19 @@ if grep -q 'Tap to continue' "$SRC/Content/Lessons.swift"; then
   echo "FAIL: a note says the way on itself, so the lesson says it twice"; exit 1; fi
 echo "the narration is whole and a right answer is told so"
 
-# Every tile in the school was one size, and that size was what fourteen across a phone
-# leaves -- so a row of nine stood a quarter of the way across the glass with the rest
-# of it empty. Upright each row now takes the width it has; a hand of fourteen already
-# filled it and does not move.
-if ! grep -q 'func fillRow' "$SRC/Views/LearnView.swift"; then
-  echo "FAIL: a short row cannot fill the width and is drawn at the long row's size"; exit 1; fi
-if [ "$(grep -c 'tall ? max(' "$SRC/Views/LearnView.swift")" -lt 2 ]; then
-  echo "FAIL: a row of the lesson or of the task is not solved to its own width"; exit 1; fi
+# Upright the school is one size and the figure is what a suit of NINE leaves across the
+# phone, not what fourteen leaves: three example tiles are the size of the hand under
+# them and the hand is the size of the suit two lessons back. A hand of thirteen or
+# fourteen wraps onto a second line rather than shrink to fit one.
+if ! grep -q 'if tall { return fillRow(9, gap: 5' "$SRC/Views/LearnView.swift"; then
+  echo "FAIL: the school is not one size, or is solved to the wrong row"; exit 1; fi
+# Five, not three: a lesson's own row stands nine at three points apart and a task's at
+# five, and solved against three a task's nine ran eight points past the line and the
+# ninth tile dropped onto a line of its own.
+if grep -q 'if tall { return fillRow(9, gap: 3' "$SRC/Views/LearnView.swift"; then
+  echo "FAIL: solved against the narrow gap, so a task's row of nine wraps"; exit 1; fi
 # Sideways it is the height that binds and the tall lessons sit within a few points of
 # the foot: a tile grown there puts chow, pung, kong, flowers and mahjong back to scrolling.
-if grep -qE 'let tw = max\(tw, fillRow|let tw = max\(tile, fillRow' "$SRC/Views/LearnView.swift"; then
-  echo "FAIL: rows grow sideways too, so the tall lessons scroll again"; exit 1; fi
-echo "a short row upright has the width, and sideways nothing moved"
+if ! grep -q 'min(fitTile(14, gap: 2, plate: false), (measure - 8 - 13 \* 2) / 14)' "$SRC/Views/LearnView.swift"; then
+  echo "FAIL: sideways no longer takes the figure the tall lessons were measured to fit"; exit 1; fi
+echo "one size upright, set by nine across, and sideways nothing moved"

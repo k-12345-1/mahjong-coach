@@ -156,7 +156,21 @@ struct LearnView: View {
        ponytail: the margin is measured off one run rather than read from the layout;
        a GeometryReader around the row would solve it exactly if this ever drifts. */
     private var schoolTile: CGFloat {
-        min(fitTile(14, gap: 2, plate: false), (measure - 8 - 13 * 2) / 14)
+        /* Upright, the figure is what a suit of NINE leaves across the phone, not what
+           fourteen leaves. Nine is the widest row that still reads at a proper size --
+           a suit, and both rows of characters, dots and bamboo -- so those lessons are
+           drawn as large as the glass allows and every other row matches them.
+           A hand of thirteen or fourteen no longer fits one line at that size and wraps
+           onto a second, nine and then the rest. That is the trade: a hand on two lines,
+           for one size through the whole school and tiles you can see. */
+        /* Solved against FIVE, the widest gap any row of nine is drawn at -- a lesson's
+           own row stands them at three, a task's at five. Solved against three, a task's
+           nine came to three hundred and eighty-six points in a line of three hundred
+           and seventy-eight and the ninth tile dropped onto a line of its own. */
+        if tall { return fillRow(9, gap: 5, measure: measure, cap: roomy) }
+        /* Sideways it is the height that binds, as it always was, and the long rows
+           still go on one line. */
+        return min(fitTile(14, gap: 2, plate: false), (measure - 8 - 13 * 2) / 14)
     }
 
     /// Upright, where the glass is narrow and tall and a short row can have the width.
@@ -395,7 +409,7 @@ struct LearnView: View {
 
         if let task = lesson.task {
             TaskView(task: task, state: $state, tile: schoolTile, width: inner,
-                     wide: screen.width > screen.height, cap: roomy)
+                     wide: screen.width > screen.height)
                 .rises(3)
                 /* the last tile has landed, so the question joins it */
                 .opacity(lesson.intro && told < 3 ? 0 : 1)
@@ -475,16 +489,9 @@ struct LearnView: View {
            all nine at once. A whole hand is counted out quicker than a suit. */
         let step = faces.count > 9 ? 0.110 : 0.170
         let gap: CGFloat = faces.count > 9 ? 2 : (plate ? 3 : max(2, 0.004 * inner))
-        /* Upright, a row takes the width it has rather than the width fourteen tiles
-           would leave it. One size for the whole school was right while every row was
-           measured against the longest one anywhere, but it made a row of nine stand a
-           quarter of the way across a phone with the rest of the glass empty beside it.
-           A row of nine now fills the line and is half again as large; a hand of
-           thirteen or fourteen already filled it and does not move.
-           Sideways nothing changes: there it is the height that binds, and the tall
-           lessons come within a few points of the foot of the glass as it is. */
-        let tw = tall ? max(tw, fillRow(faces.count, gap: gap,
-                                        measure: measure, cap: roomy)) : tw
+        /* Every row in the school is one size, handed down from above -- three example
+           tiles are the size of the hand under them, and the hand is the size of the
+           suit two lessons back. A row longer than the line wraps rather than shrink. */
         /* Three points between tiles is the page's own figure and it is right for a
            short reference row. A hand of fourteen is a different thing: thirteen gaps
            of three is thirty-nine points off the line, which is nearly two tiles'
@@ -723,11 +730,6 @@ struct TaskView: View {
     let width: CGFloat
     /// the long way round, where a lesson fills the glass and has nothing to spare
     let wide: Bool
-    /// the largest a tile may be drawn however few are in the row
-    let cap: CGFloat
-
-    /// Upright, where a short row can have the width to itself.
-    private var tall: Bool { !wide }
 
     var body: some View {
         VStack(alignment: .center, spacing: 0) {
@@ -798,13 +800,10 @@ struct TaskView: View {
         /* The gap a long row is drawn with has to be the gap its tile size was
            solved for, or the row does not fit the line it was measured against. */
         let gap: CGFloat = row.count > 9 ? max(2, 0.004 * width) : 5
-        /* As the lesson's own rows: upright a short row has the width to itself. */
-        let tw = tall ? max(tile, fillRow(row.count, gap: gap,
-                                          measure: width, cap: cap)) : tile
         return FlowRow(spacing: gap) {
             ForEach(Array(row.enumerated()), id: \.offset) { i, face in
                 Button { tap(i) } label: {
-                    TileView(tile: Tiles.faces.firstIndex(of: face), width: tw,
+                    TileView(tile: Tiles.faces.firstIndex(of: face), width: tile,
                              lifted: lit(i), ring: lit(i) ? .solid : .none, shadow: 3)
                 }
                 .buttonStyle(.plain)

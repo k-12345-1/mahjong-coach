@@ -242,3 +242,18 @@ if ! grep -q 'let foot: CGFloat = screen == .chat ? 0' "$SRC/Views/RootView.swif
 if grep -q 'width \* 0.0522' "$SRC/Views/ChatView.swift"; then
   echo "FAIL: the field's rest is a share of the width again, so it rides highest sideways"; exit 1; fi
 echo "the coach's field sits at the foot of the glass"
+
+# The claim row carried three chows and a pass -- some 420 points -- in a row 386 wide,
+# and an HStack given more than it has draws over both edges rather than shrinking. It
+# wraps now, so a longer hand can never put a button off the side of the glass.
+if grep -q 'private var pills: some View' "$SRC/Views/TableView.swift" \
+   && ! grep -A 2 'private var pills: some View' "$SRC/Views/TableView.swift" | grep -q 'FlowRow'; then
+  echo "FAIL: the claim row cannot wrap, so a long offer runs off both edges"; exit 1; fi
+# A row's tile size is solved against the gap it will be drawn with. Where the two
+# disagreed, a hand of fourteen was sized for a two-point gap, drawn with a three-point
+# one, and the fourteenth tile dropped onto a line of its own.
+if ! grep -q 'faces.count > 9 ? 2' "$SRC/Views/LearnView.swift"; then
+  echo "FAIL: a long row is drawn at a gap its tile size was not solved for"; exit 1; fi
+if grep -qE 'FlowRow\(spacing: (row.count > 9 \? )?max\(3, 0.005' "$SRC/Views/LearnView.swift"; then
+  echo "FAIL: a hand's row kept the old gap and will not fit the line"; exit 1; fi
+echo "no row of tiles or buttons can run off the glass"

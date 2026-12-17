@@ -129,7 +129,9 @@ struct LearnView: View {
            hundred points to put a title, two rows of tiles and two questions in. Cut
            from an eighth of the height to a tenth, the whole of chow, pung, kong,
            flowers, mahjong and the sort stands on the glass without being scrolled. */
-        let a = clampTo(28, min(0.10 * screen.width, 0.10 * screen.height), 92)
+        /* An eighth was too much and a tenth too little: the long way round the
+           lesson fits well inside the glass at a tenth and the tiles read small. */
+        let a = clampTo(28, min(0.115 * screen.width, 0.115 * screen.height), 92)
         let c = CGFloat(max(n, 1))
         /* A plate keeps five points at either end. A bare row keeps three, which is not
            margin but slack: solved to the width exactly, a row of fourteen came out the
@@ -154,10 +156,14 @@ struct LearnView: View {
        ponytail: the margin is measured off one run rather than read from the layout;
        a GeometryReader around the row would solve it exactly if this ever drifts. */
     private var schoolTile: CGFloat {
-        min(fitTile(14, gap: 3, plate: false), (measure - 20 - 13 * 3) / 14)
+        min(fitTile(14, gap: 2, plate: false), (measure - 8 - 13 * 2) / 14)
     }
 
-    private var inner: CGFloat { width - 32 }
+    /* The lesson's column. It stood sixteen points inside a measure that is itself
+       already eighteen inside the glass, so a row of tiles began thirty-four points
+       from the edge and every tile paid for it -- fourteen of them share whatever is
+       left. Eight keeps a clear margin and hands the row twenty-four points back. */
+    private var inner: CGFloat { width - 16 }
 
     /* Whether anything below the opening line is standing yet. An introduced lesson
        says its piece before it shows anything, and the stack is centred in the screen,
@@ -204,7 +210,7 @@ struct LearnView: View {
                 .onChange(of: state.step) { told = 0 }
                 .task(id: state.step) { await tell() }
                 .frame(width: inner, alignment: .center)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 8)
                 /* The same air top and bottom. The top keeps the lesson clear of the bar
                    in the corner, and the stack centres what it is given -- so taking that
                    clearance off the top alone pushed every lesson half of it down the
@@ -429,7 +435,13 @@ struct LearnView: View {
         /* A suit is counted out so you watch it climb from 1 to 9 rather than meeting
            all nine at once. A whole hand is counted out quicker than a suit. */
         let step = faces.count > 9 ? 0.110 : 0.170
-        return FlowRow(spacing: plate ? 3 : max(3, 0.004 * inner)) {
+        /* Three points between tiles is the page's own figure and it is right for a
+           short reference row. A hand of fourteen is a different thing: thirteen gaps
+           of three is thirty-nine points off the line, which is nearly two tiles'
+           worth, and the size is solved against the gap -- so a long row is drawn at
+           two and the fourteenth stays on the line with the rest. */
+        return FlowRow(spacing: faces.count > 9 ? 2
+                                : (plate ? 3 : max(2, 0.004 * inner))) {
             ForEach(Array(faces.enumerated()), id: \.offset) { i, face in
                 /* .learn-tiles img: every tile deals in. A counted run is told its place
                    in the row as well, so it climbs from one end to the other. */
@@ -717,7 +729,9 @@ struct TaskView: View {
         /* Centred, and wrapping when it must. An adaptive grid fills the width with
            columns and then fills those from the left, which left a short run of tiles
            against the left edge with the rest of the screen empty beside it. */
-        FlowRow(spacing: row.count > 9 ? max(3, 0.005 * width) : 5) {
+        /* The gap a long row is drawn with has to be the gap its tile size was
+           solved for, or the row does not fit the line it was measured against. */
+        FlowRow(spacing: row.count > 9 ? max(2, 0.004 * width) : 5) {
             ForEach(Array(row.enumerated()), id: \.offset) { i, face in
                 Button { tap(i) } label: {
                     TileView(tile: Tiles.faces.firstIndex(of: face), width: tile,
@@ -761,7 +775,7 @@ struct TaskView: View {
            columns and then fills those from the left, which left a short run of tiles
            against the left edge with the rest of the screen empty beside it. The tray
            stands them close, as the page does, so all thirteen read along one line. */
-        FlowRow(spacing: max(3, 0.005 * width)) {
+        FlowRow(spacing: max(2, 0.004 * width)) {
             ForEach(left, id: \.self) { i in
                 Button { state.held = state.held == i ? nil : i } label: {
                     TileView(tile: Tiles.faces.firstIndex(of: row[i]), width: tile,

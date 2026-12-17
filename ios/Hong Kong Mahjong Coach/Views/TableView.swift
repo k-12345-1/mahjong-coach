@@ -65,7 +65,7 @@ struct TableView: View {
                    whole thing: the stack came out taller than the glass, SwiftUI drew it
                    compressed, and the status line ended up printed across the foot of
                    the coach's card. Room for the longest case, every turn. */
-                let coachH = 16 + 2 * 18.125 * k
+                let coachH = 16 + 2 * 21 * k
                 let gap: CGFloat = 4
                 /* The air above the card and the air below it are measured to what the
                    reader sees -- the felt's painted edge above, the status's own ink
@@ -150,7 +150,16 @@ struct TableView: View {
                    line and the row of status under it, which is the 173 the page reserves
                    (13 + 59 + 12 + 89). It used to be reckoned off 132, which left the
                    column sitting high with the air pooled under it. */
-                let above = max(28, (h - side - 173) / 2)
+                /* What stands under the felt: the gap to the card, the card's own
+                   slot, the gap to the row, and the row. Reckoned at 173 while the
+                   parts came to less, the column was centred on a figure it did not
+                   fill and the spare was left at the foot.
+                   Six tenths of what is over goes above the felt rather than half, so
+                   the board sits a little down the glass instead of dead centre --
+                   which is where it reads right, because what is under it is ink and
+                   what is over it is nothing. */
+                let under: CGFloat = 9 + 59 + 7 + 94
+                let above = max(28, (h - side - under) * 0.6)
                 VStack(spacing: 0) {
                     board(side: side)
                     /* Centred in its slot, as it is across the screen. Held to the top the
@@ -158,8 +167,8 @@ struct TableView: View {
                        a height takes every point the felt has not used -- which is what put
                        a hand's breadth of nothing between the coach and the status and left
                        the status stranded on the bottom edge. */
-                    coachLine(width: side, centred: true).padding(.top, 13)
-                    actionBar(width: side).padding(.top, 12)
+                    coachLine(width: side, centred: true).padding(.top, 9)
+                    actionBar(width: side).padding(.top, 7)
                 }
                 .padding(.top, above)
                 .frame(width: w, height: h, alignment: .top)
@@ -486,13 +495,15 @@ struct TableView: View {
             if let (lead, rest) = table.coachLine() {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("Coach")
-                        .font(MG.mono(10))
+                        .font(MG.mono(11))
                         .tracking(1.4)
                         .textCase(.uppercase)
                         .foregroundStyle(Lacquer.gold)
                         .fixedSize()
+                    /* The advice is the point of the screen and was set smaller than
+                       anything else on it. */
                     (lead.isEmpty ? Text(rest) : Text(lead).bold() + Text(" — ") + Text(rest))
-                        .webType(MG.display(12.5), lineHeight: 18.125, over: MG.uiDisplay(12.5))
+                        .webType(MG.display(15), lineHeight: 21, over: MG.uiDisplay(15))
                         .foregroundStyle(Lacquer.tipSay)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
@@ -539,7 +550,9 @@ struct TableView: View {
                 status.frame(width: width)
             }
             .frame(width: width)
-            .frame(minHeight: 89, alignment: .top)
+            /* Room for a row of pills and two lines of narration at the size it is
+               now read at; at 89 the second line was drawn past the slot. */
+            .frame(minHeight: 94, alignment: .top)
         }
     }
 
@@ -565,8 +578,15 @@ struct TableView: View {
     }
 
     /// whatever the table is asking for right now, and nothing when it asks nothing
+    /* A run that wraps rather than a row that cannot. Three chows and a pass come to
+       some four hundred and twenty points where the board's own measure is three
+       eighty-six, and an HStack given more than it has does not shrink or clip -- it
+       draws over both edges, so the first chow and the pass were cut in half against
+       the sides of the glass. The pills are drawn closer now, which fits the four on
+       one line on a phone, and the run breaks to a second line rather than off the
+       screen if ever a hand offers more or the words run longer. */
     private var pills: some View {
-        HStack(spacing: 8) {
+        FlowRow(spacing: 8) {
             if table.phase == .offer, let offer = table.offer {
                 ForEach(offer.options) { option in
                     pill(option.name) { table.claim(option); Haptics.tap() }
@@ -587,7 +607,7 @@ struct TableView: View {
 
     private var status: some View {
         Text(table.statusLine)
-            .webType(MG.mono(13), lineHeight: 19.5, over: MG.uiMono(13))
+            .webType(MG.mono(15), lineHeight: 22, over: MG.uiMono(15))
             .tracking(0.26)
             .foregroundStyle(Lacquer.status)
             .multilineTextAlignment(.center)
@@ -600,7 +620,10 @@ struct TableView: View {
                 .tracking(11 * 0.07)
                 .textCase(.uppercase)
                 .padding(.vertical, 7)
-                .padding(.horizontal, 19)
+                /* Nineteen points either side of ten characters is what put the row
+                   past the glass. Fourteen reads the same and brings the four within
+                   the board's measure. */
+                .padding(.horizontal, 14)
                 .frame(minHeight: 38)
                 .background(ghost ? .clear : Color(red: 1, green: 0.957, blue: 0.882), in: Capsule())
                 .overlay {

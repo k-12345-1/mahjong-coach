@@ -163,7 +163,14 @@ struct LearnView: View {
        already eighteen inside the glass, so a row of tiles began thirty-four points
        from the edge and every tile paid for it -- fourteen of them share whatever is
        left. Eight keeps a clear margin and hands the row twenty-four points back. */
-    private var inner: CGFloat { width - 16 }
+    private var inner: CGFloat { width - 8 }
+
+    /* There was a nudge here, to sit the lesson a little below the middle so it did
+       not read as crowded under the corner bar. Sideways there is no room for it:
+       the tallest lessons already come within a point of filling the glass, and the
+       nudge was what sent chow, pung, kong, flowers and mahjong past the foot and
+       made them scroll. A page that must be scrolled to be finished is worse than
+       one sitting fourteen points high, so the nudge is gone. */
 
     /* Whether anything below the opening line is standing yet. An introduced lesson
        says its piece before it shows anything, and the stack is centred in the screen,
@@ -210,7 +217,7 @@ struct LearnView: View {
                 .onChange(of: state.step) { told = 0 }
                 .task(id: state.step) { await tell() }
                 .frame(width: inner, alignment: .center)
-                .padding(.horizontal, 8)
+                .padding(.horizontal, 4)
                 /* The same air top and bottom. The top keeps the lesson clear of the bar
                    in the corner, and the stack centres what it is given -- so taking that
                    clearance off the top alone pushed every lesson half of it down the
@@ -220,13 +227,22 @@ struct LearnView: View {
                    keeps it off the corner bar -- otherwise chow, pung, kong, flowers
                    and mahjong each ran past the foot of the glass and had to be
                    scrolled to be finished. */
-                .padding(.vertical, corner(width) + (screen.width > screen.height ? 12 : 30))
+                /* Six sideways, not twelve: with the air at twelve the tallest lesson
+                   came out a point over the glass and the whole page shifted under a
+                   finger. Six leaves eleven points in hand. */
+                .padding(.vertical, corner(width) + (screen.width > screen.height ? 6 : 30))
                 /* Sideways the bar in the corner stands over the head of the lesson,
                    and a page centred between the two edges reads as sitting high
                    beneath it. Padding the top of a block its frame centres moves it
                    down by half, so this is a nudge of fourteen, the long way round
                    only -- upright the bar is far enough off not to crowd it. */
-                .padding(.top, screen.width > screen.height ? 28 : 0)
+                /* Taken out of the height rather than added to it. Laid on top of a
+                   block already as tall as the glass, the nudge made the lesson
+                   twenty-eight points too tall, and chow, pung, kong, flowers and
+                   mahjong each had to be scrolled by exactly the nudge to be seen
+                   whole. Centred in a box that much shorter and then set down by it,
+                   the lesson still sits its fourteen points below the middle and the
+                   page comes to rest. */
                 .frame(minHeight: geo.size.height, alignment: .center)
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -252,7 +268,11 @@ struct LearnView: View {
         /* .learn-say.steps: four separate statements read down a column, each on its own
            line with a hairline above it -- ranged left, because that is a list, not
            prose. The page sets no numbers against them. */
-        if lesson.steps {
+        /* A lesson need not open with a line. Left to run on an empty one this drew
+           a block with nothing in it and kept the air under it all the same. */
+        if lesson.say.isEmpty {
+            EmptyView()
+        } else if lesson.steps {
             VStack(alignment: .leading, spacing: 0) {
                 let lines = lesson.say.split(separator: "\n", omittingEmptySubsequences: false)
                 ForEach(Array(lines.enumerated()), id: \.offset) { i, words in

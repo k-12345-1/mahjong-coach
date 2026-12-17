@@ -261,7 +261,7 @@ const LESSONS = [
   {
     title: 'What a hand is worth',
     intro: true,
-    say: 'Faan are added up. A hand scores every one it earns.',
+    say: '',
     /* Three rungs, each with the shape that earns it -- the same showing as the six kinds
        at the start, because a list of scoring hands read as prose is a list nobody reads. */
     cards: [

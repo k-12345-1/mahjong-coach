@@ -105,6 +105,13 @@ struct RootView: View {
                         .frame(width: full.width, height: full.height)
                         .dynamicTypeSize(...MG.largestAtTable)
                 } else {
+                    /* A hand of fourteen tiles has to cross the phone, and every point
+                       kept at the sides is a fourteenth of a tile off each of them. The
+                       school takes the felt's own measure rather than the writing one,
+                       for the same reason the felt does: a row of tiles is not a line of
+                       prose and does not want a reading margin. The coach's thread keeps
+                       its own. */
+                    let column = screen == .learn ? full.width - 16 : wide
                     /* The coach sits on the indicator; a page of words is centred.
                        Nothing at the foot: the reader is already laid out inside the
                        safe area, so the indicator's depth is out of this height before
@@ -117,7 +124,7 @@ struct RootView: View {
                         switch screen {
                         case .home, .play: EmptyView()
                         case .learn: LearnView(state: $learn, onPlay: { screen = .play },
-                                                   width: wide, screen: glass)
+                                                   width: column, screen: glass)
                         case .chat: ChatView(state: $chat, width: wide, floor: edge.bottom)
                         }
                     }
@@ -134,7 +141,7 @@ struct RootView: View {
                        been cut off short. It keeps what the indicator actually asks for
                        and no more; above, the margin stays as it is, because the bar in
                        the corner is still up there. */
-                    .frame(width: wide,
+                    .frame(width: column,
                            height: full.height - max(edge.top, edge.bottom) - foot)
                     /// the top and foot keep the writing margin; the sides do not
                     .padding(.top, max(edge.top, edge.bottom))

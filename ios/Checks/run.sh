@@ -257,3 +257,13 @@ if ! grep -q 'faces.count > 9 ? 2' "$SRC/Views/LearnView.swift"; then
 if grep -qE 'FlowRow\(spacing: (row.count > 9 \? )?max\(3, 0.005' "$SRC/Views/LearnView.swift"; then
   echo "FAIL: a hand's row kept the old gap and will not fit the line"; exit 1; fi
 echo "no row of tiles or buttons can run off the glass"
+
+# Sideways the tallest lessons fill the glass within a few points. Anything laid on
+# top of the page's own height -- air, or the nudge that used to sit it below centre
+# -- sends chow, pung, kong, flowers and mahjong past the foot, and each has to be
+# scrolled to be finished.
+if grep -q 'padding(.top, screen.width > screen.height ? 28' "$SRC/Views/LearnView.swift"; then
+  echo "FAIL: the sideways nudge is back, so the long lessons scroll again"; exit 1; fi
+if ! grep -q 'screen.width > screen.height ? 6 : 30' "$SRC/Views/LearnView.swift"; then
+  echo "FAIL: the sideways air is not the figure the lessons were measured to fit"; exit 1; fi
+echo "a lesson held sideways comes to rest on the glass"

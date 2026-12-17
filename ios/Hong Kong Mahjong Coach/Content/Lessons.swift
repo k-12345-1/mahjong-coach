@@ -219,7 +219,7 @@ enum Lessons {
         ),
         Lesson(
             title: "What a hand is worth",
-            say: "Faan are added up. A hand scores every one it earns.",
+            say: "",
             cards: [
                 LessonCard(cap: "One faan", tiles: ["red-dragon", "red-dragon", "red-dragon"],
                            note: "A pung of dragons, of your own seat wind, or of the round’s wind. Going out on your own draw. No flowers at all."),

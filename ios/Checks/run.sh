@@ -281,3 +281,17 @@ if ! grep -q 'Correct · Tap to continue' "$SRC/Views/LearnView.swift"; then
 if grep -q 'Tap to continue' "$SRC/Content/Lessons.swift"; then
   echo "FAIL: a note says the way on itself, so the lesson says it twice"; exit 1; fi
 echo "the narration is whole and a right answer is told so"
+
+# Every tile in the school was one size, and that size was what fourteen across a phone
+# leaves -- so a row of nine stood a quarter of the way across the glass with the rest
+# of it empty. Upright each row now takes the width it has; a hand of fourteen already
+# filled it and does not move.
+if ! grep -q 'func fillRow' "$SRC/Views/LearnView.swift"; then
+  echo "FAIL: a short row cannot fill the width and is drawn at the long row's size"; exit 1; fi
+if [ "$(grep -c 'tall ? max(' "$SRC/Views/LearnView.swift")" -lt 2 ]; then
+  echo "FAIL: a row of the lesson or of the task is not solved to its own width"; exit 1; fi
+# Sideways it is the height that binds and the tall lessons sit within a few points of
+# the foot: a tile grown there puts chow, pung, kong, flowers and mahjong back to scrolling.
+if grep -qE 'let tw = max\(tw, fillRow|let tw = max\(tile, fillRow' "$SRC/Views/LearnView.swift"; then
+  echo "FAIL: rows grow sideways too, so the tall lessons scroll again"; exit 1; fi
+echo "a short row upright has the width, and sideways nothing moved"

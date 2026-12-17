@@ -159,6 +159,17 @@ struct LearnView: View {
         min(fitTile(14, gap: 2, plate: false), (measure - 8 - 13 * 2) / 14)
     }
 
+    /// Upright, where the glass is narrow and tall and a short row can have the width.
+    private var tall: Bool { screen.height > screen.width }
+
+    /* The largest a tile is allowed to be however few are in the row: a tenth or so of
+       the glass, and never more than an eighth of the line. Without it a pair would be
+       drawn half the width of the phone. */
+    private var roomy: CGFloat {
+        min(clampTo(28, min(0.115 * screen.width, 0.115 * screen.height), 92),
+            0.12 * measure)
+    }
+
     /* The lesson's column. It stood sixteen points inside a measure that is itself
        already eighteen inside the glass, so a row of tiles began thirty-four points
        from the edge and every tile paid for it -- fourteen of them share whatever is
@@ -384,7 +395,7 @@ struct LearnView: View {
 
         if let task = lesson.task {
             TaskView(task: task, state: $state, tile: schoolTile, width: inner,
-                     wide: screen.width > screen.height)
+                     wide: screen.width > screen.height, cap: roomy)
                 .rises(3)
                 /* the last tile has landed, so the question joins it */
                 .opacity(lesson.intro && told < 3 ? 0 : 1)
@@ -463,13 +474,23 @@ struct LearnView: View {
         /* A suit is counted out so you watch it climb from 1 to 9 rather than meeting
            all nine at once. A whole hand is counted out quicker than a suit. */
         let step = faces.count > 9 ? 0.110 : 0.170
+        let gap: CGFloat = faces.count > 9 ? 2 : (plate ? 3 : max(2, 0.004 * inner))
+        /* Upright, a row takes the width it has rather than the width fourteen tiles
+           would leave it. One size for the whole school was right while every row was
+           measured against the longest one anywhere, but it made a row of nine stand a
+           quarter of the way across a phone with the rest of the glass empty beside it.
+           A row of nine now fills the line and is half again as large; a hand of
+           thirteen or fourteen already filled it and does not move.
+           Sideways nothing changes: there it is the height that binds, and the tall
+           lessons come within a few points of the foot of the glass as it is. */
+        let tw = tall ? max(tw, fillRow(faces.count, gap: gap,
+                                        measure: measure, cap: roomy)) : tw
         /* Three points between tiles is the page's own figure and it is right for a
            short reference row. A hand of fourteen is a different thing: thirteen gaps
            of three is thirty-nine points off the line, which is nearly two tiles'
            worth, and the size is solved against the gap -- so a long row is drawn at
            two and the fourteenth stays on the line with the rest. */
-        return FlowRow(spacing: faces.count > 9 ? 2
-                                : (plate ? 3 : max(2, 0.004 * inner))) {
+        return FlowRow(spacing: gap) {
             ForEach(Array(faces.enumerated()), id: \.offset) { i, face in
                 /* .learn-tiles img: every tile deals in. A counted run is told its place
                    in the row as well, so it climbs from one end to the other. */
@@ -534,6 +555,14 @@ private struct Rise: ViewModifier {
                     .delay(Self.delays[min(index, Self.delays.count - 1)])) { up = true }
             }
     }
+}
+
+/// The largest tile a row of n fills `measure` with at that gap, never above `cap`.
+/// Eight points are held back: a row solved to exactly what it is given does not fit
+/// it, because the box hands a row a little less than it says it will.
+func fillRow(_ n: Int, gap: CGFloat, measure: CGFloat, cap: CGFloat) -> CGFloat {
+    let c = CGFloat(max(n, 1))
+    return max(16, min(cap, (measure - 8 - (c - 1) * gap) / c))
 }
 
 func clampTo(_ lo: CGFloat, _ v: CGFloat, _ hi: CGFloat) -> CGFloat { min(max(lo, v), hi) }
@@ -694,6 +723,11 @@ struct TaskView: View {
     let width: CGFloat
     /// the long way round, where a lesson fills the glass and has nothing to spare
     let wide: Bool
+    /// the largest a tile may be drawn however few are in the row
+    let cap: CGFloat
+
+    /// Upright, where a short row can have the width to itself.
+    private var tall: Bool { !wide }
 
     var body: some View {
         VStack(alignment: .center, spacing: 0) {
@@ -763,10 +797,14 @@ struct TaskView: View {
            against the left edge with the rest of the screen empty beside it. */
         /* The gap a long row is drawn with has to be the gap its tile size was
            solved for, or the row does not fit the line it was measured against. */
-        FlowRow(spacing: row.count > 9 ? max(2, 0.004 * width) : 5) {
+        let gap: CGFloat = row.count > 9 ? max(2, 0.004 * width) : 5
+        /* As the lesson's own rows: upright a short row has the width to itself. */
+        let tw = tall ? max(tile, fillRow(row.count, gap: gap,
+                                          measure: width, cap: cap)) : tile
+        return FlowRow(spacing: gap) {
             ForEach(Array(row.enumerated()), id: \.offset) { i, face in
                 Button { tap(i) } label: {
-                    TileView(tile: Tiles.faces.firstIndex(of: face), width: tile,
+                    TileView(tile: Tiles.faces.firstIndex(of: face), width: tw,
                              lifted: lit(i), ring: lit(i) ? .solid : .none, shadow: 3)
                 }
                 .buttonStyle(.plain)
@@ -871,7 +909,7 @@ struct TaskView: View {
        The question above is spent once it is answered, so it steps aside and the
        answer takes its place: the lesson stays the height it was, which sideways is
        the whole of what there is. */
-    @ViewBuilder private func feedback(ok: String, bad: String) -> some View {
+    @ViewBuilder private func feedback(ok _: String, bad: String) -> some View {
         if state.solved {
             VStack(spacing: wide ? 7 : 10) {
                 /* Sideways the two small lines go on one, because the glass has room
@@ -880,13 +918,12 @@ struct TaskView: View {
                     .eyebrow(size: 13, tracking: 0.16)
                     .foregroundStyle(Lacquer.gold)
                     .multilineTextAlignment(.center)
-                if !ok.isEmpty {
-                    Text(ok)
-                        .webType(MG.display(21), lineHeight: 30.2, over: MG.uiDisplay(21))
-                        .foregroundStyle(Lacquer.gold)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                /* The reason a right answer was right is not drawn. It restated the
+                   answer more often than it taught anything -- "two green dragons is a
+                   pair", under two green dragons the learner has just picked out -- and
+                   the word and the way on are what the moment is for.
+                   ponytail: the notes are still in Lessons.swift, unread, so any one
+                   worth keeping can be put back without writing it again. */
                 if !wide {
                     Text("Tap to continue").eyebrow(size: 12, tracking: 0.14)
                         .foregroundStyle(Lacquer.ask)

@@ -419,9 +419,12 @@ function control(t) {
    teaches. The way on is said too -- a tap anywhere has always gone on, and the white
    bar has always carried the arrow, but neither of them said so. */
 const playHTML = t => control(t)
-  + (done ? '<p class="learn-got">Correct</p>' : '')
-  + (said ? '<p class="learn-note' + (done ? ' right' : '') + '">' + esc(said) + '</p>' : '')
-  + (done ? '<p class="learn-on">Tap to continue</p>' : '');
+  + (done ? '<p class="learn-got">Correct</p><p class="learn-on">Tap to continue</p>'
+     /* Only what went wrong is explained. The reason a right answer was right restated
+        the answer more often than it taught anything, and the word and the way on are
+        what the moment is for -- the notes stay in the lessons, unread, so any one
+        worth keeping can be put back. */
+     : (said ? '<p class="learn-note">' + esc(said) + '</p>' : ''));
 
 /* The whole lesson, which is drawn once. Everything in it arrives -- which is why
    answering must not come through here: see repaint. */

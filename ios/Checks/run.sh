@@ -233,3 +233,12 @@ if grep -q 'showTile\|taskTile\|lessonTile\|finishTile' "$SRC/Views/LearnView.sw
 if grep -q 'w \* 0.21)' "$SRC/Views/RootView.swift"; then
   echo "FAIL: the menu is set to the width again, so its longest word touches the edge"; exit 1; fi
 echo "a lesson is one size throughout and the menu keeps its margin"
+
+# The coach is a thread with a field under it, so the field sits at the foot of the
+# glass. Given the page-of-words margin at the bottom as well, and that margin being
+# the indicator counted a second time, it stood a good inch clear of the screen.
+if ! grep -q 'let foot: CGFloat = screen == .chat ? 0' "$SRC/Views/RootView.swift"; then
+  echo "FAIL: the coach's field is held off the foot of the glass again"; exit 1; fi
+if grep -q 'width \* 0.0522' "$SRC/Views/ChatView.swift"; then
+  echo "FAIL: the field's rest is a share of the width again, so it rides highest sideways"; exit 1; fi
+echo "the coach's field sits at the foot of the glass"

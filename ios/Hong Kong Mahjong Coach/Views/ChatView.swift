@@ -290,8 +290,12 @@ struct ChatView: View {
         .padding(.top, width * 0.0696)
         /* far enough up to clear the keyboard, counting the room there already is
            below the panel -- adding the whole keyboard on top of that left the field
-           stranded halfway up the screen */
-        .padding(.bottom, max(width * 0.0522, covered - floor))
+           stranded halfway up the screen.
+           The resting figure is a flat ten points. Taken as a share of the measure it
+           was a share of the WIDTH, so the long way round -- where there is least height
+           to give away -- it opened to better than forty and pushed the field furthest
+           from the foot exactly where it had least room to spare. */
+        .padding(.bottom, max(10, covered - floor))
         .onReceive(promptTick) { _ in if state.thread.isEmpty { prompt += 1 } }
         /* The screen does not move for the keyboard, so the panel makes the room: the
            field rises to sit on top of it and the thread above gets what is left,

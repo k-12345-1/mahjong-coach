@@ -105,6 +105,14 @@ struct RootView: View {
                         .frame(width: full.width, height: full.height)
                         .dynamicTypeSize(...MG.largestAtTable)
                 } else {
+                    /* The coach sits on the indicator; a page of words is centred.
+                       Nothing at the foot: the reader is already laid out inside the
+                       safe area, so the indicator's depth is out of this height before
+                       we see it, and a margin here only adds it a second time -- the
+                       same double count `near` was made to undo for the bar. What the
+                       field keeps clear of the glass is the ten points it holds itself,
+                       and under that the indicator's own ground. */
+                    let foot: CGFloat = screen == .chat ? 0 : max(edge.top, edge.bottom)
                     ZStack(alignment: .topTrailing) {
                         switch screen {
                         case .home, .play: EmptyView()
@@ -117,10 +125,20 @@ struct RootView: View {
                        the middle of the glass. The margins the island and the indicator
                        ask for are not the same depth, and a page centred between them sat
                        low on the screen by half the difference; the deeper of the two,
-                       taken at both ends, clears them both and centres as well. */
-                    .frame(width: wide, height: full.height - 2 * max(edge.top, edge.bottom))
+                       taken at both ends, clears them both and centres as well.
+
+                       The coach is not a page of words, though: it is a thread with a
+                       field under it, and a field belongs at the foot of the glass. Given
+                       the deeper margin at the bottom too, it stood a good inch clear of
+                       the screen with nothing beneath it, which reads as the screen having
+                       been cut off short. It keeps what the indicator actually asks for
+                       and no more; above, the margin stays as it is, because the bar in
+                       the corner is still up there. */
+                    .frame(width: wide,
+                           height: full.height - max(edge.top, edge.bottom) - foot)
                     /// the top and foot keep the writing margin; the sides do not
-                    .padding(.vertical, max(edge.top, edge.bottom))
+                    .padding(.top, max(edge.top, edge.bottom))
+                    .padding(.bottom, foot)
                     /* Across the middle of the glass. A page of words is narrower than
                        the window by the margin the corner bar stands on, and the stack
                        around it hangs its children on the top trailing corner -- so the

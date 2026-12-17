@@ -230,6 +230,13 @@ struct LearnView: View {
                 /* Six sideways, not twelve: with the air at twelve the tallest lesson
                    came out a point over the glass and the whole page shifted under a
                    finger. Six leaves eleven points in hand. */
+                /* A tap anywhere on an answered lesson goes on, as it does on the
+                   page. Held here rather than on the task's own block, so the whole
+                   lesson answers to it and not only the few points the tiles stand in.
+                   The tiles are buttons and keep their own taps, so a finger aimed at
+                   one never carries the lesson on under it. */
+                .contentShape(Rectangle())
+                .onTapGesture { if state.solved { state.on() } }
                 .padding(.vertical, corner(width) + (screen.width > screen.height ? 6 : 30))
                 /* Sideways the bar in the corner stands over the head of the lesson,
                    and a page centred between the two edges reads as sitting high
@@ -376,7 +383,8 @@ struct LearnView: View {
         }
 
         if let task = lesson.task {
-            TaskView(task: task, state: $state, tile: schoolTile, width: inner)
+            TaskView(task: task, state: $state, tile: schoolTile, width: inner,
+                     wide: screen.width > screen.height)
                 .rises(3)
                 /* the last tile has landed, so the question joins it */
                 .opacity(lesson.intro && told < 3 ? 0 : 1)
@@ -384,9 +392,9 @@ struct LearnView: View {
                 .folded(open)
         }
 
-        /* No button to go on. The page says it plainly: there is no Check -- the answer
-           is read the moment enough tiles have been tapped -- and nothing telling you to
-           tap either. The arrow in the white bar is there for anyone who looks for one. */
+        /* No button to go on. There is no Check -- the answer is read the moment enough
+           tiles have been tapped -- and an answered lesson says so and says to tap, with
+           the arrow in the white bar there for anyone who looks for one. */
     }
 
     /* The end of the school, as the page has it: the hand you can now read -- three runs,
@@ -684,10 +692,13 @@ struct TaskView: View {
     @Binding var state: LearnState
     let tile: CGFloat
     let width: CGFloat
+    /// the long way round, where a lesson fills the glass and has nothing to spare
+    let wide: Bool
 
     var body: some View {
         VStack(alignment: .center, spacing: 0) {
-            Text(task.prompt)
+            if !state.solved {
+                Text(task.prompt)
                 .font(MG.mono(15.5))
                 .tracking(1.125)
                 .textCase(.uppercase)
@@ -695,9 +706,10 @@ struct TaskView: View {
                 /* Upright the question takes two lines, and the stack centres the block
                    while the lines inside it ranged left -- so a short second line hung
                    off to one side under a centred title and a centred row of tiles. */
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.bottom, 13)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 13)
+            }
 
             switch task {
             case .order(_, let row, let answer, let note):
@@ -852,16 +864,41 @@ struct TaskView: View {
         feedback(ok: note, bad: wrong)
     }
 
+    /* What a right answer gets. Five of the tasks said so in their own note and the
+       rest said nothing at all -- the learner got an explanation with no word that
+       they had got it, and nothing to say the school goes on. The word is the view's
+       now, so every task gives it, and the notes keep only what they teach.
+       The question above is spent once it is answered, so it steps aside and the
+       answer takes its place: the lesson stays the height it was, which sideways is
+       the whole of what there is. */
     @ViewBuilder private func feedback(ok: String, bad: String) -> some View {
-        if state.solved && !ok.isEmpty {
-            Text(ok)
-                .webType(MG.display(21), lineHeight: 30.2, over: MG.uiDisplay(21))
-                .foregroundStyle(Lacquer.gold)
-                .fixedSize(horizontal: false, vertical: true)
+        if state.solved {
+            VStack(spacing: wide ? 7 : 10) {
+                /* Sideways the two small lines go on one, because the glass has room
+                   for the lesson and nothing over. */
+                Text(wide ? "Correct · Tap to continue" : "Correct")
+                    .eyebrow(size: 13, tracking: 0.16)
+                    .foregroundStyle(Lacquer.gold)
+                    .multilineTextAlignment(.center)
+                if !ok.isEmpty {
+                    Text(ok)
+                        .webType(MG.display(21), lineHeight: 30.2, over: MG.uiDisplay(21))
+                        .foregroundStyle(Lacquer.gold)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if !wide {
+                    Text("Tap to continue").eyebrow(size: 12, tracking: 0.14)
+                        .foregroundStyle(Lacquer.ask)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityHint("Tap to continue.")
         } else if state.wrong && !bad.isEmpty {
             Text(bad)
                 .webType(MG.display(21), lineHeight: 30.2, over: MG.uiDisplay(21))
                 .foregroundStyle(Lacquer.warm)
+                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

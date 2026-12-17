@@ -117,8 +117,16 @@ struct TableView: View {
                     if table.coach {
                         coachLine(width: card, floor: coachH, centred: true)
                             .padding(.top, gapUp)
-                        /// the way on is not offered while the table is still counting itself out
-                        actionBar(width: card, tight: true).padding(.top, gapDown)
+                        /* The row takes the writing measure, not the card's. The card is
+                           cut to four hundred and twenty so the coach's sentence reads at
+                           a proper width, and the status was handed the same, held to one
+                           line and allowed to shrink to seven tenths: at that size some
+                           forty-six characters fit, sixty-six at the floor, and the long
+                           narration -- a discard, a draw, the turn, the round and the wall
+                           -- runs to better than eighty. It was cut off with half the
+                           glass standing empty either side of it.
+                           the way on is not offered while the table is still counting out */
+                        actionBar(width: measure, tight: true).padding(.top, gapDown)
                             .opacity(curtain == nil ? 1 : 0.25)
                             .disabled(curtain != nil)
                     } else {

@@ -267,3 +267,17 @@ if grep -q 'padding(.top, screen.width > screen.height ? 28' "$SRC/Views/LearnVi
 if ! grep -q 'screen.width > screen.height ? 6 : 30' "$SRC/Views/LearnView.swift"; then
   echo "FAIL: the sideways air is not the figure the lessons were measured to fit"; exit 1; fi
 echo "a lesson held sideways comes to rest on the glass"
+
+# Sideways the narration was handed the coach card's measure -- four hundred and twenty
+# points -- held to one line and allowed to shrink to seven tenths. Some forty-six
+# characters fit at that width, sixty-six at the floor, and the long sentence runs to
+# better than eighty: it was cut off with half the glass empty either side of it.
+if ! grep -q 'actionBar(width: measure, tight: true)' "$SRC/Views/TableView.swift"; then
+  echo "FAIL: the sideways narration is back inside the card and will be cut off"; exit 1; fi
+# A right answer is told so by the view, so every task gives it. Five of the notes used
+# to say it themselves and the rest said nothing at all.
+if ! grep -q 'Correct · Tap to continue' "$SRC/Views/LearnView.swift"; then
+  echo "FAIL: a right answer is not told so"; exit 1; fi
+if grep -q 'Tap to continue' "$SRC/Content/Lessons.swift"; then
+  echo "FAIL: a note says the way on itself, so the lesson says it twice"; exit 1; fi
+echo "the narration is whole and a right answer is told so"

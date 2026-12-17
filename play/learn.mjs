@@ -85,7 +85,7 @@ const LESSONS = [
       row: SORT_HAND,
       bins: KINDS,
       answer: SORT_HAND.map(kindOf),
-      note: 'You got it! Tap to continue.',
+      note: '',
       wrong: '萬 marks a character, circles are dots, sticks are bamboo. 中 發 and the blank are the dragons, 東 南 西 北 the winds.',
     },
   },
@@ -99,7 +99,7 @@ const LESSONS = [
       row: ['characters-4', 'characters-9', 'characters-1', 'characters-7', 'characters-3',
             'characters-6', 'characters-2', 'characters-8', 'characters-5'],
       answer: [2, 6, 4, 0, 8, 5, 3, 7, 1],
-      note: 'You got it! Tap to continue.',
+      note: '',
     },
   },
   {
@@ -111,7 +111,7 @@ const LESSONS = [
       prompt: 'Tap the dots in order, one to nine.',
       row: ['dots-6', 'dots-2', 'dots-9', 'dots-4', 'dots-7', 'dots-1', 'dots-5', 'dots-3', 'dots-8'],
       answer: [5, 1, 7, 3, 6, 0, 4, 8, 2],
-      note: 'You got it! Tap to continue.',
+      note: '',
     },
   },
   {
@@ -123,7 +123,7 @@ const LESSONS = [
       prompt: 'Tap the bamboo in order, one to nine.',
       row: ['bamboo-3', 'bamboo-8', 'bamboo-1', 'bamboo-5', 'bamboo-9', 'bamboo-2', 'bamboo-7', 'bamboo-4', 'bamboo-6'],
       answer: [2, 5, 0, 7, 3, 8, 6, 1, 4],
-      note: 'You got it! Tap to continue.',
+      note: '',
     },
   },
   {
@@ -191,7 +191,7 @@ const LESSONS = [
       prompt: 'This hand is one pair short. Tap the two tiles that make it.',
       row: ['bamboo-1', 'green-dragon', 'dots-4', 'green-dragon', 'characters-5'],
       wrong: 'A pair is two of the identical tile, not two of a kind.',
-      note: 'Correct. Two green dragons is a pair. Tap to continue.',
+      note: 'Two green dragons is a pair.',
     },
   },
   {
@@ -412,11 +412,16 @@ function control(t) {
 }
 
 /* The tiles you are working with and whatever the lesson has just said back. There is no
-   Check: the answer is read the moment you have tapped enough tiles. Nor is there
-   anything telling you to tap -- once a lesson is answered a tap anywhere goes on, and
-   the white bar carries the arrow for anyone who looks for one. */
+   Check: the answer is read the moment you have tapped enough tiles.
+   A right answer is told so. Five of the tasks said it in their own note and the rest
+   said nothing, so the learner got an explanation with no word that they had got it;
+   the word belongs here, where every task gets it, and the note keeps only what it
+   teaches. The way on is said too -- a tap anywhere has always gone on, and the white
+   bar has always carried the arrow, but neither of them said so. */
 const playHTML = t => control(t)
-  + (said ? '<p class="learn-note' + (done ? ' right' : '') + '">' + esc(said) + '</p>' : '');
+  + (done ? '<p class="learn-got">Correct</p>' : '')
+  + (said ? '<p class="learn-note' + (done ? ' right' : '') + '">' + esc(said) + '</p>' : '')
+  + (done ? '<p class="learn-on">Tap to continue</p>' : '');
 
 /* The whole lesson, which is drawn once. Everything in it arrives -- which is why
    answering must not come through here: see repaint. */

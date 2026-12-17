@@ -3,6 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 SRC="Hong Kong Mahjong Coach"   # the source folder, named once
+WEB=..                          # the web app, one up from ios/, for app-and-page parity
 out=$(mktemp -d)
 swiftc -O -o "$out/checks" \
   "$SRC/Engine/Tiles.swift" \
@@ -298,3 +299,26 @@ if grep -q 'if tall { return fillRow(9, gap: 3' "$SRC/Views/LearnView.swift"; th
 if ! grep -q 'min(fitTile(14, gap: 2, plate: false), (measure - 8 - 13 \* 2) / 14)' "$SRC/Views/LearnView.swift"; then
   echo "FAIL: sideways no longer takes the figure the tall lessons were measured to fit"; exit 1; fi
 echo "one size upright, set by nine across, and sideways nothing moved"
+
+# Sitting down, breaking the wall and taking a turn are about things that HAPPEN, and
+# prose is the wrong instrument for a sequence. All three are played out on a felt, a
+# beat at a time, in the app and on the page alike -- and the paragraphs they replaced
+# must be gone, or the lesson says everything twice.
+for KIND in seating wall turn; do
+  if ! grep -q "stage: .$KIND," "$SRC/Content/Lessons.swift"; then
+    echo "FAIL: the $KIND lesson is not played out in the app"; exit 1; fi
+  if ! grep -q "felt: '$KIND'," "$WEB/play/learn.mjs"; then
+    echo "FAIL: the $KIND lesson is not played out on the page"; exit 1; fi
+done
+# A phrase the old paragraph had and the beat that replaced it does not, so this
+# catches the prose coming back without tripping over the felt's own wording.
+if grep -q "until everyone holds twelve" "$SRC/Content/Lessons.swift" \
+  || grep -q "until everyone holds twelve" "$WEB/play/learn.mjs"; then
+  echo "FAIL: the wall's old paragraphs are still read under the felt that replaced them"
+  exit 1; fi
+# Sideways the glass is four hundred points tall: the square goes beside its line, not
+# over it, or the question and its answers are pushed off the bottom.
+if ! grep -q 'AnyLayout(wide ? AnyLayout(HStackLayout' "$SRC/Views/SchoolStage.swift"; then
+  echo "FAIL: sideways the felt is back above its line and the question is off the glass"
+  exit 1; fi
+echo "three lessons are played out, in the app and on the page"

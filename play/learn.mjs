@@ -196,11 +196,7 @@ const LESSONS = [
   },
   {
     title: 'Sitting down',
-    intro: true,
-    wide: true,
-    steps: true,
-    say: 'Everyone rolls, and the highest takes East. The others take South, West and North counterclockwise, and play runs the same way.\nEast deals the tiles and throws the first one, then South, then West, then North, and round again. East keeps the seat by winning the hand.\nThe round is named after a wind too \u2014 the first one is East\u2019s. Your own seat\u2019s wind is worth having: a pung of it scores a faan, and so does a pung of the wind the round is named for.',
-    row: ['east', 'south', 'west', 'north'],
+    felt: 'seating',
     task: {
       kind: 'choice',
       prompt: 'You are sitting South. Who plays immediately after you?',
@@ -212,9 +208,7 @@ const LESSONS = [
   },
   {
     title: 'Breaking the wall',
-    intro: true,
-    steps: true,
-    say: 'Each player builds a wall, two tiles high and eighteen long. The four are pushed together into a square.\nEast rolls. Counting round from East as one, that many seats along is the wall to open. Count the same number of stacks in from that wall\u2019s right-hand end: that is the break.\nDealing starts at the break and goes round in twos, until everyone holds twelve. East then takes two more and the others one each \u2014 so East begins with fourteen tiles and everyone else with thirteen.\nThe tiles just past the break are the dead wall. Replacements come from there.',
+    felt: 'wall',
     task: {
       kind: 'choice',
       prompt: 'East rolls a 7. Counting counterclockwise with East as one, whose wall is opened?',
@@ -226,9 +220,7 @@ const LESSONS = [
   },
   {
     title: 'Taking a turn',
-    intro: true,
-    steps: true,
-    say: 'A turn is two things: take a tile, then put one down.\nTake it from the wall, or claim the tile just discarded if it finishes a set. Then discard one from your hand, face up in the middle.\nA chow can only be claimed by the player whose turn is next. A pung, a kong or a win can be claimed by anyone at the table.\nIf two people want the same tile, a win beats a pung or a kong, and those beat a chow.',
+    felt: 'turn',
     task: {
       kind: 'choice',
       prompt: 'You are West. North discards the exact tile you need for a chow. May you take it?',
@@ -287,6 +279,129 @@ let root, step = 0, picked = [], placed = {}, held = -1, done = false, said = ''
 let landed = -1;   /* the tile just put in a bin -- the only one that gets dealt again */
 let report = () => {};
 let clock = [];
+
+/* Three lessons of the school are about things that HAPPEN -- who sits where and which
+   way play runs, how the wall is built and opened, what a turn consists of. They were
+   three and four paragraphs each, and prose is the wrong instrument for a sequence: the
+   reader has to build the picture themselves, in order, from a standing start. So they
+   are played out instead, a beat at a time on a small felt, with one line under each.
+   The app does the same thing with the same beats, in SwiftUI. */
+const FELT = {
+  seating: {
+    beats: [
+      ['Everyone rolls. The highest takes East.', 2200],
+      ['South, West and North follow counterclockwise.', 2600],
+      ['East deals and throws the first tile.', 2000],
+      ['Then play runs the same way round.', 3000],
+      ['East keeps the seat by winning the hand.', 2400],
+      ['A pung of your seat’s wind scores a faan — so does the round’s.', 3200],
+    ],
+    /* the seat the counting is on, beat by beat: -1 is nobody, 4 is all of them */
+    lit: [0, 0, 0, 'round', 0, -1],
+  },
+  wall: {
+    beats: [
+      ['Each player builds a wall, two tiles high and eighteen long.', 2800],
+      ['The four are pushed together into a square.', 2200],
+      ['East rolls a seven.', 2000],
+      ['Counting round from East as one, the seventh seat is West.', 3200],
+      ['Seven stacks in from that wall’s right-hand end: the break.', 2800],
+      ['Dealing starts there and goes round in twos, to twelve each.', 2800],
+      ['East takes two more, the others one — fourteen and thirteen.', 3000],
+      ['The tiles just past the break are the dead wall.', 2600],
+    ],
+    lit: [-1, -1, -1, 'count', -1, -1, -1, -1],
+  },
+  turn: {
+    beats: [
+      ['A turn is two things: take a tile, then put one down.', 2600],
+      ['Take it from the wall…', 2000],
+      ['…or claim the tile just discarded, if it finishes a set.', 2800],
+      ['Then discard one from your hand, face up in the middle.', 2800],
+      ['A chow can only be claimed by the player whose turn is next.', 3000],
+      ['A pung, a kong or a win can be claimed by anyone.', 2800],
+      ['A win beats a pung or a kong, and those beat a chow.', 3000],
+    ],
+    lit: [0, 0, 0, 0, 1, 4, -1],
+  },
+};
+
+/// the four seat characters, as the compass on the real table carries them
+const SEAT_MARKS = ['東', '南', '西', '北'];
+
+/* The felt is a drawing, not the table from Play: it knows nothing of a hand or a wall,
+   because what it has to show is the shape of the thing and not a position. Seats are
+   bars, tiles are small rounded rectangles, and the winds are drawn upright -- all four
+   of them, which the real table does not do, because this is read by one person from
+   one side and a lesson about which seat follows which cannot afford three of its four
+   names to be upside down. */
+const feltHTML = kind =>
+  '<div class="felt-stage" data-felt="' + kind + '" data-beat="0" data-lit="-1"'
+  + ' role="img" aria-label="' + esc(FELT[kind].beats.map(b => b[0]).join(' ')) + '">'
+  + '<div class="felt-board">'
+  + [0, 1, 2, 3].map(p => '<i class="felt-bar p' + p + '"></i>').join('')
+  + [0, 1, 2, 3].map(p => '<b class="felt-wind p' + p + '">' + SEAT_MARKS[p] + '</b>').join('')
+  + (kind === 'wall'
+      ? [0, 1, 2, 3].map(p => '<span class="felt-hand p' + p + '">'
+          + '<i></i><i></i><i></i><i></i><i></i><i></i><i class="extra"></i></span>').join('')
+        + '<i class="felt-break"></i><i class="felt-dead"></i>'
+        + '<b class="felt-deadcap">DEAD WALL</b>'
+      : '')
+  + (kind === 'turn'
+      ? '<i class="felt-wallbar"></i><i class="felt-drawn"></i><i class="felt-disc"></i>'
+        + '<div class="felt-order"><b>WIN</b><b>PUNG · KONG</b><b>CHOW</b></div>'
+      : '')
+  + (kind === 'seating' ? '<i class="felt-thrown"></i><i class="felt-ring"></i>' : '')
+  + (kind === 'seating' || kind === 'wall'
+      ? '<span class="felt-dice"><i class="d3"></i><i class="d5"></i></span>' : '')
+  + '</div>'
+  + '<div class="felt-side"><p class="felt-say"></p><div class="felt-dots">'
+  + FELT[kind].beats.map(() => '<i></i>').join('') + '</div></div>'
+  + '</div>';
+
+/* The beats, and the one thing inside a beat that moves on its own: the finger going
+   round. Seating runs it for ever while that beat holds, because play does go round for
+   ever; the wall runs it once, one seat a count, and stops on the seventh, because that
+   is a thing you do once and the answer is where it stops. */
+function runFelt(el) {
+  if (!el) return;
+  const kind = el.dataset.felt, spec = FELT[kind];
+  const say = el.querySelector('.felt-say');
+  const dots = [...el.querySelectorAll('.felt-dots i')];
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let inner = null;
+
+  const show = i => {
+    el.dataset.beat = i;
+    say.textContent = spec.beats[i][0];
+    dots.forEach((d, j) => d.classList.toggle('on', j === i));
+    clearInterval(inner); inner = null;
+    const mode = spec.lit[i];
+    if (still || typeof mode !== 'string') { el.dataset.lit = mode == null ? -1 : mode; return; }
+    let n = 0;
+    el.dataset.lit = 0;
+    inner = setInterval(() => {
+      n += 1;
+      /* seating goes round and round; the wall counts to seven and stops on it */
+      if (mode === 'count' && n > 6) { clearInterval(inner); inner = null; return; }
+      el.dataset.lit = n % 4;
+    }, mode === 'count' ? 340 : 520);
+  };
+
+  if (still) { show(spec.beats.length - 1); return; }
+  let i = 0;
+  show(0);
+  const tick = () => {
+    i += 1;
+    if (i >= spec.beats.length) { clearInterval(inner); return; }
+    show(i);
+    clock.push(setTimeout(tick, spec.beats[i][1]));
+  };
+  clock.push(setTimeout(tick, spec.beats[0][1]));
+  /* tapping the felt plays it again; the lesson's own tap carries you on once the
+     question is answered, so this one claims only the felt itself */
+  el.addEventListener('click', e => { e.stopPropagation(); runFelt(el); });
+}
 
 const stageHTML = st =>
   '<div class="stage">'
@@ -492,6 +607,9 @@ function paint() {
         : '<div class="learn-say' + (l.wide ? ' wide' : '') + '">' + body(l.say) + '</div>') : '')
     /* Tiles the page is about, shown as a row of their own rather than set into the
        sentences, where they broke the line wherever they happened to fall. */
+    /* A lesson played out on the felt rather than read: the beats carry what the
+       paragraphs used to, and the question underneath is unchanged. */
+    + (l.felt ? feltHTML(l.felt) : '')
     + (l.row ? namedHTML(l.row) : '')
     + (l.cards ? cardsHTML(l.cards) : '');
   root.innerHTML =
@@ -505,6 +623,7 @@ function paint() {
     + '</div></div>';
   if (playing) runStage();
   else if (intro) runIntro();
+  if (l.felt && !playing) runFelt(root.querySelector('.felt-stage'));
 }
 
 /* Answering redraws only the tiles and the note, and drops `fresh` so they stop being

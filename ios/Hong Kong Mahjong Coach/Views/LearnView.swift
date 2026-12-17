@@ -345,6 +345,15 @@ struct LearnView: View {
             .rises(1)
         }
 
+        /* A lesson played out on the felt rather than read: the beats carry what the
+           paragraphs used to, and the question underneath is unchanged. */
+        if let stage = lesson.stage {
+            SchoolStage(kind: stage, width: inner, wide: screen.width > screen.height)
+                .padding(.bottom, screen.width > screen.height ? 10 : 18)
+                .rises(1)
+                .id(state.step)
+        }
+
         /* .learn-named: the tiles the lesson is about, each with its name under it --
            a wind tile does not say which seat it is unless you can read the character. */
         if !lesson.row.isEmpty {

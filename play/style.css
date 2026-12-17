@@ -1407,3 +1407,220 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
   transform-origin:top left;border-radius:11.5% / 8.8%;
   filter:drop-shadow(0 10px 16px #1d0201b0);
 }
+
+/* ── The felt three lessons are played out on ────────────────────────────────
+   Sitting down, breaking the wall and taking a turn are about things that
+   HAPPEN, and prose is the wrong instrument for a sequence: the reader has to
+   assemble the picture themselves, in order, from nothing. Those three are
+   played out a beat at a time instead, with one line beside each. The app
+   draws the same beats in SwiftUI; this is the same drawing in CSS.
+   Everything is a fraction of --fs, the side of the square, so the whole thing
+   scales as one piece. */
+.felt-stage{
+  --fs:min(300px,74vw,34vh);
+  display:flex;align-items:center;justify-content:center;gap:clamp(18px,3vw,30px);
+  flex-wrap:wrap;margin:.2em auto 1.1em;cursor:pointer;
+}
+.felt-board{
+  position:relative;flex:0 0 auto;width:var(--fs);height:var(--fs);
+  border-radius:calc(var(--fs)*.035);
+  background:#10382b url("tile-art/table.webp") center/cover;
+  box-shadow:inset 0 0 0 calc(var(--fs)*.018) #00000059, 0 2px 10px #3a040240;
+}
+/* The table image is a wooden brown, and at anything less than this the square read
+   as a table seen through green glass rather than as felt. The green underneath is
+   what the drawing stands on; the image is only grain. */
+.felt-board::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;
+  background:#10382bdb;
+}
+.felt-board>*{position:absolute;z-index:1;left:50%;top:50%}
+
+/* A seat's tiles, drawn as one bar lying along its own edge. */
+.felt-bar{
+  --len:calc(var(--fs)*.42);--thick:calc(var(--fs)*.046);--out:calc(var(--fs)*.385);
+  width:var(--len);height:var(--thick);border-radius:calc(var(--thick)*.28);
+  background:#f0e8d480;
+  transform:translate(-50%,-50%) rotate(var(--turn)) translateY(var(--out));
+  transition:background .3s ease,transform .6s cubic-bezier(.2,.75,.2,1),opacity .4s ease;
+}
+.felt-bar.p0{--turn:0deg}
+.felt-bar.p1{--turn:-90deg}
+.felt-bar.p2{--turn:-180deg}
+.felt-bar.p3{--turn:-270deg}
+
+/* Upright, all four of them, which is NOT what the compass on the real table does --
+   there each wind faces its own seat, because four people are sitting round it. This
+   is a diagram, read by one person from one side, and a lesson whose question is which
+   seat follows which cannot afford three of its four names to be upside down. */
+.felt-wind{
+  font:400 calc(var(--fs)*.082)/1 var(--han-font,"Songti SC",serif);
+  color:#f3dcc0;transform:translate(-50%,-50%) translate(var(--wx),var(--wy));
+  transition:color .3s ease,opacity .4s ease;
+}
+.felt-wind.p0{--wx:0;--wy:calc(var(--fs)*.295)}
+.felt-wind.p1{--wx:calc(var(--fs)*.295);--wy:0}
+.felt-wind.p2{--wx:0;--wy:calc(var(--fs)*-.295)}
+.felt-wind.p3{--wx:calc(var(--fs)*-.295);--wy:0}
+
+/* The seat the counting is on. 4 lights the whole table, which is what "anyone may
+   claim it" looks like. */
+.felt-stage[data-lit="0"] .felt-wind.p0,.felt-stage[data-lit="1"] .felt-wind.p1,
+.felt-stage[data-lit="2"] .felt-wind.p2,.felt-stage[data-lit="3"] .felt-wind.p3,
+.felt-stage[data-lit="4"] .felt-wind{color:#f9d782}
+.felt-stage[data-lit="0"] .felt-bar.p0,.felt-stage[data-lit="1"] .felt-bar.p1,
+.felt-stage[data-lit="2"] .felt-bar.p2,.felt-stage[data-lit="3"] .felt-bar.p3,
+.felt-stage[data-lit="4"] .felt-bar{background:#f9d782d9}
+
+/* Sitting down: the seats arrive one after another, the first tile is thrown, and the
+   way round is drawn only while it is being said. */
+.felt-stage[data-felt="seating"][data-beat="0"] .felt-bar:not(.p0),
+.felt-stage[data-felt="seating"][data-beat="0"] .felt-wind:not(.p0){opacity:0}
+.felt-dice{
+  display:flex;gap:calc(var(--fs)*.03);transform:translate(-50%,-50%);
+  opacity:0;transition:opacity .4s ease;
+}
+.felt-dice i{
+  width:calc(var(--fs)*.085);height:calc(var(--fs)*.085);border-radius:calc(var(--fs)*.017);
+  background:#fffaf0;box-shadow:0 1px 2px #00000066;
+  background-image:radial-gradient(circle,#aa1a14 24%,transparent 25%);
+  background-size:33.3% 33.3%;background-repeat:no-repeat;
+}
+.felt-dice .d3{background-position:17% 17%,50% 50%,83% 83%}
+.felt-dice .d5{background-position:17% 17%,83% 17%,50% 50%,17% 83%,83% 83%}
+.felt-dice .d3{background-image:radial-gradient(circle,#aa1a14 24%,transparent 25%),
+  radial-gradient(circle,#aa1a14 24%,transparent 25%),
+  radial-gradient(circle,#aa1a14 24%,transparent 25%)}
+.felt-dice .d5{background-image:radial-gradient(circle,#aa1a14 24%,transparent 25%),
+  radial-gradient(circle,#aa1a14 24%,transparent 25%),
+  radial-gradient(circle,#aa1a14 24%,transparent 25%),
+  radial-gradient(circle,#aa1a14 24%,transparent 25%),
+  radial-gradient(circle,#aa1a14 24%,transparent 25%)}
+.felt-stage[data-felt="seating"][data-beat="0"] .felt-dice,
+.felt-stage[data-felt="wall"][data-beat="2"] .felt-dice,
+.felt-stage[data-felt="wall"][data-beat="3"] .felt-dice{opacity:1}
+
+.felt-thrown,.felt-drawn,.felt-disc{
+  width:calc(var(--fs)*.075);height:calc(var(--fs)*.098);
+  border-radius:calc(var(--fs)*.017);background:#f0e8d4;box-shadow:0 1px 2px #00000059;
+  opacity:0;transition:opacity .4s ease,transform .6s cubic-bezier(.2,.75,.2,1);
+  transform:translate(-50%,-50%) translateY(calc(var(--fs)*.385));
+}
+.felt-stage[data-felt="seating"][data-beat="2"] .felt-thrown,
+.felt-stage[data-felt="seating"][data-beat="3"] .felt-thrown{
+  opacity:1;transform:translate(-50%,-50%) translateY(calc(var(--fs)*.10));
+}
+.felt-ring{
+  width:calc(var(--fs)*.44);height:calc(var(--fs)*.44);border-radius:50%;
+  border:calc(var(--fs)*.011) solid #f9d7826b;border-right-color:transparent;
+  opacity:0;transition:opacity .35s ease,transform .42s ease;
+  transform:translate(-50%,-50%) rotate(var(--spin,0deg));
+}
+.felt-stage[data-felt="seating"][data-beat="3"] .felt-ring{opacity:1}
+.felt-stage[data-lit="0"] .felt-ring{--spin:135deg}
+.felt-stage[data-lit="1"] .felt-ring{--spin:45deg}
+.felt-stage[data-lit="2"] .felt-ring{--spin:-45deg}
+.felt-stage[data-lit="3"] .felt-ring{--spin:-135deg}
+
+/* Breaking the wall. Each wall is as long as the square is wide, so the four of them
+   close at the corners -- cut shorter they stood as four loose planks with daylight at
+   every corner, which is the one thing a wall is not. */
+.felt-stage[data-felt="wall"] .felt-bar{
+  --thick:calc(var(--fs)*.055);--out:calc(var(--fs)*.345);
+  --len:calc(var(--out)*2 + var(--thick));background:#f0e8d49e;
+}
+.felt-stage[data-felt="wall"][data-beat="0"] .felt-bar{--out:calc(var(--fs)*.425)}
+.felt-break,.felt-dead{
+  transform:translate(-50%,-50%) translate(calc(var(--fs)*.10),calc(var(--fs)*-.345));
+  width:calc(var(--fs)*.022);height:calc(var(--fs)*.082);background:#10382b;
+  opacity:0;transition:opacity .4s ease;
+}
+.felt-dead{
+  width:calc(var(--fs)*.20);height:calc(var(--fs)*.055);background:#aa1a14d9;
+  transform:translate(-50%,-50%) translate(calc(var(--fs)*.21),calc(var(--fs)*-.345));
+}
+.felt-stage[data-felt="wall"] .felt-board>.felt-break{z-index:2}
+.felt-stage[data-felt="wall"]:is([data-beat="4"],[data-beat="5"],[data-beat="6"],[data-beat="7"]) .felt-break{opacity:1}
+.felt-stage[data-felt="wall"][data-beat="7"] .felt-dead{opacity:1}
+.felt-deadcap{
+  font:500 calc(var(--fs)*.038)/1 var(--mono-font);letter-spacing:.16em;color:#f9d782;
+  transform:translate(-50%,-50%) translateY(calc(var(--fs)*-.20));
+  opacity:0;transition:opacity .4s ease;
+}
+.felt-stage[data-felt="wall"][data-beat="7"] .felt-deadcap{opacity:1}
+/* The hands, dealt from the break: each seat's tiles arrive inside its own wall, and
+   East ends with one more than the rest. */
+.felt-hand{
+  display:flex;gap:calc(var(--fs)*.008);
+  transform:translate(-50%,-50%) rotate(var(--turn)) translateY(calc(var(--fs)*.230));
+  opacity:0;transition:opacity .5s ease,transform .5s cubic-bezier(.2,.75,.2,1);
+}
+.felt-hand.p0{--turn:0deg}
+.felt-hand.p1{--turn:-90deg}
+.felt-hand.p2{--turn:-180deg}
+.felt-hand.p3{--turn:-270deg}
+.felt-hand i{
+  width:calc(var(--fs)*.040);height:calc(var(--fs)*.052);
+  border-radius:calc(var(--fs)*.009);background:#f0e8d4;box-shadow:0 1px 1px #00000059;
+}
+.felt-hand i.extra{display:none}
+.felt-stage[data-felt="wall"]:is([data-beat="5"],[data-beat="6"],[data-beat="7"]) .felt-hand{opacity:1}
+.felt-stage[data-felt="wall"]:is([data-beat="6"],[data-beat="7"]) .felt-hand.p0 i.extra{display:block}
+
+/* Taking a turn: a tile comes off the wall and into your hand, a tile goes out of your
+   hand into the middle, and then who may take it. */
+.felt-wallbar{
+  width:calc(var(--fs)*.5);height:calc(var(--fs)*.035);border-radius:calc(var(--fs)*.01);
+  background:#f0e8d457;transform:translate(-50%,-50%) translateY(calc(var(--fs)*-.30));
+}
+.felt-stage[data-felt="turn"] .felt-drawn{
+  transform:translate(-50%,-50%) translateY(calc(var(--fs)*-.30));
+}
+.felt-stage[data-felt="turn"]:not([data-beat="0"]) .felt-drawn{opacity:1}
+.felt-stage[data-felt="turn"]:not([data-beat="0"]):not([data-beat="1"]) .felt-drawn{
+  transform:translate(-50%,-50%) translateY(calc(var(--fs)*.311));
+}
+.felt-stage[data-felt="turn"] .felt-disc{
+  transform:translate(-50%,-50%) translateY(calc(var(--fs)*.311));
+}
+.felt-stage[data-felt="turn"]:is([data-beat="3"],[data-beat="4"],[data-beat="5"]) .felt-disc{
+  opacity:1;transform:translate(-50%,-50%);
+}
+.felt-stage[data-felt="turn"]:is([data-beat="4"],[data-beat="5"]) .felt-disc{
+  outline:1.5px dashed #f9d782;outline-offset:3px;
+}
+.felt-order{
+  display:flex;flex-direction:column;gap:3px;text-align:center;
+  padding:calc(var(--fs)*.027) calc(var(--fs)*.047);border-radius:8px;
+  background:#09221a;border:1px solid #f9d78266;box-shadow:0 2px 10px #00000080;
+  transform:translate(-50%,-50%);opacity:0;transition:opacity .4s ease;z-index:3;
+}
+.felt-order b{
+  font:500 calc(var(--fs)*.042)/1.1 var(--mono-font);letter-spacing:.18em;color:#f9d782;
+}
+.felt-order b:nth-child(2){color:#f9d782b8}
+.felt-order b:nth-child(3){color:#f9d78280}
+.felt-stage[data-felt="turn"][data-beat="6"] .felt-order{opacity:1}
+
+/* The line that goes with the beat, and where you are in the sequence. Dots rather
+   than a bar: there are six or eight beats, not a duration. */
+.felt-side{flex:1 1 15rem;max-width:22rem;min-width:11rem;text-align:left}
+.felt-say{
+  margin:0;color:var(--say,#fff3e4);
+  font:clamp(15px,2vh,19px)/1.45 var(--display-font,serif);
+  min-height:4.4em;
+}
+.felt-dots{display:flex;gap:5px;margin-top:.9em}
+.felt-dots i{width:5px;height:5px;border-radius:50%;background:#ffffff21;transition:background .3s ease}
+.felt-dots i.on{background:#f9d782}
+@media(max-width:620px){
+  .felt-stage{--fs:min(300px,80vw,38vh);flex-direction:column;gap:14px}
+  /* Stacked, the column is the main axis, so the fifteen-rem basis that gives the
+     line its width beside the felt became fifteen rems of empty height under it. */
+  .felt-side{flex:0 0 auto;text-align:center;max-width:26rem}
+  .felt-dots{justify-content:center}
+  .felt-say{min-height:3.2em}
+}
+@media(prefers-reduced-motion:reduce){
+  .felt-bar,.felt-wind,.felt-hand,.felt-drawn,.felt-disc,.felt-thrown,.felt-ring{transition:none}
+}

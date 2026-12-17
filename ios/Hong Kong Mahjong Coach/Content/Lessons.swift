@@ -54,6 +54,12 @@ struct Lesson {
     var intro: Bool = false
     var cards: [LessonCard] = []
     var row: [String] = []
+    /* A lesson that is played out on the felt instead of read. Three of them are about
+       a sequence of events -- who sits where and which way it goes, how the wall is
+       built and opened, what a turn consists of -- and a sequence is a poor fit for
+       prose: the reader has to assemble the picture themselves, in order, from
+       nothing. These say it a beat at a time with a line under each. */
+    var stage: StageKind?
     /// the opening tour, which shows the whole set before anything is asked
     var tour: [LessonCard] = []
     var task: LessonTask?
@@ -176,9 +182,8 @@ enum Lessons {
         ),
         Lesson(
             title: "Sitting down",
-            say: "Everyone rolls, and the highest takes East. The others take South, West and North counterclockwise, and play runs the same way.\nEast deals the tiles and throws the first one, then South, then West, then North, and round again. East keeps the seat by winning the hand.\nThe round is named after a wind too — the first one is East’s. Your own seat’s wind is worth having: a pung of it scores a faan, and so does a pung of the wind the round is named for.",
-            steps: true,
-            row: ["east", "south", "west", "north"],
+            say: "",
+            stage: .seating,
             task: .choice(prompt: "You are sitting South. Who plays immediately after you?",
                           options: ["East", "West", "North"], answer: 1,
                           note: "Play runs East, South, West, North and round again, so after South comes West — the player on your right.",
@@ -186,8 +191,8 @@ enum Lessons {
         ),
         Lesson(
             title: "Breaking the wall",
-            say: "Each player builds a wall, two tiles high and eighteen long. The four are pushed together into a square.\nEast rolls. Counting round from East as one, that many seats along is the wall to open. Count the same number of stacks in from that wall’s right-hand end: that is the break.\nDealing starts at the break and goes round in twos, until everyone holds twelve. East then takes two more and the others one each — so East begins with fourteen tiles and everyone else with thirteen.\nThe tiles just past the break are the dead wall. Replacements come from there.",
-            steps: true,
+            say: "",
+            stage: .wall,
             task: .choice(prompt: "East rolls a 7. Counting counterclockwise with East as one, whose wall is opened?",
                           options: ["East", "South", "West", "North"], answer: 2,
                           note: "East 1, South 2, West 3, North 4, East 5, South 6, West 7 — the seventh seat is West.",
@@ -195,8 +200,8 @@ enum Lessons {
         ),
         Lesson(
             title: "Taking a turn",
-            say: "A turn is two things: take a tile, then put one down.\nTake it from the wall, or claim the tile just discarded if it finishes a set. Then discard one from your hand, face up in the middle.\nA chow can only be claimed by the player whose turn is next. A pung, a kong or a win can be claimed by anyone at the table.\nIf two people want the same tile, a win beats a pung or a kong, and those beat a chow.",
-            steps: true,
+            say: "",
+            stage: .turn,
             task: .choice(prompt: "You are West. North discards the exact tile you need for a chow. May you take it?",
                           options: ["Yes — a chow can be claimed from anyone",
                                     "No — only East may chow that tile",

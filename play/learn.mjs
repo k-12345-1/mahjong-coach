@@ -141,28 +141,6 @@ const LESSONS = [
     },
   },
   {
-    title: 'Runs',
-    intro: true,
-    steps: true,
-    say: 'A run \u2014 a chow, or shung \u2014 is three tiles in a row in one suit. You can build one quietly in your hand and show it only when the hand is over.\nOr you can claim one. If the player on your left discards the tile you need, say so: the run goes down in front of you, face up, there and then.\nOnly that player\u2019s discard will do. You cannot reach across the table for a run, or cut in ahead of somebody else\u2019s turn. The one exception is the tile that wins the hand \u2014 that you may take from anyone.',
-    /* Which runs are worth starting, shown rather than explained: the gap in the middle of
-       a suit can be filled from either side, the one at the end from one side only. */
-    cards: [
-      { cap: 'Open at both ends', tiles: ['dots-4', 'dots-5'],
-        note: 'A 3 or a 6 finishes it.' },
-      { cap: 'Closed at the end', tiles: ['dots-8', 'dots-9'],
-        note: 'Only a 7 will do.' },
-    ],
-    task: {
-      kind: 'choice',
-      prompt: 'You hold the 8 and 9 of dots. Which tile finishes the run?',
-      options: ['The 7 of dots', 'The 10 of dots', 'The 7 of bamboo'],
-      answer: 0,
-      note: 'Only a 7, because a suit stops at 9. A run at either end can be filled from one side alone, which is what makes 1-2-3 and 7-8-9 harder to put together than the runs in the middle.',
-      wrong: 'A run is three in a row in one suit, and the numbers stop at 9.',
-    },
-  },
-  {
     title: 'Pung',
     wide: true,
     intro: true,
@@ -301,20 +279,6 @@ const LESSONS = [
       answer: 1,
       note: 'All pungs pays 3, which clears the usual minimum on its own. Four chows pays only 1, which is why a plain hand often cannot be declared at all.',
       wrong: 'Look back: the shapes that cover the whole hand pay more than the single sets.',
-    },
-  },
-  {
-    title: 'Who pays',
-    intro: true,
-    steps: true,
-    say: 'Faan turn into points by doubling. One faan is 2 points, two is 4, three is 8, four is 16. After that it slows: five is 24, eight is 64, and ten is the ceiling.\nThen it matters how you finished.\nWon on someone else\u2019s discard: that player pays double, and the other two pay once.\nWon on a tile you drew yourself: all three pay double.',
-    task: {
-      kind: 'choice',
-      prompt: 'You complete your hand on a tile you drew yourself. Who pays you?',
-      options: ['Only the player who discarded last', 'All three, at double', 'All three, at the plain value'],
-      answer: 1,
-      note: 'That is why a self-draw is worth far more than the one extra faan it scores -- the whole table pays, and pays double.',
-      wrong: 'Nobody discarded the winning tile, so think about who is left to pay.',
     },
   },
 ];

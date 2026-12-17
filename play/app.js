@@ -9,12 +9,16 @@ const motion = (target, frames, options) => {
   if (!reduce.matches && target) window.Motion?.animate(target, frames, options);
 };
 /* Each screen is a page of its own, so the address bar carries something worth sharing:
-   /play, /learn-to-play, /mahjong-gpt. They are one shell served at three paths rather
+   /play, /learn-to-play, /ask. They are one shell served at three paths rather
    than three copies of it -- the build writes the other two beside this one with a <base>
    pointing back here, so the stylesheet, the modules and the tile art are fetched once.
    The old #instructions and #gpt links still land where they used to. */
-const PATHS = {play:'play', 'learn-to-play':'instructions', 'mahjong-gpt':'gpt',
-               instructions:'instructions', gpt:'gpt'};
+/* The coach answers at /ask, which is what the menu and the nav have linked to since the
+   path was renamed; the table below still knew it only by its old name, so the key fell
+   through and every ASK THE COACH link opened the table instead. The old names are kept
+   so a saved /mahjong-gpt address and the older #gpt links still land where they did. */
+const PATHS = {play:'play', 'learn-to-play':'instructions', ask:'gpt',
+               'mahjong-gpt':'gpt', instructions:'instructions', gpt:'gpt'};
 function route() {
   const key = location.hash.slice(1)
     || location.pathname.replace(/\/[^/]*\.html$/,'/').replace(/\/$/,'').split('/').pop();

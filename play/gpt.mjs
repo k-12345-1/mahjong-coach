@@ -118,7 +118,7 @@ const BOOK = [
   { on: ['wind', 'winds', 'east wind'], say: [
     'Four winds, East South West North:\n[[east south west north]]\nTwo of them pay you: the round wind, and your own seat wind. A pung of either is a faan. Everyone else’s winds are worth nothing, which makes them safe early discards.',
     'The winds move. Your seat wind changes as the deal passes, and the round wind advances once the deal has been all the way round -- East round, then South. A wind that was dead last hand can be worth a faan this one, so check before you throw it.',
-    'Three wind pungs with the fourth as the pair is small winds, 10 faan:\n[[east east east]] [[south south south]] [[west west west]] [[north north]]\nAll four as pungs is great winds, the limit at 13.',
+    'Three wind pungs with the fourth as the pair is small winds, 6 faan:\n[[east east east]] [[south south south]] [[west west west]] [[north north]]\nAll four as pungs is great winds, the limit at 13.',
   ] },
   { on: ['flower', 'season', 'bonus tile', 'flowers'], say: [
     'Flowers and seasons are bonus tiles, eight in all:\n[[flower-1 season-1]]\nDraw one and it is set aside at once and you draw a replacement, so it never sits in your hand. The one matching your seat is worth a faan.',
@@ -195,7 +195,7 @@ const BOOK = [
          'special hands', 'arhats', 'blessing'], say: [
     'The special hands, with what they pay: all honours 10, small winds -- three wind pungs and the fourth as the pair -- 10, thirteen orphans 13, big winds 15, nine gates 15, and eighteen arhats, four kongs and a pair, 18. Blessing of heaven and blessing of earth are 10 each.',
     'Nine gates is the prettiest of them: 1-1-1-2-3-4-5-6-7-8-9-9-9 in one suit, concealed, waiting on any tile of that suit at all.\n[[dots-1 dots-1 dots-1 dots-2 dots-3 dots-4 dots-5 dots-6 dots-7 dots-8 dots-9 dots-9 dots-9]]\nYou will probably never hold it. Chase a special hand only from a start that is already most of the way there -- it is worth nothing until it is finished.',
-    'The two blessings are luck rather than skill: blessing of heaven is East completing the hand on the very first draw, before anybody has discarded, and blessing of earth is another seat winning on East\u2019s opening discard. Ten faan each, and neither is something you can play for.',
+    'The two blessings are luck rather than skill: blessing of heaven is East completing the hand on the very first draw, before anybody has discarded, and blessing of earth is another seat winning on East\u2019s opening discard. The limit each, 13 faan, and neither is something you can play for.',
   ] },
   { on: ['how to play', 'how do you play', 'how do i start', 'start a game', 'start the game',
          'play', 'game', 'rules', 'rule', 'basics', 'start', 'begin', 'turn', 'turns',
@@ -280,7 +280,9 @@ export function scoreShown(drawn) {
      reach the table's minimum on its shape alone, or fall short of it however it was won.
      Where it falls short, saying the number without saying that is half an answer -- the
      hand cannot be declared at all on a table with a minimum. */
-  const BONUS = ['concealed', 'self-draw', 'no flowers', 'own flower', 'a full set', 'a plain hand'];
+  const BONUS = ['concealed', 'self-draw', 'no flowers', 'own flower', 'a full set',
+               'a chicken hand', 'last tile', 'after a kong', 'double kong',
+               'robbing the kong', 'seven robbing one'];
   const shape = read.had.some(tag => !BONUS.includes(tag));
   return read.faan + ' faan: ' + listOf(parts) + '.'
     + (read.faan < 3

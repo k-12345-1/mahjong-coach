@@ -20,9 +20,10 @@ const check = (name, got, want) => {
   n++;
 };
 
-/* "Great Three Dragons + Half Flush = 11", paid at the ten-faan limit. */
+/* "Great Three Dragons + Half Flush = 11", which the thirteen-faan limit pays in full.
+   It was held at ten while the limit was ten. */
 check('great three dragons in one suit',
-  score([...pung(31), ...pung(32), ...pung(33), 22, 22]), 10);
+  score([...pung(31), ...pung(32), ...pung(33), 22, 22]), 11);
 
 /* "Small Three Dragons + Half Flush = 8" */
 check('small three dragons in one suit',
@@ -37,9 +38,10 @@ check('all chows, concealed, self-drawn',
 check('full flush and all pungs',
   score([...pung(0), ...pung(3), ...pung(6), 8, 8], { exposed: [pung(5)] }), 10);
 
-/* Four concealed pungs replaces both all pungs and concealed: 8, plus the flush. */
+/* Four concealed pungs replaces both all pungs and concealed: 10, plus the flush's 7,
+   which comes to more than any hand may pay and is held at the limit. */
 check('four concealed pungs in one suit',
-  score([...pung(0), ...pung(3), ...pung(5), ...pung(7), 1, 1], { exposed: [] }), 10);
+  score([...pung(0), ...pung(3), ...pung(5), ...pung(7), 1, 1], { exposed: [] }), 13);
 
 /* A pung of East held by East counts twice: seat wind and round wind. */
 check('east holding a pung of east',
@@ -54,20 +56,24 @@ check('south holding a pung of south in the south round',
   score([...pung(28), ...chow(0), ...chow(9), 4, 4], { seatWind: 1, roundWind: 1, bonuses: [36] }), 2);
 check('east holding a pung of east in the south round',
   score([...pung(27), ...chow(0), ...chow(9), 4, 4], { roundWind: 1 }), 1);
-/* Neither seat nor round wind now, so the hand falls back to a plain hand's 1. */
+/* Neither seat nor round wind now, so there is nothing in the hand at all: a chicken
+   hand, which is named in the reading and pays nothing. It paid 1 while a hand with
+   nothing in it was still called a plain hand and given a faan for turning up. */
 check('south holding a pung of east in the south round',
-  score([...pung(27), ...chow(0), ...chow(9), 4, 4], { seatWind: 1, roundWind: 1, bonuses: [36] }), 1);
+  score([...pung(27), ...chow(0), ...chow(9), 4, 4], { seatWind: 1, roundWind: 1, bonuses: [36] }), 0);
 
 /* Mixed terminals contains all pungs, so all pungs is not counted again. */
-/* The honour set is North, which East scores nothing for, so the 4 stands alone. */
+/* The honour set is North, which East scores nothing for, so the 1 stands alone. The list
+   gives mixed orphans a single faan; it was scored at 4 here, which is the figure for the
+   pure version that has no honours in it. */
 check('mixed terminals',
-  score([...pung(0), ...pung(8), ...pung(30), 9, 9], { exposed: [pung(26)] }), 4);
+  score([...pung(0), ...pung(8), ...pung(30), 9, 9], { exposed: [pung(26)] }), 1);
 check('mixed terminals with a dragon pung on top',
-  score([...pung(0), ...pung(8), ...pung(31), 9, 9], { exposed: [pung(26)] }), 5);
+  score([...pung(0), ...pung(8), ...pung(31), 9, 9], { exposed: [pung(26)] }), 2);
 
-/* Thirteen orphans stands alone, paid at the limit. */
+/* Thirteen orphans stands alone, paid at the limit, which is thirteen. */
 check('thirteen orphans',
-  score([0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33, 0], { exposed: [] }), 10);
+  score([0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33, 0], { exposed: [] }), 13);
 
 /* Flowers: a full set is scored instead of the seat flower inside it. */
 const chows = [...chow(0), ...chow(3), ...chow(9), 6, 6];
@@ -147,6 +153,66 @@ n++;
   assert.equal(scoreShown(null), null);
   n++;
 }
+
+/* ---- the hands the table gained, kept in step with the app's own checks ---- */
+
+/* Seven pairs makes no sets, so the partition returns nothing for it and every shape
+   measured off the sets passes it by: it has to be counted off the tiles. */
+check('seven pairs',
+  faanFor({ concealed: [0, 0, 3, 3, 10, 10, 17, 17, 22, 22, 27, 27, 31, 31],
+            exposed: [], bonuses: [], seatWind: 0, won: true, selfDraw: false }),
+  4 + 1 + 1);   // and 1 each for concealed and no flowers
+
+/* 1112345678999 in one suit with a tile of that suit over it: a limit of its own, counted
+   alone rather than as the full flush and the rest that it contains. */
+const gates = faanFor({ concealed: [18, 18, 18, 19, 20, 21, 22, 23, 24, 25, 26, 26, 26, 22],
+                        exposed: [], bonuses: [], seatWind: 0, won: true, selfDraw: false });
+assert.deepStrictEqual(gates.had, ['nine gates'], 'the nine gates is counted alone');
+assert.strictEqual(gates.faan, 13, 'and pays the limit');
+n += 2;
+
+/* All eight bonus tiles is a limit, and it replaces the two full sets inside it. */
+const eight = faanFor({ concealed: [...pung(0), ...chow(3), ...chow(9), ...chow(18), 8, 8].slice(0, 14),
+                        exposed: [], bonuses: [34, 35, 36, 37, 38, 39, 40, 41],
+                        seatWind: 0, won: true, selfDraw: false });
+assert.ok(eight.had.includes('eight immortals'), 'all eight bonus tiles is counted');
+assert.ok(!eight.had.includes('a full set'), 'and the full sets inside it are not counted again');
+assert.strictEqual(eight.faan, 13, 'and it pays the limit');
+n += 3;
+
+/* A chicken hand is named, so the reading says why it is worth nothing, and pays nothing.
+   Three runs and a pung, opened, in three suits, with a flower that is not this seat's. */
+const chicken = faanFor({ concealed: [8, 8],
+                          exposed: [chow(1), chow(12), chow(23), pung(16)],
+                          bonuses: [35], seatWind: 0, won: true, selfDraw: false });
+assert.ok(chicken.had.includes('a chicken hand'), 'a hand with nothing in it is named');
+assert.strictEqual(chicken.faan, 0, 'and pays nothing at all');
+n += 2;
+
+/* The faan that is not in the tiles but in how the hand ended. The same hand is scored
+   several ways, so what each flag is worth is read off the difference. */
+const ending = (finish, selfDraw = true) => faanFor({
+  concealed: [8, 8], exposed: [chow(1), chow(3), chow(12), chow(23)],
+  bonuses: [35], seatWind: 0, won: true, selfDraw, finish });
+const plainly = ending([]).faan;
+assert.strictEqual(plainly, 2, 'all chows and a self-draw, ending plainly: 2');
+assert.strictEqual(ending(['lastTile']).faan, plainly + 1, 'the last tile in play pays 1 more');
+assert.strictEqual(ending(['afterKong']).faan, plainly + 1, "a kong's replacement pays 1 more");
+assert.strictEqual(ending(['afterTwoKongs']).faan, plainly + 8, 'a second kong running pays 8');
+assert.strictEqual(ending(['afterKong', 'afterTwoKongs']).faan, plainly + 8,
+  'and pays instead of the first kong, not as well as it');
+assert.strictEqual(ending(['robbedKong']).faan, plainly + 1, 'robbing a kong pays 1 more');
+assert.strictEqual(ending(['robbedFlower']).faan, plainly + 5, 'the eighth bonus tile pays 5 more');
+n += 7;
+
+/* The two that are over before the hand starts are limits, and counted alone. */
+const heaven = ending(['heavenly']);
+assert.deepStrictEqual(heaven.had, ['heavenly hand'], 'a heavenly hand is counted alone');
+assert.strictEqual(heaven.faan, 13, 'and pays the limit');
+const earth = ending(['earthly'], false);
+assert.deepStrictEqual(earth.had, ['earthly hand'], 'an earthly hand is counted alone');
+assert.strictEqual(earth.faan, 13, 'and pays the limit');
+n += 4;
 
 console.log(n + ' checks passed');
 /* practice.mjs is a page module and leaves the loop alive; the checks are done. */

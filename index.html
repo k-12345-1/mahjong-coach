@@ -6,7 +6,7 @@
 document.head.querySelectorAll('link[rel~="icon"]').forEach(function(o){if(o!==l)o.remove();});
 document.head.appendChild(l);
 var a=document.createElement("link");a.rel="apple-touch-icon";a.href=l.href;document.head.appendChild(a);})();</script>
-<title>Mahjong Coach</title>
+<title>Hong Kong Mahjong Coach</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&display=swap">
@@ -64,12 +64,23 @@ body{color:var(--chalk);font-family:var(--mono);font-size:13.5px;line-height:1.6
 .dragon-stage{position:absolute;inset:0;width:100%;height:100%;z-index:3;border:0;
   background:transparent;pointer-events:none}
 @media (prefers-reduced-motion:reduce){.dragon-stage{display:none}}
+/* The stack centres on its own widest line, which is MAHJONG. Without this the two
+   short lines ranged left against it: COACH was given a centred row of its own but the
+   Hong Kong mark was not, so it sat out at the left shoulder of the name instead of
+   over the middle of it, the way the app sets it. */
 .hero-stage{position:relative;font-family:var(--display);font-weight:400;color:#fff;
-  text-transform:uppercase;line-height:.98;letter-spacing:-.045em;
+  text-transform:uppercase;line-height:.98;letter-spacing:-.045em;text-align:center;
   --dfs:min(24.25vw,43vh);font-size:var(--dfs)}
 .hero-line{display:block;position:relative;white-space:nowrap}
 .hero-row-b{position:relative;text-align:center}
 .hero-line.b{position:relative;display:inline-block}
+/* The mark the game's own header carries, set over the name so the page is labelled the
+   way the app is. It stands in the stack rather than hanging above it, so what the hero
+   centres is the whole name. Its letters are <i> like the rest, which is what puts the
+   line in the dragon's mask -- the creature passes behind it too, not across it. */
+.hero-line.e{display:block;font-family:var(--mono);font-size:calc(var(--dfs)*.115);
+  line-height:1.4;letter-spacing:.15em;color:#ffded0;margin-bottom:calc(var(--dfs)*.085)}
+.hero-line.e .word{clip-path:inset(-50% -.5em -14px);text-shadow:0 5px 8px rgba(32,2,0,.42)}
 /* each letter rises out of a clipped word box, 45ms apart */
 /* The clip is what hides the letters until they rise into the line. Its bottom used
    to sit exactly on the box, which cut the word's own shadow off in a straight line
@@ -141,6 +152,7 @@ body{color:var(--chalk);font-family:var(--mono);font-size:13.5px;line-height:1.6
     aria-hidden="true" tabindex="-1" scrolling="no"></iframe>
   <div class="hero-centre">
     <div class="hero-stage">
+      <span class="hero-line e"><span class="word" id="wordE"></span></span>
       <span class="hero-line a"><span class="word" id="wordA">MAHJONG</span></span>
       <div class="hero-row-b">
         <span class="hero-line b"><span class="word" id="wordB">COACH</span></span>
@@ -162,15 +174,17 @@ var $ = function (s) { return document.querySelector(s); };
    it takes to land that pair's ink gap near .017em, where the untouched pairs sit. */
 var KERN = { MA: 0.063, AH: 0.058, HJ: 0.03 };
 var RISE_FROM = 0.15, RISE_STEP = 0.045, RISE_DUR = 0.9;
-function renderWord(id, text, offset) {
+function renderWord(id, text, offset, step) {
   var host = $(id);
   host.textContent = '';
+  /* The name rises letter by letter; a label over it goes up as one, which is step 0. */
+  if (step === undefined) step = RISE_STEP;
   text.split('').forEach(function (ch, i) {
     var el = document.createElement('i');
     el.textContent = ch;
     var k = i && KERN[text[i - 1] + ch];
     if (k) el.style.marginLeft = k + 'em';
-    el.style.animationDelay = (RISE_FROM + (offset + i) * RISE_STEP).toFixed(3) + 's';
+    el.style.animationDelay = (RISE_FROM + (offset + i) * step).toFixed(3) + 's';
     host.appendChild(el);
   });
 }
@@ -196,6 +210,9 @@ function setMenu(open) {
 
 /* ---- boot ---- */
 function boot() {
+  /* Hard spaces: every letter is its own inline-block, and an ordinary space between
+     two of them collapses to nothing. */
+  renderWord('#wordE', '\u9999\u6E2F\u00A0\u00B7\u00A0HONG\u00A0KONG', 0, 0);
   renderWord('#wordA', 'MAHJONG', 0);
   renderWord('#wordB', 'COACH', 7);
   /* The dragon waits for the title: one source of truth for when that is, so changing

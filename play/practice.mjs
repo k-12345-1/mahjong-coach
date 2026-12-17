@@ -143,7 +143,7 @@ function reset(){
   /* The coach is the player's switch, not the level's and not the hand's: it used to be
      set here from the difficulty, which turned it off again at every new deal for anyone
      playing above beginner who had just turned it on. */
-  choice=-1;offer=null;claimNotice='';callWord='';
+  choice=-1;offer=null;claimNotice='';callWord='';kongRun=0;kongSeat=-1;
   draw(dealer);
   if(dealer===0)sortPlayer();else hands[0].sort((a,b)=>a-b);
   newTileIndex=-1;lastDiscard=null;
@@ -161,9 +161,13 @@ function sortPlayer(){
    to going out -- which is the honest way to rank four hands when only one of them is
    finished. The round wind is East, as it is on the first round of a sitting. */
 /* The faan table follows the modern Hong Kong "new chapter" list: every pattern below
-   is scored at the value that list gives it, a hand is capped at the ten-faan limit,
-   and the patterns that contain other patterns are counted once, not twice. */
-const LIMIT=10;
+   is scored at the value that list gives it, a hand is capped at the limit, and the
+   patterns that contain other patterns are counted once, not twice.
+
+   The limit is thirteen. It was ten, which is the older ceiling and the one the doubling
+   table stops at; the list the table follows runs its own limit hands at thirteen, and a
+   hand capped at ten could not tell a limit hand from all honours. */
+const LIMIT=13;
 /* One reading of a closed hand as four sets and a pair, pungs preferred over chows so
    that a hand which can be read as all pungs is. Null when the tiles do not make a
    hand, which is how every pattern that needs complete sets stays out of the count. */
@@ -178,7 +182,12 @@ function partition(c,needPair){
 const ORPHANS=[0,8,9,17,18,26,27,28,29,30,31,32,33];
 /* The count itself takes no part of the table with it: everything it needs is in the
    hand it is given, which is what makes it checkable on its own. */
-export function faanFor({concealed:held,exposed,bonuses:flowers,seatWind,roundWind=0,won,selfDraw}){
+/* `finish` is how the hand ended: the faan that is not in the tiles at all but in which
+   draw the winning tile came off, whether anything was left in the wall, and whose throw
+   it was. The table knows those and the tiles cannot show them, so they are handed in.
+   An empty list is a hand that finished the ordinary way. */
+export function faanFor({concealed:held,exposed,bonuses:flowers,seatWind,roundWind=0,won,selfDraw,finish=[]}){
+  const ended=k=>finish.indexOf(k)>=0;
   const concealed=held.filter(t=>t<34);
   const tiles=[...concealed,...exposed.flat()].filter(t=>t<34);
   const counts=Array(34).fill(0);
@@ -193,10 +202,36 @@ export function faanFor({concealed:held,exposed,bonuses:flowers,seatWind,roundWi
   const add=(tag,why,n,at)=>{faan+=n;had.push(tag);wins.push({why,faan:n,at:at||[]});};
   const done=()=>({faan:Math.min(faan,LIMIT),had,wins});
 
+  /* Won before the hand had properly begun. Both are limits of their own and both are
+     counted alone, as the list has them. */
+  if(won&&ended('heavenly')){
+    add('heavenly hand','The dealer went out on the tiles dealt',13,everything);
+    return done();
+  }
+  if(won&&ended('earthly')){
+    add('earthly hand',"Out on the dealer's first throw",13,everything);
+    return done();
+  }
+
   /* Thirteen orphans is its own hand and its own limit: nothing else is counted on it. */
   if(won&&tiles.length===14&&ORPHANS.every(t=>counts[t]>=1)&&tiles.every(t=>ORPHANS.indexOf(t)>=0)){
     add('thirteen orphans','The thirteen orphans',13,everything);
     return done();
+  }
+
+  /* The nine gates: 1112345678999 in one suit, concealed, with any one tile of that suit
+     over it, so every one of the nine waits finishes the hand. It is a full flush and
+     more besides, and the list scores it as a limit of its own. */
+  if(won&&!exposed.length&&tiles.length===14&&!tiles.some(t=>t>=27)){
+    const su=[...new Set(tiles.map(t=>Math.floor(t/9)))];
+    if(su.length===1){
+      const want=[3,1,1,1,1,1,1,1,3];
+      const have=want.map((_,i)=>counts[su[0]*9+i]);
+      if(have.every((h,i)=>h>=want[i])&&have.reduce((a,h,i)=>a+h-want[i],0)===1){
+        add('nine gates','The nine gates',13,everything);
+        return done();
+      }
+    }
   }
 
   const kindOf=m=>m.every(t=>t===m[0])?(m.length>=4?'kong':'pung'):'chow';
@@ -234,16 +269,22 @@ export function faanFor({concealed:held,exposed,bonuses:flowers,seatWind,roundWi
     if(counts[prevailing]>=3)add('round wind','Pung of the round wind',1,where(prevailing));
   }
 
+  /* Seven pairs makes no sets, so the partition above returns nothing for it and every
+     shape measured off `sets` passes it by. It is counted off the tiles themselves. The
+     flush below still reads it, which is right: seven pairs in one suit is both. */
+  if(won&&!exposed.length&&tiles.length===14&&counts.filter(n=>n===2).length===7)
+    add('seven pairs','Seven pairs',4,everything);
+
   const suits=[0,1,2].filter(su=>tiles.some(t=>t<27&&Math.floor(t/9)===su));
   const honours=tiles.some(t=>t>=27);
   const terminals=tiles.length&&tiles.every(t=>t>=27||t%9===0||t%9===8);
   if(!suits.length&&tiles.length)add('all honours','Honours all the way through',10,everything);
   else if(terminals&&allPungs&&!honours)add('pure terminals','Ones and nines, nothing else',10,everything);
-  else if(terminals&&allPungs)add('mixed terminals','Ones, nines and honours only',4,everything);
+  else if(terminals&&allPungs)add('mixed terminals','Ones, nines and honours only',1,everything);
   else{
     if(suits.length===1&&!honours)add('full flush','One suit and nothing else',7,everything);
     else if(suits.length===1)add('half flush','One suit plus honours',3,everything);
-    if(allPungs&&!exposed.length)add('all concealed pungs','Four pungs, not one of them opened',8,everything);
+    if(allPungs&&!exposed.length)add('all concealed pungs','Four pungs, not one of them opened',10,everything);
     else if(allPungs)add('all pungs','Every set a pung',3,everything);
   }
 
@@ -252,35 +293,71 @@ export function faanFor({concealed:held,exposed,bonuses:flowers,seatWind,roundWi
     if(!exposed.length&&had.indexOf('all concealed pungs')<0)
       add('concealed','Won without opening a set',1,[]);
     if(selfDraw)add('self-draw','Won on a tile drawn yourself',1,[]);
+    if(ended('lastTile'))add('last tile','Won on the last tile in play',1,[]);
+    /* The second kong in a row pays instead of the first, not as well as it. */
+    if(ended('afterTwoKongs'))add('double kong','Won on the replacement after a second kong',8,[]);
+    else if(ended('afterKong'))add('after a kong',"Won on the replacement a kong drew",1,[]);
+    if(ended('robbedKong'))add('robbing the kong','Won on a tile taken off a kong going down',1,[]);
+    if(ended('robbedFlower'))
+      add('seven robbing one','The eighth bonus tile, taken from the seat who drew it',5,[]);
     if(!flowers.length)add('no flowers','Finished with no flowers',1,[]);
     else{
       /* A full set of flowers is scored instead of, not as well as, the seat flower
          that sits inside it. */
+      /* All eight: the four flowers and the four seasons together, which the list scores
+         as a limit rather than as the two full sets it is made of. */
+      const eight=[34,35,36,37,38,39,40,41].every(t=>flowers.indexOf(t)>=0);
+      if(eight)add('eight immortals','All four flowers and all four seasons',13,
+                   whereAny([34,35,36,37,38,39,40,41]));
       const full=[];
-      for(const base of [34,38])if([0,1,2,3].every(i=>flowers.indexOf(base+i)>=0)){
+      for(const base of [34,38])if(!eight&&[0,1,2,3].every(i=>flowers.indexOf(base+i)>=0)){
         full.push(base);
         add('a full set','All four '+(base===34?'flowers':'seasons'),2,whereAny([base,base+1,base+2,base+3]));
       }
       for(const base of [34,38]){
-        if(full.indexOf(base)>=0)continue;
+        if(eight||full.indexOf(base)>=0)continue;
         const own=base+seatWind;
         if(flowers.indexOf(own)>=0)add('own flower','Your own '+label(faces[own]),1,where(own));
       }
     }
     if(allChows)add('all chows','Every set a run',1,everything);
-    if(!faan)add('a plain hand','A plain hand, four sets and a pair',1,everything);
+    /* A chicken hand is worth nothing, and saying so is the point: it is named so the
+       reading explains itself rather than coming back blank, but it pays no faan and so
+       cannot carry a hand over a table minimum. */
+    if(!faan)add('a chicken hand','A chicken hand, four sets and a pair',0,everything);
   }
   if(faan>LIMIT)had.push('over the limit');
   return done();
 }
 
+/* A kong takes its replacement off the end of the wall, and going out on that tile pays;
+   doing it twice running pays a great deal more. The run belongs to the seat that is on it
+   and ends the moment that seat throws. */
+let kongRun=0,kongSeat=-1;
+
+/* What the table knows about how a hand ended that the tiles cannot show. The two the game
+   has no move for -- robbing a kong being added to a pung, and robbing the eighth bonus
+   tile -- cannot be raised here: neither the added kong nor the flower claim is a thing a
+   seat can do at this table. The count scores them; nothing at the table produces them. */
+function finishState(p,selfDraw){
+  const f=[];
+  if(!wall.length)f.push('lastTile');
+  const thrown=rivers.reduce((a,r)=>a+r.length,0);
+  if(selfDraw&&p===dealer&&!thrown&&!melds[p].length)f.push('heavenly');
+  if(!selfDraw&&p!==dealer&&thrown===1&&!melds[p].length)f.push('earthly');
+  if(selfDraw&&p===kongSeat)f.push(kongRun>=2?'afterTwoKongs':'afterKong');
+  return f;
+}
+
 function grade(p,winner){
   const won=p===winner;
+  const drewIt=canSelfDraw&&seat===winner;
   const r=faanFor({concealed:hands[p],exposed:melds[p],bonuses:bonuses[p],
-    seatWind:windOf(p),roundWind:match.round,won,selfDraw:canSelfDraw&&seat===winner});
+    seatWind:windOf(p),roundWind:match.round,won,selfDraw:drewIt,
+    finish:won?finishState(p,drewIt):[]});
   const away=handDistance(hands[p].filter(t=>t<34),melds[p].length);
   return {p,won,name:p===0?'You':winds[windOf(p)],mark:windMarks[windOf(p)],faan:r.faan,away,wins:r.wins,
-    note:won?(r.had.join(', ')||'a plain hand'):(away<=0?'':away+' tile'+(away===1?'':'s')+' away'),
+    note:won?(r.had.join(', ')||'a chicken hand'):(away<=0?'':away+' tile'+(away===1?'':'s')+' away'),
     score:won?r.faan+' faan':(r.faan?r.faan+' faan held':'—')};
 }
 /* A finished shape is not always a win: away from a beginner table a hand has to be
@@ -290,7 +367,8 @@ function winsWith(p,tiles,selfDraw){
   const need=minFaan();
   if(!need)return true;
   return faanFor({concealed:tiles,exposed:melds[p],bonuses:bonuses[p],
-    seatWind:windOf(p),roundWind:match.round,won:true,selfDraw}).faan>=need;
+    seatWind:windOf(p),roundWind:match.round,won:true,selfDraw,
+    finish:finishState(p,selfDraw)}).faan>=need;
 }
 
 /* How long the tiles are pushed around between hands. */
@@ -537,7 +615,9 @@ function discard(p,i){
       text:note,
     });
   }
-  hand.splice(i,1);rivers[p].push(n);clack();
+  hand.splice(i,1);
+  if(p===kongSeat){kongRun=0;kongSeat=-1;}
+  rivers[p].push(n);clack();
   if(p===0)newTileIndex=-1;
   lastDiscard={p,n,index:rivers[p].length-1};
   claimNotice='';callWord='';
@@ -584,8 +664,13 @@ function resolveClaim(p,n,opt){
   meld();say(callOf(opt));
   claimNotice=who+' called '+callOf(opt)+' on '+label(faces[n])+'.';
   callWord=callOf(opt);callAt=Date.now();
-  if(opt.name==='Kong')takeTurn(player);
-  else playTurn(player,false);
+  if(opt.name==='Kong'){
+    kongRun=player===kongSeat?kongRun+1:1;kongSeat=player;
+    takeTurn(player);
+  }else{
+    kongRun=0;kongSeat=-1;
+    playTurn(player,false);
+  }
 }
 function claim(i){
   const {p,n,options}=offer;

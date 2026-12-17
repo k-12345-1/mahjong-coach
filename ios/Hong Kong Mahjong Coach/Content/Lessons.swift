@@ -233,14 +233,5 @@ enum Lessons {
                           note: "All pungs pays 3, which clears the usual minimum on its own. Four chows pays only 1, which is why a plain hand often cannot be declared at all.",
                           wrong: "Look back: the shapes that cover the whole hand pay more than the single sets.")
         ),
-        Lesson(
-            title: "Who pays",
-            say: "Faan turn into points by doubling. One faan is 2 points, two is 4, three is 8, four is 16. After that it slows: five is 24, eight is 64, and ten is the ceiling.\nThen it matters how you finished.\nWon on someone else’s discard: that player pays double, and the other two pay once.\nWon on a tile you drew yourself: all three pay double.",
-            steps: true,
-            task: .choice(prompt: "You complete your hand on a tile you drew yourself. Who pays you?",
-                          options: ["Only the player who discarded last", "All three, at double", "All three, at the plain value"], answer: 1,
-                          note: "That is why a self-draw is worth far more than the one extra faan it scores — the whole table pays, and pays double.",
-                          wrong: "Nobody discarded the winning tile, so think about who is left to pay.")
-        ),
     ]
 }

@@ -116,17 +116,48 @@ struct LearnView: View {
     /* Nothing has been told yet. Set at the end instead, a lesson's tiles were drawn
        once at full strength and then taken away again to be counted back in. */
     @State private var told = 0
-    /// --tile: min(clamp(28px, min(8vw,10vh), 92px), 9.6cqw, (100vw - 80) / 14)
-    private var taskTile: CGFloat {
-        let a = clampTo(28, min(0.08 * screen.width, 0.10 * screen.height), 92)
-        /* Fourteen across, which is what the page's (100vw - 80) / 14 is for -- written
-           here against the room a lesson actually has rather than the whole window, or
-           a mahjong hand breaks onto a second line. Thirteen gaps of three and the
-           plate's own five at each end come off the width before the share-out. */
-        let fourteen = (inner - 10 - 13 * 3) / 14
-        return max(16, min(a, 0.096 * inner, (screen.width - 80) / 14, fourteen))
+    /* What a row of tiles has to fit in. The lesson's frame is also what the scroll
+       clips at, so a row let out past it to use the writing margin was not wider -- it
+       was cut, at both ends, which took a tile off either side of every row in the
+       school. The margin is not room; it is the edge. */
+    private var measure: CGFloat { inner }
+
+    /// --tile: min(clamp(28px, min(10vw,10vh), 92px), 12cqw, what a row of n leaves)
+    private func fitTile(_ n: Int, gap: CGFloat, air: CGFloat = 0,
+                         plate: Bool = true) -> CGFloat {
+        /* The height term is what binds the long way round, where a lesson has four
+           hundred points to put a title, two rows of tiles and two questions in. Cut
+           from an eighth of the height to a tenth, the whole of chow, pung, kong,
+           flowers, mahjong and the sort stands on the glass without being scrolled. */
+        let a = clampTo(28, min(0.10 * screen.width, 0.10 * screen.height), 92)
+        let c = CGFloat(max(n, 1))
+        /* A plate keeps five points at either end. A bare row keeps three, which is not
+           margin but slack: solved to the width exactly, a row of fourteen came out the
+           same width as the box holding it, and the rounding of a single tile was enough
+           to drop the last one onto a second line. */
+        let ends: CGFloat = plate ? 10 : 6
+        return max(16, min(a, 0.12 * measure, (measure - ends - (c - 1) * gap - air) / c))
     }
-    private var inner: CGFloat { width - 16 }
+
+    /* One size for every tile in the school, not one per lesson. Cut lesson by lesson,
+       each page was as large as its own longest row allowed, so bamboo's nine stood half
+       as big again as chow's thirteen and the school changed size under you as you walked
+       through it. The figure is what fourteen across a phone leaves -- the longest row
+       anywhere here, which is mahjong's hand and the one you are dealt at the end -- so
+       every row in every lesson is the same size and every one of them is on one line.
+       Sideways it is the height that binds instead, as before, and nothing moves.
+
+       The row is solved to twenty points inside the box that holds it rather than to the
+       box itself: a row that comes out exactly as wide as what it is given does not fit
+       it, because the box hands a row a little less than it says it will, and the
+       fourteenth tile went onto a second line every time.
+       ponytail: the margin is measured off one run rather than read from the layout;
+       a GeometryReader around the row would solve it exactly if this ever drifts. */
+    private var schoolTile: CGFloat {
+        min(fitTile(14, gap: 3, plate: false), (measure - 20 - 13 * 3) / 14)
+    }
+
+    private var inner: CGFloat { width - 32 }
 
     /* Whether anything below the opening line is standing yet. An introduced lesson
        says its piece before it shows anything, and the stack is centred in the screen,
@@ -149,8 +180,12 @@ struct LearnView: View {
                     if state.finished {
                         finishCard
                     } else if state.step == 0 && !state.toured {
+                        /* The tour stands on exactly the width the lesson is given, and
+                           no more. Measured to the glass instead, it ran wider than the
+                           scroll it sits in, and the dragons and the flowers at either
+                           end of the bottom row were clipped by the edge. */
                         TourView(line: lesson.title, groups: lesson.tour,
-                                 width: inner, screen: screen) {
+                                 width: measure, screen: screen) {
                             state.toured = true
                         }
                     } else {
@@ -170,8 +205,22 @@ struct LearnView: View {
                 .task(id: state.step) { await tell() }
                 .frame(width: inner, alignment: .center)
                 .padding(.horizontal, 16)
-                .padding(.top, corner(width) + 30)
-                .padding(.bottom, 30)
+                /* The same air top and bottom. The top keeps the lesson clear of the bar
+                   in the corner, and the stack centres what it is given -- so taking that
+                   clearance off the top alone pushed every lesson half of it down the
+                   glass, off the middle it was meant to sit on. */
+                /* Sideways a lesson has four hundred points for a title, two rows of
+                   tiles and two questions, so the air top and bottom is cut to what
+                   keeps it off the corner bar -- otherwise chow, pung, kong, flowers
+                   and mahjong each ran past the foot of the glass and had to be
+                   scrolled to be finished. */
+                .padding(.vertical, corner(width) + (screen.width > screen.height ? 12 : 30))
+                /* Sideways the bar in the corner stands over the head of the lesson,
+                   and a page centred between the two edges reads as sitting high
+                   beneath it. Padding the top of a block its frame centres moves it
+                   down by half, so this is a nudge of fourteen, the long way round
+                   only -- upright the bar is far enough off not to crowd it. */
+                .padding(.top, screen.width > screen.height ? 28 : 0)
                 .frame(minHeight: geo.size.height, alignment: .center)
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -227,7 +276,9 @@ struct LearnView: View {
                 case .tiles(let faces):
                     /* One size, and only the one: a tile shown in the words is drawn at
                        the size of the tiles the lesson asks you to handle. */
-                    tileRow(faces, width: taskTile, plate: true, counted: lesson.intro)
+                    tileRow(faces, width: schoolTile, plate: true, counted: lesson.intro)
+                        /* Out to the lesson's full width: the stack keeps the writing
+                           margin for its words, and a row of tiles takes it back. */
                         .padding(.bottom, 10)
                         .folded(open)
                 }
@@ -239,14 +290,16 @@ struct LearnView: View {
         /* .learn-named: the tiles the lesson is about, each with its name under it --
            a wind tile does not say which seat it is unless you can read the character. */
         if !lesson.row.isEmpty {
-            FlowRow(spacing: max(8, 0.012 * screen.width)) {
+            /* Closed up from the page's eight: the daylight between tiles is room the
+               tiles themselves can have, and on a phone they want it. */
+            FlowRow(spacing: max(4, 0.007 * screen.width)) {
                 ForEach(Array(lesson.row.enumerated()), id: \.offset) { i, face in
                     /* A tile's name arrives with the tile, not before it: 170ms apart
                        when the suit is being introduced, 220ms otherwise. */
                     let out = told >= 2
-                    VStack(spacing: taskTile * 0.2) {
+                    VStack(spacing: schoolTile * 0.2) {
                         TileView(tile: Tiles.faces.firstIndex(of: face),
-                                 width: taskTile, shadow: 5)
+                                 width: schoolTile, shadow: 5)
                         Text(Tiles.label(face)).eyebrow(size: 12, tracking: 0.14)
                             .foregroundStyle(Lacquer.gold)
                     }
@@ -263,20 +316,29 @@ struct LearnView: View {
             .folded(open)
         }
 
-        /* .learn-cards: three rungs side by side, each named above and explained below. */
+        /* .learn-cards: the rungs, each named above and explained below. Sideways they
+           stand in a row as the page sets them. Upright a phone has not the width for
+           three of them: the notes came down to three or four words a line and ran to
+           eight lines deep, so one faan, three faan and seven faan go one under the
+           next, which is the order they are read in anyway. */
         if !lesson.cards.isEmpty {
-            HStack(alignment: .top, spacing: max(16, 0.034 * inner)) {
+            let stacked = screen.height > screen.width
+            AnyLayout(stacked ? AnyLayout(VStackLayout(alignment: .center, spacing: 20))
+                              : AnyLayout(HStackLayout(alignment: .top,
+                                                       spacing: max(16, 0.034 * inner)))) {
                 ForEach(Array(lesson.cards.enumerated()), id: \.offset) { _, card in
                     VStack(alignment: .center, spacing: 7) {
                         Text(card.cap).eyebrow(size: 12, tracking: 0.14)
                             .foregroundStyle(Lacquer.gold)
-                        tileRow(card.tiles, width: taskTile, plate: false)
+                        tileRow(card.tiles, width: schoolTile, plate: false)
                         if !card.note.isEmpty {
                             Text(card.note)
                                 .webType(MG.display(15), lineHeight: 21, over: MG.uiDisplay(15))
                                 .foregroundStyle(Lacquer.ask)
                                 .multilineTextAlignment(.center)
-                                .frame(maxWidth: 196)
+                                /* Stacked, a note has the whole measure to run along and
+                                   reads in two lines instead of eight. */
+                                .frame(maxWidth: stacked ? inner : 196)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -288,7 +350,7 @@ struct LearnView: View {
         }
 
         if let task = lesson.task {
-            TaskView(task: task, state: $state, tile: taskTile, width: inner)
+            TaskView(task: task, state: $state, tile: schoolTile, width: inner)
                 .rises(3)
                 /* the last tile has landed, so the question joins it */
                 .opacity(lesson.intro && told < 3 ? 0 : 1)
@@ -318,7 +380,7 @@ struct LearnView: View {
                  "dots-4", "dots-5", "dots-6",
                  "bamboo-7", "bamboo-8", "bamboo-9",
                  "red-dragon", "red-dragon", "red-dragon",
-                 "green-dragon", "green-dragon"], width: taskTile, plate: false)
+                 "green-dragon", "green-dragon"], width: schoolTile, plate: false)
             .padding(.bottom, 21)
             .rises(1)
 
@@ -475,22 +537,42 @@ struct TourView: View {
        assumed. The winds and the flowers are four tiles where a suit is three and those
        two stand side by side, so one gap came out wider than the other; each neighbour
        is placed off the middle one's own edge instead, which makes every gap the same. */
+    /// the air between one kind and the next once they have parked
+    private var air: CGFloat { 22 }
+
+    /// the three kinds of a row, in the order they stand: left, middle, right
+    private func line(_ i: Int) -> [Int] { i < 3 ? [0, 2, 1] : [3, 5, 4] }
+
     private var park: CGFloat {
         guard settled, groups.count == 6 else { return 0.56 }
-        let gap: CGFloat = 34
-        let fits = [[0, 1, 2], [3, 4, 5]].map { r -> CGFloat in
-            (width - 2 * gap) / max(2 * span(r[0]) + span(r[2]), 2 * span(r[1]) + span(r[2]))
+        let fits = [0, 3].map { i -> CGFloat in
+            (width - 2 * air) / line(i).reduce(0) { $0 + span($1) }
         }
         return min(0.95, fits.min() ?? 0.95)
     }
 
+    /* Where a kind comes to rest, measured so that the row it is in stands in the
+       middle of the stage. Each kind used to be placed off the middle one's edge by
+       its own width -- which is even while the three kinds are the same size, and the
+       bottom row is not: the winds and the flowers are four tiles where a suit is
+       three, so that row reached further to the right than to the left and the whole
+       set sat off centre. The row is laid out from its own left edge instead, and that
+       edge is put where the row's full width leaves the same air at either end. */
     private func dx(_ i: Int) -> CGFloat {
         guard groups.count == 6 else { return 0 }
-        let mid = i < 3 ? 2 : 5
-        if i == mid { return 0 }
-        guard settled else { return (i == 0 || i == 3 ? -1 : 1) * 0.31 * width }
-        let out = (park * (span(i) + span(mid)) / 2 + 34).rounded()
-        return (i == 0 || i == 3 ? -out : out)
+        guard settled else {
+            let mid = i < 3 ? 2 : 5
+            if i == mid { return 0 }
+            return (i == 0 || i == 3 ? -1 : 1) * 0.31 * width
+        }
+        let row = line(i)
+        let full = row.reduce(0) { $0 + park * span($1) } + 2 * air
+        var x = -full / 2
+        for j in row {
+            if j == i { return (x + park * span(j) / 2).rounded() }
+            x += park * span(j) + air
+        }
+        return 0
     }
 
     var body: some View {
@@ -578,6 +660,10 @@ struct TaskView: View {
                 .tracking(1.125)
                 .textCase(.uppercase)
                 .foregroundStyle(Lacquer.ask)
+                /* Upright the question takes two lines, and the stack centres the block
+                   while the lines inside it ranged left -- so a short second line hung
+                   off to one side under a centred title and a centred row of tiles. */
+                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, 13)
 
@@ -631,7 +717,7 @@ struct TaskView: View {
         /* Centred, and wrapping when it must. An adaptive grid fills the width with
            columns and then fills those from the left, which left a short run of tiles
            against the left edge with the rest of the screen empty beside it. */
-        FlowRow(spacing: row.count > 9 ? max(3, 0.005 * width) : 7.9) {
+        FlowRow(spacing: row.count > 9 ? max(3, 0.005 * width) : 5) {
             ForEach(Array(row.enumerated()), id: \.offset) { i, face in
                 Button { tap(i) } label: {
                     TileView(tile: Tiles.faces.firstIndex(of: face), width: tile,

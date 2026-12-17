@@ -75,6 +75,8 @@ struct DragonStage: UIViewRepresentable {
         /* Decorative. The site says the same of its frame: one that answered the pointer
            would swallow a drag across the hero. */
         web.isUserInteractionEnabled = false
+        web.navigationDelegate = context.coordinator
+        context.coordinator.web = web
         let url = URL(string: "\(DragonFiles.scheme)://dragon/hero.html")!
         web.load(URLRequest(url: url))
         return web
@@ -83,19 +85,36 @@ struct DragonStage: UIViewRepresentable {
     func updateUIView(_ web: WKWebView, context: Context) {
         /* The letters are drawn after the view is up, and again whenever they change
            size, so the mask arrives separately from the page and may arrive twice. */
-        guard let mask, mask != context.coordinator.sent else { return }
-        context.coordinator.sent = mask
-        let js = "window.__heroMaskSet && window.__heroMaskSet(\(jsString(mask)))"
-        web.evaluateJavaScript(js)
+        guard let mask, mask != context.coordinator.held else { return }
+        context.coordinator.held = mask
+        context.coordinator.hand(over: web)
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    final class Coordinator { var sent: String? }
+    /* The app draws the letters and the page wants them, and the two are not ready at the
+       same moment: the picture is rendered in the first frames while the page is still
+       fetching a scene of some megabytes. Handing it over used to be a single shot fired
+       the moment it was drawn -- and the page answers that shot with `__heroMaskSet &&`,
+       so arriving early was not an error but a quiet nothing, with the picture marked as
+       delivered. The mask never went again, and the dragon swam in front of the name for
+       the rest of the run rather than behind it. So the picture is kept, and handed over
+       again when the page says it has finished loading. */
+    final class Coordinator: NSObject, WKNavigationDelegate {
+        weak var web: WKWebView?
+        var held: String?
 
-    /// the picture is a data URL, which is long but plain; quote it as a JS string
-    private func jsString(_ s: String) -> String {
-        "\"" + s.replacingOccurrences(of: "\\", with: "\\\\")
-                .replacingOccurrences(of: "\"", with: "\\\"") + "\""
+        func hand(over web: WKWebView) {
+            guard let held else { return }
+            web.evaluateJavaScript("window.__heroMaskSet && window.__heroMaskSet(\(Self.quoted(held)))")
+        }
+
+        func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) { hand(over: web) }
+
+        /// the picture is a data URL, which is long but plain; quote it as a JS string
+        static func quoted(_ s: String) -> String {
+            "\"" + s.replacingOccurrences(of: "\\", with: "\\\\")
+                    .replacingOccurrences(of: "\"", with: "\\\"") + "\""
+        }
     }
 }

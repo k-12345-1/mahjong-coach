@@ -19,6 +19,13 @@ enum Screen: String, CaseIterable {
    screens sit 2.5vw down. An app gets the whole screen, so the same distance is measured
    from the bottom of the status bar instead -- which is what `top` is for below. */
 func corner(_ width: CGFloat) -> CGFloat { width * 0.025 }
+
+/* The site's 44px chip is a small thing in the corner of a tall page. Taken off the short
+   side so a phone held sideways does not get a button the size of a ninth of the screen:
+   the site's figure on a phone, a little more than that on a tablet. It was reckoned at
+   0.09 with a floor of 36, which on every phone came out at the floor -- a smaller tab
+   than the website's own, and a small thing to hit. */
+func chip(_ w: CGFloat, _ h: CGFloat) -> CGFloat { max(44, min(54, min(w, h) * 0.125)) }
 /// the hero's own corner, which the stylesheet gives a 16px floor
 let heroCorner: CGFloat = 16
 
@@ -36,12 +43,11 @@ struct RootView: View {
     @Environment(Table.self) private var table
     @State private var screen: Screen = .home
     @State private var menuOpen = false
-    /// the turn-your-screen card, up while the phone really is being held upright
-    @State private var upright = false
-    /* And up on its own for the first five seconds of every launch, held or not. The
-       game only ever stands sideways, so the turn is the first thing it asks for, and
-       it asks before the name rather than only of the people it catches holding the
-       phone the wrong way. Nothing is played over it. */
+    /* The lacquer stands over the first beat of a launch, which is the beat the dragon
+       is being drawn in. It used to stand for five seconds with a turning phone on it,
+       and a second card answered a phone actually held upright: the game opened sideways
+       only, so the turn was the first thing it had to ask for. It opens either way up
+       now, so both are gone and this is only the cover it always also was. */
     @State private var opening = true
     /// whether the menu is showing its five links or what the fifth one opens
     @State private var menuSettings = false
@@ -88,7 +94,7 @@ struct RootView: View {
                    left a red band down each side for the dragon to turn inside. */
                 if screen == .home {
                     HeroView(width: w, height: h, glass: glass, heart: heart,
-                             hold: opening || upright)
+                             hold: opening)
                         .frame(width: w, height: h)
                         .padding(edge)
                 } else if screen == .play {
@@ -107,19 +113,29 @@ struct RootView: View {
                         case .chat: ChatView(state: $chat, width: wide, floor: edge.bottom)
                         }
                     }
-                    .frame(width: wide, height: h)
+                    /* The same air above and below, so the middle of a page of words is
+                       the middle of the glass. The margins the island and the indicator
+                       ask for are not the same depth, and a page centred between them sat
+                       low on the screen by half the difference; the deeper of the two,
+                       taken at both ends, clears them both and centres as well. */
+                    .frame(width: wide, height: full.height - 2 * max(edge.top, edge.bottom))
                     /// the top and foot keep the writing margin; the sides do not
-                    .padding(EdgeInsets(top: edge.top, leading: 0,
-                                        bottom: edge.bottom, trailing: 0))
+                    .padding(.vertical, max(edge.top, edge.bottom))
+                    /* Across the middle of the glass. A page of words is narrower than
+                       the window by the margin the corner bar stands on, and the stack
+                       around it hangs its children on the top trailing corner -- so the
+                       whole lesson sat hard against the right edge with the margin
+                       doubled up on the left. */
+                    .frame(maxWidth: .infinity, alignment: .center)
                 }
 
                 /* Out here rather than inside the inset content, so it sits where the
                    corner is rather than where the writing starts. */
                 Group {
                     if screen == .home {
-                        bar([.menu]) { _ in menuOpen = true }
+                        bar([.menu], chip: chip(full.width, full.height)) { _ in menuOpen = true }
                     } else {
-                        topBar
+                        topBar(chip: chip(full.width, full.height))
                     }
                 }
                 .padding(.top, near).padding(.trailing, near)
@@ -128,38 +144,15 @@ struct RootView: View {
             .overlay { if settingsOpen { SettingsCard { settingsOpen = false } } }
             .overlay { if menuOpen { menu(width: full.width, height: full.height) } }
             /* Last, so it stands over all of it: the screen turns before the game opens. */
-            .overlay { if opening || upright { opener(size: full) } }
+            .overlay { if opening { opener(size: full) } }
         }
-        /* Five seconds on every launch, whichever way the phone is being held, and the
-           name rises behind it as it goes rather than standing there already up. The
-           card was cut back to a reply to the device -- shown only to someone actually
-           holding the phone upright -- and that is still what keeps it up past the five
-           seconds, below. The app is landscape only, so the window comes up sideways
-           however the phone is lying and says nothing about how it is being held: the
-           device itself is asked. */
+        /* Long enough to cover the dragon's first frame and no longer. The five seconds
+           it stood before were five seconds of a turning phone, asked of everyone whether
+           or not they needed it; with nothing left to ask, the name rises as the cover
+           goes rather than behind a wait. */
         .task {
-            try? await Task.sleep(for: .seconds(5))
+            try? await Task.sleep(for: .seconds(1.4))
             withAnimation(.easeOut(duration: 0.45)) { opening = false }
-        }
-        .task {
-            UIDevice.current.beginGeneratingDeviceOrientationNotifications()
-            /* The first reading is not in the instant generation starts -- the device
-               has to take one, and until it has, how the phone is held is simply not
-               known. Waited for, up to a second; a device that never answers at all,
-               which is the simulator, is left alone rather than shown the card. */
-            for _ in 0..<10 {
-                if UIDevice.current.orientation != .unknown { break }
-                try? await Task.sleep(for: .milliseconds(100))
-            }
-            withAnimation(.easeOut(duration: 0.3)) {
-                upright = UIDevice.current.orientation.isPortrait
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(
-            for: UIDevice.orientationDidChangeNotification)) { _ in
-            withAnimation(.easeOut(duration: 0.45)) {
-                upright = UIDevice.current.orientation.isPortrait
-            }
         }
         /* The game is the Play screen's, not the app's. Walk off to a lesson in the
            middle of a hand and the table used to play itself out behind you: you came
@@ -207,7 +200,7 @@ struct RootView: View {
 
     /* One bar in the corner holding the menu and whatever the screen in front needs.
        44pt buttons in a white box with an 8pt corner, as the site has it. */
-    private var topBar: some View {
+    private func topBar(chip: CGFloat) -> some View {
         /* Sound belongs to the game, which is the only screen that makes any. The
            school starts over instead, and the chat has only its own fresh start. */
         var buttons: [BarButton] = []
@@ -215,7 +208,7 @@ struct RootView: View {
         if screen == .learn { buttons += [.restart, .back, .on] }
         if screen == .chat { buttons.append(.again) }
         buttons.append(.menu)
-        return bar(buttons) { which in
+        return bar(buttons, chip: chip) { which in
             switch which {
             case .sound:
                 Sound.step()
@@ -231,12 +224,13 @@ struct RootView: View {
         }
     }
 
-    private func bar(_ buttons: [BarButton], tap: @escaping (BarButton) -> Void) -> some View {
+    private func bar(_ buttons: [BarButton], chip: CGFloat,
+                     tap: @escaping (BarButton) -> Void) -> some View {
         HStack(spacing: 0) {
             ForEach(Array(buttons.enumerated()), id: \.offset) { _, which in
                 Button { tap(which) } label: {
-                    glyph(for: which)
-                        .frame(width: 44, height: 44)
+                    glyph(for: which, size: chip * 0.42)
+                        .frame(width: chip, height: chip)
                         .contentShape(Rectangle())
                 }
                 .foregroundStyle(Lacquer.ink)
@@ -245,12 +239,11 @@ struct RootView: View {
                 .accessibilityLabel(label(for: which))
             }
         }
-        .background(.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(.white, in: RoundedRectangle(cornerRadius: chip * 0.18, style: .continuous))
     }
 
-    @ViewBuilder private func glyph(for which: BarButton) -> some View {
-        /* 42% of the button, which is what the stylesheet gives the svg */
-        let size: CGFloat = 44 * 0.42
+    /* 42% of the button, which is what the stylesheet gives the svg */
+    @ViewBuilder private func glyph(for which: BarButton, size: CGFloat) -> some View {
         switch which {
         case .sound: Glyph(paths: Icon.sound(level: soundLevel), size: size)
         case .settings: Glyph(paths: [Icon.gear], size: size,
@@ -277,17 +270,11 @@ struct RootView: View {
 
     // MARK: - the way in
 
-    /* Five seconds of lacquer with a phone turning on it, then the name. The game only
-       ever stands sideways, so the turn is the first thing it asks for. */
+    /// a beat of flat lacquer over the launch, and then the name rises on it
     private func opener(size: CGSize) -> some View {
-        ZStack {
-            Color.clear.lacquerGround(grain: false)
-            Glyph(paths: Icon.rotate, strokeWidth: 1.1, size: min(size.width, size.height) * 0.26)
-                .foregroundStyle(.white)
-        }
-        .frame(width: size.width, height: size.height)
-        .accessibilityElement()
-        .accessibilityLabel("Turn your device sideways. Mahjong Coach opens in a moment.")
+        Color.clear.lacquerGround(grain: false)
+            .frame(width: size.width, height: size.height)
+            .accessibilityHidden(true)
     }
 
     // MARK: - the full-screen menu
@@ -305,10 +292,26 @@ struct RootView: View {
     }
 
     private func menu(width w: CGFloat, height h: CGFloat) -> some View {
-        /* The menu's words are the page's title. In landscape the short side is the height,
-           so the size is taken mostly off it -- bigger than the old 9vh cap, which shrank the
-           words when the screen turned. */
-        let size = min(max(44, w * 0.11), h * 0.17)
+        /* The menu's words are the page's title, and they should fill the screen they are
+           on rather than sit in the corner of it. A flat cap off the height left a phone
+           held sideways with small words and an empty half, because it did not know how
+           many lines it was pricing: the cap is what one line may take if the stack is to
+           come to about six sevenths of the height, so four words are set larger than five.
+           The width's share is the page's 11vw lifted to 17: that figure was written for a
+           window wider than it is tall, and taken off the short side of a phone held
+           upright it set the words at under half the width with the rest left empty. The
+           longest of them shrinks itself to fit where it has to. */
+        let items = Screen.allCases.count + (Account.configured ? 1 : 0)
+        /* Upright the words were cut off the width at a figure that left a third of the
+           line empty, and the height had room to spare. They are the page's title and
+           should fill the screen they are on. Sideways the height still binds, so this
+           is a change the long way up only; a word too long for the line scales itself
+           down rather than breaking, which is what the floor below is for. */
+        /* The share of the width is set by the longest of these words, not by the
+           shortest. At a fifth and a bit, ASK THE COACH ran to within a fortieth of the
+           margin -- close enough that it read as touching the edge, and on a narrower
+           phone, or at a larger text size, the H would have been squeezed outright. */
+        let size = min(max(36, w * 0.193), h * 0.86 / (CGFloat(items) * 1.12))
         return ZStack(alignment: .topTrailing) {
             Color.clear.lacquerGround()
             VStack(alignment: .leading, spacing: 0) {
@@ -319,7 +322,7 @@ struct RootView: View {
                 if menuSettings {
                     AccountBlock(back: { menuSettings = false })
                 } else {
-                    VStack(alignment: .leading, spacing: w * 0.012) {   // gap: 1.2vw
+                    VStack(alignment: .leading, spacing: size * 0.12) {   // off the words, not the glass
                         ForEach(Screen.allCases, id: \.self) { item in
                             link(item.title, size: size) {
                                 screen = item
@@ -335,6 +338,7 @@ struct RootView: View {
                 }
                 Spacer(minLength: 0)
             }
+            /* Ranged left, as the page sets them. */
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             /* Out to the same margin the corner bar stands on. This frame is already
                inside the safe area, so taking `edge` again on top held the words a
@@ -342,9 +346,10 @@ struct RootView: View {
             .padding(.horizontal, min(w, h) * 0.045)
 
             Button { menuOpen = false } label: {
-                Glyph(paths: Icon.close, size: 44 * 0.42)
-                    .frame(width: 44, height: 44)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                Glyph(paths: Icon.close, size: chip(w, h) * 0.42)
+                    .frame(width: chip(w, h), height: chip(w, h))
+                    .background(.white, in: RoundedRectangle(cornerRadius: chip(w, h) * 0.18,
+                                                             style: .continuous))
             }
             .foregroundStyle(Lacquer.ink)
             /* in the same corner the menu button it replaces stands in */
@@ -378,7 +383,11 @@ struct HeroView: View {
        anyway: the letters have not finished rising. */
     @State private var staged = false
 
-    private var size: CGFloat { width * 0.233 }
+    /* Upright the name is the only thing on the screen and had a third of the width
+       standing empty either side of it. Sideways it is the height that binds -- two
+       lines and an eyebrow in a short window -- so the long way up gets the larger
+       figure and the long way round keeps the web's own. */
+    private var size: CGFloat { width * (height > width ? 0.28 : 0.233) }
 
     /* How far the glass's middle is from this view's. The hero is laid out inside the
        safe area like every other screen, so a stage that only filled it stopped short of
@@ -410,7 +419,7 @@ struct HeroView: View {
         }
         .frame(width: width, height: height)
         .accessibilityElement()
-        .accessibilityLabel("Mahjong Coach")
+        .accessibilityLabel("Hong Kong Mahjong Coach")
         .task(id: "\(glass.width)x\(glass.height)x\(width)") { mask = letters() }
         .task { staged = true }
         .onAppear { if !hold { risen = true } }
@@ -418,10 +427,34 @@ struct HeroView: View {
     }
 
     private func wordmark(flat: Bool) -> some View {
+        /* The edition line stands in the stack with the two words, so what is centred on
+           the glass is the whole name and not only the part of it set in display type.
+           It hung off the top as an overlay before, taking no room, which centred
+           MAHJONG COACH and left HONG KONG above the middle rather than in it. */
         VStack(spacing: 0) {
+            edition(flat: flat).fixedSize().padding(.bottom, size * 0.11)
             line("MAHJONG", size: size, from: 0, flat: flat)
             line("COACH", size: size, from: 7, flat: flat)
         }
+    }
+
+    /* 香港 . HONG KONG, the mark the site keeps in its header. It comes up with the
+       name, a touch ahead of the first letter, and goes into the mask with it so the
+       dragon passes behind the whole wordmark and not across this line. White in the
+       mask, where the picture means letter rather than colour. */
+    private func edition(flat: Bool) -> some View {
+        let up = flat || risen
+        return Text("\u{9999}\u{6E2F} \u{00B7} HONG KONG")
+            .eyebrow(size: size * 0.13)
+            .foregroundStyle(flat ? Color.white : Lacquer.warm)
+            .offset(y: up ? 0 : size * 0.5)
+            .opacity(up ? 1 : 0)
+            .animation(flat ? nil
+                       : .timingCurve(0.16, 1, 0.3, 1, duration: Self.riseDur)
+                           .delay(Self.riseFrom),
+                       value: risen)
+            .shadow(color: flat ? .clear : Color(red: 32/255, green: 2/255, blue: 0).opacity(0.42),
+                    radius: 8, y: 5)
     }
 
     /* The scene cannot see the wordmark -- on the site because the letters are in the
@@ -465,9 +498,6 @@ struct HeroView: View {
             ForEach(Array(letters.enumerated()), id: \.offset) { i, ch in
                 Text(String(ch))
                     .font(MG.display(size))
-                    .tracking(-0.045 * size)
-                    .padding(.leading, i == 0 ? 0
-                             : (Self.kern[String(letters[i - 1]) + String(ch)] ?? 0) * size)
                     /* each letter starts a line and a tenth below where it belongs */
                     .offset(y: up ? 0 : size * 1.1)
                     .opacity(up ? 1 : 0)
@@ -475,6 +505,19 @@ struct HeroView: View {
                                : .timingCurve(0.16, 1, 0.3, 1, duration: Self.riseDur)
                                    .delay(Self.riseFrom + Double(from + i) * Self.riseStep),
                                value: risen)
+                    /* The letters are drawn close by pulling each one's neighbour in,
+                       not by shortening the letter. Tracked instead -- and tracking is
+                       negative here -- a letter's box came out narrower than the letter,
+                       and because each one is faded and lifted on its own it is drawn
+                       into a layer of that size: the A's right foot, which flares past
+                       the width the font advances by, was sliced off square against the
+                       red while its left foot kept its serif. The padding goes outside
+                       the rise, so what is drawn is the whole letter and only the space
+                       after it is taken in. The line comes to the same width either way,
+                       which is what keeps it level with the page's. */
+                    .padding(.trailing, -0.045 * size)
+                    .padding(.leading, i == 0 ? 0
+                             : (Self.kern[String(letters[i - 1]) + String(ch)] ?? 0) * size)
             }
         }
         .foregroundStyle(.white)

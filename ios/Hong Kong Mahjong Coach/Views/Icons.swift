@@ -202,18 +202,6 @@ enum Icon {
        as long as the other is tall, and most of it is behind the standing one, so only
        the part that clears it is drawn. Its two ends stop short of the standing phone
        and the arc stands well off it, as nothing here touches anything else. */
-    static let rotate = [
-        // stood up, on the left: x 0.6 to 11.4, y 1 to 23.4
-        "M2.2 1H9.8A1.6 1.6 0 0 1 11.4 2.6V21.8A1.6 1.6 0 0 1 9.8 23.4H2.2A1.6 1.6 0 0 1 0.6 21.8V2.6A1.6 1.6 0 0 1 2.2 1Z",
-        /* laid down: the same 10.8 by 22.4 phone on its side, its right end at 23.4 and
-           its foot just inside the other's. Left open where the standing phone covers
-           it -- there is nothing to draw behind a phone. Its two open ends stop 1.6
-           short of that phone, so the two read as standing apart rather than meeting. */
-        "M13 11.2H21.8A1.6 1.6 0 0 1 23.4 12.8V21.4A1.6 1.6 0 0 1 21.8 23H13",
-        // the turn: out over the top, starting 2.1 clear and stopping 1.6 short
-        "M13.5 2.6A10 10 0 0 1 21 9.6",
-        "M21.45 7.45L21 9.6L19.47 8.02Z",
-    ]
 
     static func sound(level: Int) -> [String] {
         /* Three settings read off the glyph itself: the speaker on its own, the speaker

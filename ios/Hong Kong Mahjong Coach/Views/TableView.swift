@@ -103,14 +103,22 @@ struct TableView: View {
                                       ? h - edge - foot - coachH - gapUp - gapDown - quietBar
                                       : h + floor - edge - quietBar - 2 * breath,
                                       w - 32))
+                /* The card and the row beneath stand on the felt's own measure, as the page
+                   has them, so the three read as one block and not a square with a banner
+                   slung under it. Where the felt is a square cut to a phone's short side it
+                   is too narrow to carry a sentence -- the advice would take five lines
+                   where the page takes one, and the slot holds two, so every line over
+                   would print across the status. There the card keeps a reading measure
+                   and gives up only the full width of the glass. */
+                let card = min(measure, max(side, 420))
                 let margin = edge
                 VStack(spacing: 0) {
                     board(side: side)
                     if table.coach {
-                        coachLine(width: measure, floor: coachH, centred: true)
+                        coachLine(width: card, floor: coachH, centred: true)
                             .padding(.top, gapUp)
                         /// the way on is not offered while the table is still counting itself out
-                        actionBar(width: measure, tight: true).padding(.top, gapDown)
+                        actionBar(width: card, tight: true).padding(.top, gapDown)
                             .opacity(curtain == nil ? 1 : 0.25)
                             .disabled(curtain != nil)
                     } else {
@@ -119,25 +127,38 @@ struct TableView: View {
                            with the coach's empty room below it. It stands in the middle of
                            what is left instead -- measured to the foot of the glass, which
                            is further down than this height goes. */
-                        actionBar(width: measure, tight: true)
+                        actionBar(width: card, tight: true)
                             .padding(.top, max(gap,
                                 (h + floor - edge - side - quietBar) / 2))
                     }
                 }
+                /* The block stands in the middle of the glass. The row at the foot is held
+                   at the height the buttons need whether or not any are in it, so the felt
+                   never resizes when a claim is offered -- but the points it keeps back
+                   were all left under the status, and the table sat high with the air
+                   pooled beneath it. Centred, that spare falls evenly above and below. */
                 .padding(.top, margin)
-                .frame(width: w, height: h, alignment: .top)
+                .frame(width: w, height: h, alignment: .center)
             } else {
                 /* --under:173px; --lift:28px; --table-w:min(100%,900px,100dvh - 173 - 28 - 36) */
-                let content = w - 32
+                /* The felt takes all but a hairline of the width. It kept the writing
+                   margin, which is for lines of text to be read at and is room the table
+                   simply gave back on the one screen where the table is the whole point. */
+                let content = w - 16
                 let side = min(content, h - 237)
-                /* What the page's own flow centres is the board, the coach's line and the one
-                   row of status under it -- the bar's 89px floor hangs below that block rather
-                   than counting towards it. Measured at two viewport heights, the board lands
-                   at (height - side - 132) / 2 both times. */
-                let above = max(28, (h - side - 132) / 2)
+                /* Upright the whole column is centred on the glass: the felt, the coach's
+                   line and the row of status under it, which is the 173 the page reserves
+                   (13 + 59 + 12 + 89). It used to be reckoned off 132, which left the
+                   column sitting high with the air pooled under it. */
+                let above = max(28, (h - side - 173) / 2)
                 VStack(spacing: 0) {
                     board(side: side)
-                    coachLine(width: side).padding(.top, 13)
+                    /* Centred in its slot, as it is across the screen. Held to the top the
+                       slot grows a spacer, and a spacer in a stack that is not itself given
+                       a height takes every point the felt has not used -- which is what put
+                       a hand's breadth of nothing between the coach and the status and left
+                       the status stranded on the bottom edge. */
+                    coachLine(width: side, centred: true).padding(.top, 13)
                     actionBar(width: side).padding(.top, 12)
                 }
                 .padding(.top, above)
@@ -342,7 +363,7 @@ struct TableView: View {
            the tiles themselves still fit. The page's proportions give a fourteen-tile
            hand more than what is left, and melds and flowers can make a row longer still,
            so a row that does not fit is drawn smaller rather than over its neighbours. */
-        let fit = table.seatFit(p, side: S)
+        let fit = table.tableFit(side: S)
         /* A seat with sets or flowers face up is two rows deep, and both rows were being
            centred on the one distance -- so that seat's hand came to rest half a row
            nearer the rail than the hand of a seat holding nothing, and the four seats sat

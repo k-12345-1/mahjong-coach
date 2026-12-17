@@ -88,9 +88,24 @@ if ! grep -q 'table.pause()' "$SRC/Views/RootView.swift"; then
   echo "FAIL: leaving the Play screen no longer stops the table"; exit 1; fi
 echo "the table stands still while you are not at it"
 
-if ! grep -q 'orientation.isPortrait' "$SRC/Views/RootView.swift"; then
-  echo "FAIL: the card no longer stays up for a phone held upright"; exit 1; fi
-echo "the rotate card stays up past its five seconds for a phone held upright"
+# The game opens either way up. It stood sideways only, and a card asked for the turn --
+# first for five seconds on every launch, then for as long as the device reported itself
+# upright. Both are gone, so what is guarded is that the window may stand upright at all
+# and that nothing has started asking for a turn again.
+if ! grep -q 'UIInterfaceOrientationPortrait ' "Hong Kong Mahjong Coach.xcodeproj/project.pbxproj"; then
+  echo "FAIL: the app is landscape only again"; exit 1; fi
+if grep -q 'orientation.isPortrait' "$SRC/Views/RootView.swift"; then
+  echo "FAIL: something is asking for the screen to be turned again"; exit 1; fi
+echo "the game opens either way up"
+
+# The faan that is not in the tiles is handed to the count by the table, which is the only
+# thing that knows it. The run of replacement draws a kong starts has to end when the seat
+# throws, or a win two turns later would still be paid as a kong's.
+if ! grep -q 'finish: finishState(player, selfDraw:' "$SRC/Engine/Table.swift"; then
+  echo "FAIL: the count is no longer told how the hand ended"; exit 1; fi
+if ! grep -q 'if player == kongSeat { kongRun = 0; kongSeat = -1 }' "$SRC/Engine/Table.swift"; then
+  echo "FAIL: a kong's run no longer ends when the seat throws"; exit 1; fi
+echo "the table tells the count how the hand ended"
 
 # A win is called the way it is called across a table, not named after the button.
 if grep -q "string: word)" "$SRC/Engine/Sound.swift"; then
@@ -124,13 +139,15 @@ if ! grep -q 'let quietBar = 40' "$SRC/Views/TableView.swift"; then
   echo "FAIL: the claim row is budgeted short again and will run off the bottom"; exit 1; fi
 echo "a claim's buttons stay clear of the foot of the glass"
 
-# The way in: the screen is asked to turn for five seconds before the name rises, and
-# the name is held down behind it rather than standing there already up.
+# The way in: a beat of flat lacquer covers the launch, which is the beat the dragon is
+# drawn in, and the name is held down behind it rather than standing there already up.
+# It is the cover alone now -- the five seconds and the turning phone on them went with
+# the sideways-only window.
 if ! grep -q 'var opening = true' "$SRC/Views/RootView.swift" \
-   || ! grep -q 'if opening || upright { opener' "$SRC/Views/RootView.swift" \
-   || ! grep -q 'hold: opening || upright' "$SRC/Views/RootView.swift"; then
-  echo "FAIL: the screen is no longer asked to turn before the name"; exit 1; fi
-echo "the screen turns before the name"
+   || ! grep -q 'if opening { opener' "$SRC/Views/RootView.swift" \
+   || ! grep -q 'hold: opening)' "$SRC/Views/RootView.swift"; then
+  echo "FAIL: the name is no longer held down behind the opening frame"; exit 1; fi
+echo "the name rises as the opening frame goes"
 
 # A hand is lifted off its seat and put back on it: it turns green where it stands, then
 # goes home, and only then is the next one raised. One flag for each or the row fades
@@ -145,8 +162,25 @@ echo "a hand is lifted off its seat and put back on it"
 # curtain where it is, the two work the seat out from one piece of arithmetic, and the
 # board stops drawing the hand the curtain has hold of.
 if ! grep -q 'static func hand(_ p: Int, side S: CGFloat' "$SRC/Engine/Felt.swift" \
-   || ! grep -q 'func seatFit' "$SRC/Engine/Table.swift"; then
+   || ! grep -q 'func tableFit' "$SRC/Engine/Table.swift"; then
   echo "FAIL: the board and the curtain no longer agree where a seat's hand lies"; exit 1; fi
+
+# One scale for the whole felt, not one per seat: fitted seat by seat, the one holding
+# sets and flowers drew its tiles smaller than the three beside it, and the felt showed
+# tiles at four sizes at once. The curtain lands a tile on the felt and takes the same.
+if grep -q 'seatFit' "$SRC/Views/TableView.swift" "$SRC/Views/Curtain.swift"; then
+  echo "FAIL: a seat is fitted on its own again, so the felt has tiles of two sizes"; exit 1; fi
+if ! grep -q 'static func fit(hands:' "$SRC/Engine/Felt.swift"; then
+  echo "FAIL: there is no one scale for the felt to be drawn at"; exit 1; fi
+echo "every tile on the felt is the one size"
+
+# Each row of the set of 144 is laid out from its own left edge so that it stands in the
+# middle of the stage. Placed off the middle kind's edge instead, the bottom row -- where
+# the winds and the flowers are four tiles against a suit's three -- reached further one
+# way than the other and the whole set sat off centre.
+if ! grep -q 'let full = row.reduce(0)' "$SRC/Views/LearnView.swift"; then
+  echo "FAIL: a row of the set is hung off its middle again, so the set sits off centre"; exit 1; fi
+echo "every row of the set of 144 stands in the middle of the stage"
 if ! grep -q 'FeltFrame.self' "$SRC/Views/TableView.swift" \
    || ! grep -q 'lifted == p ? 0 : 1' "$SRC/Views/TableView.swift"; then
   echo "FAIL: a lifted hand is drawn twice, or comes off nowhere"; exit 1; fi
@@ -160,11 +194,42 @@ if ! grep -q 'struct Wash' "$SRC/Views/Wash.swift" \
   echo "FAIL: the tiles are no longer washed before a hand is dealt"; exit 1; fi
 echo "the tiles are washed between one hand and the next"
 
-# The launch frame carries the turn-your-screen mark, so the first frame iOS puts up is
-# already the card the app shows. Left as bare colour it is plain red for as long as the
-# app takes to draw, which from cold ran past three seconds.
-if ! grep -q '<string>rotate-mark</string>' Info.plist \
-   || ! grep -q 'UIImageName' Info.plist \
-   || [ ! -f "$SRC/Assets.xcassets/rotate-mark.imageset/rotate-mark.png" ]; then
-  echo "FAIL: the launch frame is back to bare red with nothing on it"; exit 1; fi
-echo "the launch frame opens on the turn-your-screen mark"
+# The launch frame and the app's own opening frame are the same picture, so the handover
+# between them is not seen. Both are flat lacquer: the mark the launch frame used to carry
+# was the turn-your-screen card, and the game no longer asks for the turn.
+if ! grep -q '<string>Lacquer</string>' Info.plist; then
+  echo "FAIL: the launch frame is no longer the lacquer and will flash before the window"; exit 1; fi
+if grep -q 'UIImageName' Info.plist; then
+  echo "FAIL: the launch frame carries a mark the app's first frame does not"; exit 1; fi
+echo "the launch frame is the same lacquer the app opens on"
+
+# The letters are drawn by the app and wanted by a page of some megabytes, and the two are
+# never ready at the same moment. The page answers the handover with `__heroMaskSet &&`, so
+# a picture that arrives before the page has loaded is not an error but a quiet nothing --
+# and fired once, it never went again and the dragon swam in front of the name all run.
+if ! grep -q 'func webView(_ web: WKWebView, didFinish' "$SRC/Views/DragonStage.swift"; then
+  echo "FAIL: the mask is not handed over again when the page finishes loading"; exit 1; fi
+if ! grep -q 'var held: String?' "$SRC/Views/DragonStage.swift"; then
+  echo "FAIL: the mask is not held, so there is nothing to hand over a second time"; exit 1; fi
+echo "the dragon is given the letters once the page can take them"
+
+# What stands in the middle of the glass, and stopped standing there once: a stack that is
+# not given a height grows a spacer to fill it, and the menu's frame hangs its words on
+# whichever corner the stack around it names.
+if ! grep -q 'coachLine(width: side, centred: true)' "$SRC/Views/TableView.swift"; then
+  echo "FAIL: the coach's slot grows a spacer again and strands the status"; exit 1; fi
+if ! grep -q 'frame(maxWidth: .infinity, alignment: .center)' "$SRC/Views/RootView.swift"; then
+  echo "FAIL: a page of words stands against one edge again"; exit 1; fi
+echo "the pages stand in the middle of the glass"
+
+# Every tile in the school is one size, set by what fourteen across a phone leaves --
+# the longest row here. Cut lesson by lesson instead, bamboo's nine stood half as big
+# again as chow's thirteen and the school changed size as you walked through it.
+if ! grep -q 'private var schoolTile: CGFloat' "$SRC/Views/LearnView.swift"; then
+  echo "FAIL: the school is sized lesson by lesson again, so its pages disagree"; exit 1; fi
+if grep -q 'showTile\|taskTile\|lessonTile\|finishTile' "$SRC/Views/LearnView.swift"; then
+  echo "FAIL: the school has more than one size of tile again"; exit 1; fi
+# The menu's longest word is ASK THE COACH, and it must not run to the edge of the glass.
+if grep -q 'w \* 0.21)' "$SRC/Views/RootView.swift"; then
+  echo "FAIL: the menu is set to the width again, so its longest word touches the edge"; exit 1; fi
+echo "a lesson is one size throughout and the menu keeps its margin"

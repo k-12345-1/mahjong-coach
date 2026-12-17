@@ -8,7 +8,11 @@ import CoreGraphics
    seats off each other, and Checks runs it. */
 enum Felt {
     static let tile: CGFloat = 0.044865      // 16.6 / 370
-    static let gap: CGFloat = 0.013514       // 5 / 370
+    /* Tiles in a hand lie against each other; the page's five points of daylight are
+       what a mouse pointer wants, not a thumb. Closed up, a row of fourteen is a
+       twelfth shorter, and the room that buys goes back into the tiles -- which on a
+       phone is the difference between reading a tile and guessing at it. */
+    static let gap: CGFloat = 0.008          // was 5 / 370
     static let rowGap: CGFloat = 0.010811    // 4 / 370
     /* The page's own margin. Pulled in to 0.028 it did give the hand bigger tiles --
        the margin is what sets the room between the side walls -- but it is also what
@@ -35,7 +39,21 @@ enum Felt {
        it has sets or flowers face up, since what is open is hung off the hand towards
        the middle of the felt. */
     static func depth(open: Bool, side S: CGFloat) -> CGFloat {
-        S * inset + (open ? 2 * S * tile * aspect + S * rowGap : S * tile * aspect)
+        S * inset + band(open: open, side: S)
+    }
+
+    static func band(open: Bool, side S: CGFloat) -> CGFloat {
+        open ? 2 * S * tile * aspect + S * rowGap : S * tile * aspect
+    }
+
+    /* How far a seat's tiles stand in from its own rail, split into the part that is
+       fixed and the part that is tiles. A seat is placed at a point on the board and
+       then drawn larger or smaller about that point, so the distance to the point does
+       not move but the half-tile and the second row hanging off it do. */
+    static func reach(open: Bool, side S: CGFloat) -> (fixed: CGFloat, drawn: CGFloat) {
+        let tall = S * tile * aspect
+        let deep = open ? (tall + S * rowGap) / 2 : 0
+        return (S * inset + tall / 2 + deep, deep + tall / 2)
     }
 
     /* The air a row needs past its last tile. The decorations are drawn outside the
@@ -76,18 +94,42 @@ enum Felt {
        with a kong down. The reach is measured at the neighbour's natural size rather
        than its drawn one -- the two would otherwise each depend on the other -- which
        errs towards the smaller row, never the overlapping one. */
+    /* The one scale every seat is drawn at: the tightest any of them needs. Each seat
+       used to be fitted on its own, so a seat holding sets and flowers -- a longer row,
+       and the only one that had to be squeezed -- drew its tiles smaller than the three
+       seats beside it, and the felt showed tiles at four sizes at once. */
+    static func fit(hands: [Int], open: [Int], side S: CGFloat) -> CGFloat {
+        (0..<4).map { fit(seat: $0, hands: hands, open: open, side: S) }.min() ?? 1
+    }
+
     static func fit(seat p: Int, hands: [Int], open: [Int], side S: CGFloat) -> CGFloat {
         let H = S / 2
         let mine = row(max(hands[p], open[p]), side: S) / 2 + air(side: S)
         guard mine > 0 else { return 1 }
         /// it may not run out over the rail, whoever is sitting beside it
-        var limit = H - S * inset
+        var f = (H - S * inset) / mine
         /// how far out along its rail a neighbour must come to be level with this row
         let level = H - depth(open: open[p] > 0, side: S)
         for q in [(p + 3) % 4, (p + 1) % 4] {
             guard row(max(hands[q], open[q]), side: S) / 2 > level else { continue }
-            limit = min(limit, H - depth(open: open[q] > 0, side: S) - S * gap)
+            /* The neighbour's band is tiles, and the felt is drawn at one scale -- so
+               that band shrinks exactly as this row does, and the room left for this
+               row is not a fixed figure but one that gives as the row gives. Taken off
+               at full size, as it was, every hand on the table paid for a band nobody
+               was drawing that wide, and the tiles came out a sixth smaller than the
+               board had room for. Both sides scale, so it is solved rather than
+               measured: what this row reaches, and what the neighbour's band takes,
+               both move with f, and what is left over does not. */
+            /* And it is charged for that seat's second row only where the second row
+               is actually in the way. A seat with two flowers down is two rows deep at
+               the middle of its own rail and one row deep at the corner, which is the
+               only place this row can meet it -- so a pair of flowers, which is on the
+               table within the first few turns of almost every hand, was costing every
+               tile on the felt a fifth of its size for a band that was not there. */
+            let far = row(open[q], side: S) / 2 > level
+            let (fixed, drawn) = reach(open: far, side: S)
+            f = min(f, (H - fixed - S * gap) / (mine + drawn))
         }
-        return mine > limit ? limit / mine : 1
+        return min(1, f)
     }
 }

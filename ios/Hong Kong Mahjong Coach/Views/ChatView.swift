@@ -79,7 +79,9 @@ enum Chat {
             let why = win.why.prefix(1).lowercased() + win.why.dropFirst()
             return "\(why) is \(win.faan)"
         }
-        let bonusTags = ["concealed", "self-draw", "no flowers", "own flower", "a full set", "a plain hand"]
+        let bonusTags = ["concealed", "self-draw", "no flowers", "own flower", "a full set",
+                         "a chicken hand", "last tile", "after a kong", "double kong",
+                         "robbing the kong", "seven robbing one"]
         let shape = reading.had.contains { !bonusTags.contains($0) }
 
         var out = "\(reading.faan) faan: " + list(parts) + "."
@@ -279,8 +281,12 @@ struct ChatView: View {
                 Rectangle().fill(Lacquer.askLine).frame(height: 1)
             }
         }
-        .frame(width: width - 16)
-        .padding(.horizontal, 20)
+        /* The field and its button go nearer the edge than a column of words would.
+           Set to the writing measure less a little, the panel stood twenty-six points
+           in from either side and the glass read as a narrow slot down the middle;
+           it keeps fourteen now, which is the margin the rest of the app uses. */
+        .frame(width: width + 8)
+        .padding(.horizontal, 6)
         .padding(.top, width * 0.0696)
         /* far enough up to clear the keyboard, counting the room there already is
            below the panel -- adding the whole keyboard on top of that left the field

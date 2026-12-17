@@ -58,7 +58,7 @@ let greatDragons = ["red-dragon", "red-dragon", "red-dragon",
                     "characters-9", "characters-9"].map(face)
 let dragons = Scoring.faanFor(concealed: greatDragons, exposed: [], bonuses: [], seatWind: 0,
                               roundWind: 0, won: true, selfDraw: false)
-check(dragons.faan == 10, "the three dragons run into the limit — got \(dragons.faan)")
+check(dragons.faan == 10, "the three dragons pay 8, and 1 each for concealed and no flowers — got \(dragons.faan)")
 check(dragons.wins.contains { $0.why.lowercased().contains("all three dragons") },
       "and the count says which pattern paid")
 
@@ -66,7 +66,71 @@ let orphans = (Tiles.orphans + [0]).map { $0 }
 let thirteen = Scoring.faanFor(concealed: orphans, exposed: [], bonuses: [], seatWind: 0,
                                roundWind: 0, won: true, selfDraw: false)
 check(thirteen.had == ["thirteen orphans"], "thirteen orphans is counted alone")
-check(thirteen.faan == 10, "and is held to the limit")
+check(thirteen.faan == 13, "and pays the limit, which is thirteen — got \(thirteen.faan)")
+
+/* Seven pairs makes no sets at all, so it has to be counted off the tiles rather than off
+   the partition -- which is exactly the hand that used to come back as nothing. */
+let pairs = ["characters-1", "characters-1", "characters-4", "characters-4",
+             "dots-2", "dots-2", "dots-9", "dots-9",
+             "bamboo-5", "bamboo-5", "east", "east", "red-dragon", "red-dragon"].map(face)
+let seven = Scoring.faanFor(concealed: pairs, exposed: [], bonuses: [], seatWind: 0,
+                            roundWind: 0, won: true, selfDraw: false)
+check(seven.had.contains("seven pairs"), "seven pairs is counted")
+check(seven.faan == 4 + 1 + 1,
+      "seven pairs pays 4, with 1 each for concealed and no flowers — got \(seven.faan)")
+
+/* 1112345678999 in one suit and a tile of that suit over it: a limit of its own, counted
+   alone rather than as the full flush and the rest that it contains. */
+let gates = ["bamboo-1", "bamboo-1", "bamboo-1", "bamboo-2", "bamboo-3", "bamboo-4",
+             "bamboo-5", "bamboo-6", "bamboo-7", "bamboo-8",
+             "bamboo-9", "bamboo-9", "bamboo-9", "bamboo-5"].map(face)
+let nine = Scoring.faanFor(concealed: gates, exposed: [], bonuses: [], seatWind: 0,
+                           roundWind: 0, won: true, selfDraw: false)
+check(nine.had == ["nine gates"], "the nine gates is counted alone")
+check(nine.faan == 13, "and pays the limit — got \(nine.faan)")
+
+/* A chicken hand is named, so the reading says why it is worth nothing, and pays nothing:
+   it cannot be what lifts a hand over a table minimum. Three runs and a pung, opened, in
+   three suits, with a flower that is not this seat's -- nothing in the table touches it,
+   and all chows, which would have paid its own 1, does not apply either. */
+let chicken = Scoring.faanFor(
+    concealed: ["characters-9", "characters-9"].map(face),
+    exposed: [["characters-2", "characters-3", "characters-4"].map(face),
+              ["dots-4", "dots-5", "dots-6"].map(face),
+              ["bamboo-6", "bamboo-7", "bamboo-8"].map(face),
+              ["dots-8", "dots-8", "dots-8"].map(face)],
+    bonuses: [face("flower-2")], seatWind: 0, roundWind: 0, won: true, selfDraw: false)
+check(chicken.had.contains("a chicken hand"), "a hand with nothing in it is named")
+check(chicken.faan == 0, "and pays nothing at all — got \(chicken.faan)")
+
+/* The faan that is not in the tiles at all, but in how the hand ended. The same hand is
+   scored four ways here, so what each flag is worth is read off the difference. */
+let plainChows = ["characters-9", "characters-9"].map(face)
+let chowMelds = [["characters-2", "characters-3", "characters-4"].map(face),
+                 ["dots-4", "dots-5", "dots-6"].map(face),
+                 ["bamboo-6", "bamboo-7", "bamboo-8"].map(face),
+                 ["dots-1", "dots-2", "dots-3"].map(face)]
+func ending(_ f: Finish, drew: Bool = true) -> FaanReading {
+    Scoring.faanFor(concealed: plainChows, exposed: chowMelds, bonuses: [face("flower-2")],
+                    seatWind: 0, roundWind: 0, won: true, selfDraw: drew, finish: f)
+}
+let ordinary = ending([])
+check(ordinary.faan == 2, "all chows and a self-draw, ending plainly: 2 — got \(ordinary.faan)")
+check(ending([.lastTile]).faan == ordinary.faan + 1, "the last tile in play pays 1 more")
+check(ending([.afterKong]).faan == ordinary.faan + 1, "a kong's replacement pays 1 more")
+check(ending([.afterTwoKongs]).faan == ordinary.faan + 8, "a second kong running pays 8")
+check(ending([.afterKong, .afterTwoKongs]).faan == ordinary.faan + 8,
+      "and pays instead of the first kong, not as well as it")
+check(ending([.robbedKong]).faan == ordinary.faan + 1, "robbing a kong pays 1 more")
+check(ending([.robbedFlower]).faan == ordinary.faan + 5, "the eighth bonus tile pays 5 more")
+
+/* The two that are over before the hand starts are limits, and counted alone. */
+let heaven = ending([.heavenly])
+check(heaven.had == ["heavenly hand"], "a heavenly hand is counted alone")
+check(heaven.faan == 13, "and pays the limit — got \(heaven.faan)")
+let earth = ending([.earthly], drew: false)
+check(earth.had == ["earthly hand"], "an earthly hand is counted alone")
+check(earth.faan == 13, "and pays the limit — got \(earth.faan)")
 
 /* A hand that is not finished is worth its patterns and none of the bonuses. */
 let held = Scoring.faanFor(concealed: allPungs, exposed: [], bonuses: [], seatWind: 0,

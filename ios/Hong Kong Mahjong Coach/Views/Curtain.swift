@@ -159,7 +159,8 @@ struct Curtain: View {
     private func onTable(_ seat: Int, drawn w: CGFloat) -> (go: CGSize, down: CGFloat, turn: Double) {
         guard felt.width > 0, w > 0 else { return (.zero, 1, 0) }
         let S = felt.width
-        let fit = table.seatFit(seat, side: S)
+        /// the felt's one scale, so a tile flying onto it arrives the size it lands at
+        let fit = table.tableFit(side: S)
         let place = Felt.hand(seat, side: S, fit: fit)
         return (CGSize(width: felt.minX + place.at.x - glass.width / 2,
                        height: felt.minY + place.at.y - glass.height / 2),

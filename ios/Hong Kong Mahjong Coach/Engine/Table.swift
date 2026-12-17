@@ -162,6 +162,13 @@ final class Table {
         (0..<4).map { "\(seatName($0)) \(match.score[$0])" }.joined(separator: " · ")
     }
 
+    /* A kong takes its replacement off the end of the wall, and going out on that tile
+       pays; doing it twice running pays a great deal more. The run belongs to the seat
+       that is on it and ends the moment that seat throws, which is the only thing that
+       can happen between the replacement and the next hand's worth of turns. */
+    private var kongRun = 0
+    private var kongSeat = -1
+
     // MARK: - dealing
 
     @discardableResult
@@ -191,6 +198,8 @@ final class Table {
         rivers = [[], [], [], []]
         for _ in 0..<13 { for p in 0..<4 { draw(p) } }
         choice = -1
+        kongRun = 0
+        kongSeat = -1
         offer = nil
         claimNotice = ""
         callWord = nil
@@ -303,6 +312,7 @@ final class Table {
         let tile = hands[player][index]
         if player == 0 { recordDiscard(tile) }
         hands[player].remove(at: index)
+        if player == kongSeat { kongRun = 0; kongSeat = -1 }
         rivers[player].append(tile)
         Sound.clack()
         if player == 0 { newTileIndex = -1 }
@@ -430,7 +440,14 @@ final class Table {
         Sound.say(option.call)
         claimNotice = "\(who) called \(option.call) on \(Tiles.name(tile))."
         callWord = option.call
-        if option.name == "Kong" { takeTurn(claimant) } else { playTurn(claimant, drawn: false) }
+        if option.name == "Kong" {
+            kongRun = claimant == kongSeat ? kongRun + 1 : 1
+            kongSeat = claimant
+            takeTurn(claimant)
+        } else {
+            kongRun = 0; kongSeat = -1
+            playTurn(claimant, drawn: false)
+        }
     }
 
     func claim(_ option: ClaimOption) {
@@ -465,14 +482,38 @@ final class Table {
 
     // MARK: - the end of a hand
 
+    /* The faan that is not in the tiles: which draw the winning tile came off, whether
+       anything was left in the wall, and whether the hand was over before it began. The
+       two that the game has no move for -- robbing a kong being added to a pung, and
+       robbing the eighth bonus tile -- cannot be raised here, because neither the added
+       kong nor the flower claim is a thing a seat can do at this table. The table scores
+       them; nothing at it can produce them. */
+    func finishState(_ player: Int, selfDraw: Bool) -> Finish {
+        var f: Finish = []
+        if wall.isEmpty { f.insert(.lastTile) }
+        let thrown = rivers.reduce(0) { $0 + $1.count }
+        if selfDraw, player == dealer, thrown == 0, melds[player].isEmpty {
+            f.insert(.heavenly)
+        }
+        if !selfDraw, player != dealer, thrown == 1, melds[player].isEmpty {
+            f.insert(.earthly)
+        }
+        if selfDraw, player == kongSeat {
+            f.insert(kongRun >= 2 ? .afterTwoKongs : .afterKong)
+        }
+        return f
+    }
+
     /* A finished shape is not always a win: away from a beginner table a hand has to be
-       worth the table's minimum before it can be declared. */
+       worth the table's minimum before it can be declared. A hand that is only worth the
+       minimum because of how it finished still counts -- a heavenly hand clears any table. */
     func winsWith(_ player: Int, tiles: [Int], selfDraw: Bool) -> Bool {
         guard Hand.winning(tiles, melds: melds[player].count) else { return false }
         guard minFaan > 0 else { return true }
         return Scoring.faanFor(concealed: tiles, exposed: melds[player], bonuses: bonuses[player],
                                seatWind: wind(of: player), roundWind: match.round,
-                               won: true, selfDraw: selfDraw).faan >= minFaan
+                               won: true, selfDraw: selfDraw,
+                               finish: finishState(player, selfDraw: selfDraw)).faan >= minFaan
     }
 
     var canDeclareWin: Bool {
@@ -481,17 +522,19 @@ final class Table {
 
     private func grade(_ player: Int, winner: Int?) -> SeatScore {
         let won = player == winner
+        let drewIt = canSelfDraw && seat == winner
         let reading = Scoring.faanFor(concealed: hands[player], exposed: melds[player],
                                       bonuses: bonuses[player], seatWind: wind(of: player),
                                       roundWind: match.round, won: won,
-                                      selfDraw: canSelfDraw && seat == winner)
+                                      selfDraw: drewIt,
+                                      finish: won ? finishState(player, selfDraw: drewIt) : [])
         let away = Hand.distance(hands[player].filter { $0 < 34 }, exposed: melds[player].count)
         return SeatScore(
             seat: player, won: won,
             name: player == 0 ? "You" : Tiles.winds[wind(of: player)],
             mark: Tiles.windMarks[wind(of: player)],
             faan: reading.faan, away: away, wins: reading.wins,
-            note: won ? (reading.had.isEmpty ? "a plain hand" : reading.had.joined(separator: ", "))
+            note: won ? (reading.had.isEmpty ? "a chicken hand" : reading.had.joined(separator: ", "))
                       : (away <= 0 ? "" : "\(away) tile\(away == 1 ? "" : "s") away"),
             score: won ? "\(reading.faan) faan"
                        : (reading.faan > 0 ? "\(reading.faan) faan held" : "—"))
@@ -779,8 +822,9 @@ final class Table {
     /* How far down a seat's rows are drawn so that they never run into the seats either
        side. Both the board and the curtain that lifts a hand off it need this, and they
        have to agree to the point or a hand does not come up from where it was lying. */
-    func seatFit(_ p: Int, side S: CGFloat) -> CGFloat {
-        Felt.fit(seat: p, hands: (0..<4).map { hands[$0].count },
+    /// the one scale the whole felt is drawn at, so every tile on it is the same size
+    func tableFit(side S: CGFloat) -> CGFloat {
+        Felt.fit(hands: (0..<4).map { hands[$0].count },
                  open: (0..<4).map { faceUp($0).count }, side: S)
     }
 

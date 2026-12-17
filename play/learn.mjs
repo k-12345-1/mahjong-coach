@@ -335,23 +335,59 @@ const SEAT_MARKS = ['東', '南', '西', '北'];
    of them, which the real table does not do, because this is read by one person from
    one side and a lesson about which seat follows which cannot afford three of its four
    names to be upside down. */
+const back = () => '<img class="felt-tile" draggable="false" decoding="async"'
+  + ' width="208" height="272" alt="" src="tile-art/back.webp">';
+const front = f => '<img class="felt-tile felt-face" draggable="false" decoding="async"'
+  + ' width="208" height="272" alt="" src="tile-art/rendered-fronts/' + f + '.webp">';
+/// a seat's own tiles, lying along that seat's edge, as they lie on the board in Play
+const row = (p, n, cls) => '<span class="' + cls + ' p' + p + '">'
+  + back().repeat(n) + '</span>';
+/* Play's own compass, the same markup the board uses: the eight-point rose and the four
+   winds at the middle of the felt, each facing its own seat. */
+const COMPASS = '<div class="practice-compass felt-compass" aria-hidden="true">'
+  + '<svg class="practice-rose" viewBox="0 0 48 48" fill="none" stroke="currentColor"'
+  + ' stroke-width="1" stroke-linejoin="round"><circle cx="24" cy="24" r="14.4"/>'
+  + '<circle cx="24" cy="24" r="12.6"/>'
+  + '<path d="M32.91 15.09L29.58 23.51L24.49 18.42Z M32.91 32.91L24.49 29.58L29.58 24.49Z'
+  + ' M15.09 32.91L18.42 24.49L23.51 29.58Z M15.09 15.09L23.51 18.42L18.42 23.51Z"/>'
+  + '<path d="M24.00 2.50L28.03 20.11L19.97 20.11Z M45.50 24.00L27.89 28.03L27.89 19.97Z'
+  + ' M24.00 45.50L19.97 27.89L28.03 27.89Z M2.50 24.00L20.11 19.97L20.11 28.03Z"/>'
+  + '<circle cx="24" cy="24" r="4.3" fill="none"/></svg>'
+  + [0, 1, 2, 3].map(p => '<span class="w' + p + '">' + SEAT_MARKS[p] + '</span>').join('')
+  + '</div>';
+
 const feltHTML = kind =>
   '<div class="felt-stage" data-felt="' + kind + '" data-beat="0" data-lit="-1"'
   + ' role="img" aria-label="' + esc(FELT[kind].beats.map(b => b[0]).join(' ')) + '">'
-  + '<div class="felt-board">'
-  + [0, 1, 2, 3].map(p => '<i class="felt-bar p' + p + '"></i>').join('')
-  + [0, 1, 2, 3].map(p => '<b class="felt-wind p' + p + '">' + SEAT_MARKS[p] + '</b>').join('')
+  + '<div class="felt-board">' + COMPASS
+  + [0, 1, 2, 3].map(p => row(p, 6, 'felt-seat')).join('')
+  /* Who is sitting where, in letters, on the one lesson whose question is which seat
+     follows which. The compass carries the winds the way the table does -- each facing
+     its own seat, so three of the four are turned away -- and that cannot be read. */
+  + (kind === 'seating'
+      ? [0, 1, 2, 3].map(p => '<b class="felt-name p' + p + '">'
+          + ['EAST', 'SOUTH', 'WEST', 'NORTH'][p] + '</b>').join('')
+      : '')
   + (kind === 'wall'
-      ? [0, 1, 2, 3].map(p => '<span class="felt-hand p' + p + '">'
-          + '<i></i><i></i><i></i><i></i><i></i><i></i><i class="extra"></i></span>').join('')
-        + '<i class="felt-break"></i><i class="felt-dead"></i>'
+      /* ponytail: nine stacks a side, not eighteen. At three hundred points across,
+         eighteen is a tile every four points, which reads as a dotted line and not as
+         a wall; the caption says the true number. */
+      ? [0, 1, 2, 3].map(p => '<span class="felt-wall p' + p + '">'
+          + back().repeat(6) + '<i class="felt-gap"></i>'
+          + '<span class="felt-deadrun">' + back().repeat(3) + '</span></span>').join('')
+        + [0, 1, 2, 3].map(p => row(p, 7, 'felt-hand')
+            .replace('</span>', '<i class="extra">' + back() + '</i></span>')).join('')
         + '<b class="felt-deadcap">DEAD WALL</b>'
       : '')
   + (kind === 'turn'
-      ? '<i class="felt-wallbar"></i><i class="felt-drawn"></i><i class="felt-disc"></i>'
+      ? '<span class="felt-wallbar">' + back().repeat(6) + '</span>'
+        + '<span class="felt-drawn">' + front('bamboo-5') + '</span>'
+        + '<span class="felt-disc">' + front('characters-3') + '</span>'
         + '<div class="felt-order"><b>WIN</b><b>PUNG · KONG</b><b>CHOW</b></div>'
       : '')
-  + (kind === 'seating' ? '<i class="felt-thrown"></i><i class="felt-ring"></i>' : '')
+  + (kind === 'seating'
+      ? '<span class="felt-thrown">' + front('bamboo-5') + '</span><i class="felt-ring"></i>'
+      : '')
   + (kind === 'seating' || kind === 'wall'
       ? '<span class="felt-dice"><i class="d3"></i><i class="d5"></i></span>' : '')
   + '</div>'

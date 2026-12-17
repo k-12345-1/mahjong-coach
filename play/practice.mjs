@@ -1,4 +1,4 @@
-import { discardChoices, faanCeiling, handDistance, recommend } from './coach.mjs';
+import { discardChoices, faanCeiling, handDistance, recommend, route } from './coach.mjs';
 import { clack, meld, say, wash } from './sound.mjs';
 import { endCurtain } from './curtain.mjs';
 import { washTiles } from './shuffle.mjs';
@@ -73,7 +73,7 @@ const ROUNDS=4;
 let match={level:'beginner',minFaan:3,round:0,dealt:0,nextDealer:1,
   wins:[0,0,0,0],score:[0,0,0,0],winner:null};
 let settings={level:match.level,minFaan:match.minFaan};
-const blankMatch=()=>(saidDirection=false,{...settings,round:0,dealt:0,nextDealer:1,
+const blankMatch=()=>(saidDirection=false,saidMinimum=false,{...settings,round:0,dealt:0,nextDealer:1,
   wins:[0,0,0,0],score:[0,0,0,0],winner:null});
 /* What a hand has to be worth to be declared, and it is the table's own rule rather than
    a tier of difficulty. The research is plain that the minimum is the thing that makes
@@ -94,7 +94,7 @@ export function nextDeal({dealer,round,dealt,winner}){
 }
 let handDecisions=[], completedHands=[];
 /* The folk-heuristic caveat is said once a match, not once a turn. */
-let saidDirection=false;
+let saidDirection=false,saidMinimum=false;
 let coachOpen=false;
 function draw(p){
   while(wall.length){
@@ -737,16 +737,45 @@ function coachTip(){
      fact -- so it is said, once a match, the first time a direction is named. */
   const dir=pick.direction;
   let heading='';
+  /* How far off ready the hand is. None of the advice above it can be judged without
+     this: "throw the lone honour" means one thing four tiles out and quite another
+     when the hand is waiting. */
+  const far=pick.distance>=0
+    ?' <i>'+(pick.distance===0?'You are one tile from a complete hand.'
+                              :'You are '+pick.distance+' steps from ready.')+'</i>'
+    :'';
   /* Only where there is a minimum to clear. At a beginner table a chicken hand pays, the
      coach is not steering anywhere, and naming a direction it is not playing to would
      contradict the tile it just recommended. */
   if(minFaan()&&dir&&dir.name&&dir.kind!=='value-pungs'){
-    heading=' <i>You are on '+dir.name+', '+dir.faan+' faan.'
+    /* Against the floor, not on its own. A number by itself tells a learner nothing;
+       what they have to learn is whether it clears the table. */
+    heading=' <i>'+(dir.faan>=minFaan()
+        ?'You are on '+dir.name+', '+dir.faan+' faan \u2014 the table needs '+minFaan()+'.'
+        :'You are on '+dir.name+', only '+dir.faan+' faan, and the table needs '+minFaan()+'.')
       +(dir.rule&&!saidDirection?' '+dir.rule+' is a working rule, not a published one.':'')
       +'</i>';
     if(dir.rule)saidDirection=true;
+  }else if(minFaan()&&!pick.blocked){
+    /* The hand has not committed to anything yet, and at a table with a floor that is
+       the moment a beginner loses the hand: four runs and a pair is one faan and cannot
+       be declared. So say which way is shortest, and why. */
+    const road=route(hands[0],melds[0],
+      {seatWind:27+windOf(0),roundWind:27+match.round,minFaan:minFaan()});
+    if(road){
+      heading=' <i>Nothing here is worth '+minFaan()+' faan yet. '
+        +(road.away===0
+          ?road.name.charAt(0).toUpperCase()+road.name.slice(1)+' is already within reach, '
+            +road.faan+' faan. '+road.step+'.'
+          :'The nearest is '+road.name+', '+road.faan+' faan, with '+road.away
+            +' tiles in the way. '+road.step+'.')
+        +(saidMinimum?''
+          :' A hand under '+minFaan()+' faan cannot be declared at this table, however fast it finishes.')
+        +'</i>';
+      saidMinimum=true;
+    }
   }
-  return mark+'<b>Discard '+tileName(pick.tile)+'</b> \u2014 '+pick.why+'.'+against+heading
+  return mark+'<b>Discard '+tileName(pick.tile)+'</b> \u2014 '+pick.why+'.'+far+against+heading
     +'</span></p>';
 }
 function matchPanel(){

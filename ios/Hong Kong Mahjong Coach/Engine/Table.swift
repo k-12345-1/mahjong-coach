@@ -97,6 +97,8 @@ final class Table {
     var coach = true
     var turnSeconds: Double = 1
     var saidDirection = false
+    /// the table's floor is explained once a match, not every turn
+    var saidMinimum = false
 
     private var turnTask: Task<Void, Never>?
     /* Put the table down and it stops where it stands. The bots used to play on behind
@@ -215,6 +217,7 @@ final class Table {
 
     func newMatch() {
         saidDirection = false
+        saidMinimum = false
         completed = []
         match = MatchState(level: settings.level, minFaan: settings.minFaan)
         dealer = 0
@@ -708,14 +711,42 @@ final class Table {
                     : " \(Tiles.name(mine.tile)) is the same distance, on \(mine.copies) improving tiles against \(pick.copies)."
             }
         }
+        /* How far off ready the hand is. The player cannot judge any of the advice
+           under it without this: "throw the lone honour" means one thing four tiles
+           out and quite another when the hand is waiting. */
+        if pick.distance >= 0 {
+            line += pick.distance == 0
+                ? " You are one tile from a complete hand."
+                : " You are \(pick.distance) steps from ready."
+        }
+
         /* Name the hand it is steering towards, once it has one -- and say, once a match,
            that the threshold behind it is a working rule rather than a published one. */
         let dir = pick.direction
         if minFaan > 0, !dir.name.isEmpty, dir.kind != .valuePungs {
-            line += " You are on \(dir.name), \(dir.faan) faan."
+            /* Against the floor, not on its own. A number by itself tells a learner
+               nothing; what they have to learn is whether it clears the table. */
+            line += dir.faan >= minFaan
+                ? " You are on \(dir.name), \(dir.faan) faan — the table needs \(minFaan)."
+                : " You are on \(dir.name), only \(dir.faan) faan, and the table needs \(minFaan)."
             if !dir.rule.isEmpty && !saidDirection {
                 line += " \(dir.rule) is a working rule, not a published one."
                 saidDirection = true
+            }
+        } else if minFaan > 0, !pick.blocked,
+                  let road = Coach.route(hands[0], melds: melds[0],
+                                         seatWind: 27 + wind(of: 0), roundWind: 27 + match.round,
+                                         minFaan: minFaan) {
+            /* The hand has not committed to anything yet, and at a table with a floor
+               that is the moment a beginner loses the hand: four runs and a pair is one
+               faan and cannot be declared. So say which way is shortest, and why. */
+            line += " Nothing here is worth \(minFaan) faan yet."
+            line += road.away == 0
+                ? " \(road.name.prefix(1).uppercased() + road.name.dropFirst()) is already within reach, \(road.faan) faan. \(road.step)."
+                : " The nearest is \(road.name), \(road.faan) faan, with \(road.away) tiles in the way. \(road.step)."
+            if !saidMinimum {
+                line += " A hand under \(minFaan) faan cannot be declared at this table, however fast it finishes."
+                saidMinimum = true
             }
         }
         return ("Discard \(Tiles.name(pick.tile))", line)

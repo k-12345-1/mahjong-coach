@@ -1,5 +1,5 @@
 /* What the coach tells you to throw. Run: node test-coach.mjs */
-import { recommend, handDistance, faanCeiling, direction } from './play/coach.mjs';
+import { recommend, handDistance, faanCeiling, direction, route } from './play/coach.mjs';
 import assert from 'node:assert/strict';
 
 /* 0-8 characters, 9-17 dots, 18-26 bamboo, 27-30 winds (E S W N), 31-33 dragons */
@@ -157,3 +157,30 @@ assert.ok(handDistance([0, 1, 2, 9, 10, 11, 4, 4, 5, 5], 1) <= handDistance([0, 
 }
 
 console.log('coach: all checks passed');
+
+/* The route to the table's floor. Hong Kong's minimum is the whole of its strategy: a
+   hand that has committed to nothing gets told which way is shortest, and the answer
+   has to move with the minimum and with what is already face up. ios/Checks runs these
+   same four cases against the app's Coach.route, so the two coaches cannot drift. */
+{
+  /* five characters, one dots, one bamboo, one dragon */
+  const scattered = [1, 2, 4, 6, 7, 12, 26, 31];
+  const road = route(scattered, [], { minFaan: 3 });
+  assert.ok(road, 'a hand with five of one suit has a route to three faan');
+  assert.ok(road.faan >= 3, 'a route that does not clear the floor is not a route');
+  assert.match(road.name, /characters/, 'the route follows the suit the hand already has');
+  assert.equal(road.away, 2, 'the two tiles off that suit are what stands in the way');
+
+  assert.equal(route(scattered, [], { minFaan: 0 }), null,
+    'with no floor there is nothing to steer towards, so nothing is said');
+
+  /* A run already face up in bamboo kills all pungs and both flushes in anything else. */
+  const shut = route(scattered, [[18, 19, 20]], { minFaan: 3 });
+  assert.doesNotMatch(shut?.name ?? '', /characters/,
+    'a bamboo chow down means the characters flush is gone, not merely expensive');
+
+  /* Clean beats mixed only when it costs no more; it never costs less. */
+  const clean = route([9, 10, 11, 12, 13, 15, 17], [], { minFaan: 3 });
+  assert.equal(clean.faan, 7, 'a hand already all in one suit is shown the clean flush');
+  assert.equal(clean.away, 0, 'with nothing in the way');
+}

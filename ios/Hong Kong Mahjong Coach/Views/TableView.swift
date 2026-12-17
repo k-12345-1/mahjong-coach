@@ -295,7 +295,9 @@ struct TableView: View {
     /* An eight point rose, as the indicator on a table has: long points to the winds,
        short ones between, inside two rings and around a small one. Straight from the
        page's own drawing, which is set out in a box of 48. */
-    private struct Rose: Shape {
+    /* Not private: the school's felt draws the same rose, so that the board three
+       lessons are played out on is the board you then sit down at. */
+    struct Rose: Shape {
         private static let d = [
             "M32.91 15.09L29.58 23.51L24.49 18.42Z", "M32.91 32.91L24.49 29.58L29.58 24.49Z",
             "M15.09 32.91L18.42 24.49L23.51 29.58Z", "M15.09 15.09L23.51 18.42L18.42 23.51Z",

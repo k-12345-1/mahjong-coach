@@ -144,6 +144,77 @@ enum Coach {
         return Direction(kind: .undecided, suit: -1, name: "", faan: 0, suited: suited, rule: "")
     }
 
+    /* ---- the cheapest way to the table's minimum -----------------------------------
+       Hong Kong's minimum is the whole of its strategy, and a beginner's first mistake
+       is to build four runs and a pair -- a perfectly good hand everywhere else, and
+       one faan here, which at a three-faan table cannot be declared at all. A player
+       whose hand has not yet committed to anything needs to be told which way to go,
+       and the useful answer is the SHORTEST route that clears the floor, not the
+       biggest hand on the table.
+
+       Three routes are worth costing, because they are the three a middling hand can
+       actually reach: a half flush (one suit plus honours, three faan), all pungs
+       (three faan) and a clean flush (one suit, no honours, seven). Each is priced in
+       the tiles that would have to be replaced, which is the only currency the player
+       can compare them in. */
+    struct Route {
+        let name: String
+        let faan: Int
+        /// how many tiles in hand do not belong in it
+        let away: Int
+        /// what to do about it, in one clause
+        let step: String
+    }
+
+    static func route(_ hand: [Int], melds: [[Int]] = [],
+                      seatWind: Int = 27, roundWind: Int = 27, minFaan: Int = 3) -> Route? {
+        guard minFaan > 0 else { return nil }
+        let down = melds.flatMap { $0 }
+        let all = (hand + down).filter { $0 < 34 }
+        guard !all.isEmpty else { return nil }
+        var counts = [Int](repeating: 0, count: 34)
+        for tile in all { counts[tile] += 1 }
+
+        let openChow = melds.contains { meld in
+            guard let first = meld.first else { return false }
+            return !meld.allSatisfy { $0 == first }
+        }
+        let meldSuits = Set(down.filter { $0 < 27 }.map { Tiles.suitOf($0) })
+        /* A meld already down in one suit shuts the other two: those tiles never come
+           back, so a flush in anything else is not a route, it is a daydream. */
+        let openSuits = [0, 1, 2].filter { meldSuits.isEmpty || meldSuits == [$0] }
+        let honours = all.filter { $0 >= 27 }.count
+
+        var best: Route?
+        func offer(_ r: Route) {
+            guard r.faan >= minFaan else { return }
+            if best == nil || r.away < best!.away
+                || (r.away == best!.away && r.faan > best!.faan) { best = r }
+        }
+
+        for s in openSuits {
+            let mine = all.filter { Tiles.suitOf($0) == s }.count
+            guard mine > 0 else { continue }
+            let offSuit = all.filter { Tiles.suitOf($0) >= 0 && Tiles.suitOf($0) != s }.count
+            offer(Route(name: "a half flush in " + Tiles.suitNames[s], faan: 3,
+                        away: offSuit,
+                        step: "Keep the honours: in Hong Kong they are the faan that lifts it"))
+            offer(Route(name: "a clean flush in " + Tiles.suitNames[s], faan: 7,
+                        away: offSuit + honours,
+                        step: "Throw everything that is not " + Tiles.suitNames[s]))
+        }
+        if !openChow {
+            /* Four pungs and a pair: every pair you hold is a pung half-made, and what
+               is left over is what has to be thrown and redrawn. */
+            let pairs = counts.filter { $0 >= 2 }.count
+            let laid = melds.count
+            offer(Route(name: "all pungs", faan: 3,
+                        away: max(0, 4 - laid - pairs) * 2,
+                        step: "Collect pairs, not runs, and never break a pair to fill a chow"))
+        }
+        return best
+    }
+
     /* The suit the hand leans on, melds counted. Leaving the melds out of this read a hand
        with a bamboo chow and a dragon pung face up as whatever its concealed tiles happened
        to be most of -- and the cost below then protected that suit and threw the tiles the

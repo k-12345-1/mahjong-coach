@@ -160,6 +160,31 @@ let cleanish = ["bamboo-1", "bamboo-2", "bamboo-3", "bamboo-5", "bamboo-6", "bam
 check(Coach.direction(cleanish).kind == .halfFlush, "seven bamboo and a dragon is a half flush")
 check(Coach.faanCeiling(cleanish) >= 3, "and it can still reach three")
 
+/* The route to the table's floor. A beginner's hand that has committed to nothing gets
+   told which way is shortest, and the answer has to move with the minimum and with what
+   is already face up -- those are the two things that decide it. */
+let scattered = ["characters-2", "characters-3", "characters-5", "characters-7",
+                 "characters-8", "dots-4", "bamboo-9", "red-dragon"].map(face)
+if let road = Coach.route(scattered, minFaan: 3) {
+    check(road.faan >= 3, "a route that does not clear the floor is not a route")
+    check(road.name.contains("characters"), "the route follows the suit the hand already has")
+    check(road.away == 2, "the two tiles off that suit are what stands in the way")
+} else {
+    check(false, "a hand with five of one suit has a route to three faan")
+}
+check(Coach.route(scattered, minFaan: 0) == nil,
+      "with no floor there is nothing to steer towards, so nothing is said")
+/* A run already face up in bamboo kills all pungs and both flushes in anything else. */
+if let road = Coach.route(scattered, melds: [[18, 19, 20]], minFaan: 3) {
+    check(!road.name.contains("characters"),
+          "a bamboo chow down means the characters flush is gone, not merely expensive")
+}
+/* Clean beats mixed only when it costs no more; it never costs less. */
+if let road = Coach.route(["dots-1", "dots-3", "dots-5", "dots-7", "dots-9",
+                           "dots-2", "dots-4"].map(face), minFaan: 3) {
+    check(road.faan == 7 && road.away == 0, "a hand already all in one suit is shown the clean flush")
+}
+
 let choices = Coach.discardChoices(plain, exposed: 0, publicTiles: [])
 check(choices.first!.distance <= choices.last!.distance, "choices come back nearest-first")
 

@@ -189,95 +189,131 @@ struct SchoolStage: View {
 
     // MARK: - the felt itself
 
+    /* The same felt Play lays out, drawn the same way -- the picture at its own
+       strength over the lacquer green, not faded into a tint of it. The board three
+       lessons are played out on should be the board you then sit down at. */
     private var felt: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: side * 0.035, style: .continuous)
-                .fill(Lacquer.felt)
             Image("tile-table")
                 .resizable()
                 .scaledToFill()
                 .frame(width: side, height: side)
                 .clipped()
-                .opacity(0.55)
+                .background(Lacquer.felt)
                 .clipShape(RoundedRectangle(cornerRadius: side * 0.035, style: .continuous))
+            compass
             RoundedRectangle(cornerRadius: side * 0.035, style: .continuous)
                 .strokeBorder(Color.black.opacity(0.35), lineWidth: side * 0.018)
         }
     }
 
-    /* The four winds, each at its own edge facing its own seat, as the compass on the
-       real table has them. Seat 0 is nearest you and takes the bottom; the others go
-       round to the right, which is the way play runs seen from above. */
-    private func wind(_ p: Int, lit: Bool, shown: Bool) -> some View {
-        /* Upright, all four of them, which is NOT what the compass on the real table
-           does -- there each wind faces its own seat, because four people are sitting
-           round it. This is a diagram, read by one person from one side, and a lesson
-           whose question is which seat follows which cannot afford three of its four
-           names to be upside down. */
-        Text(["東", "南", "西", "北"][p])
-            .font(.custom("Songti TC", fixedSize: side * 0.082))
-            .foregroundStyle(lit ? Lacquer.gold : Lacquer.compass.opacity(1.4))
-            .offset(x: [0, side * 0.295, 0, -side * 0.295][p],
-                    y: [side * 0.295, 0, -side * 0.295, 0][p])
-            .opacity(shown ? 1 : 0)
-            .scaleEffect(shown ? 1 : 0.7)
+    /* Play's own compass: the eight-point rose and the four winds at the middle of the
+       felt, each facing its own seat, the one whose turn it is picked out in gold. It
+       is the same drawing and the same shape, so the table reads as the table. */
+    private var compass: some View {
+        let box = side * Felt.compass
+        return ZStack {
+            TableView.Rose()
+                .stroke(Lacquer.compass.opacity(0.78), lineWidth: 1)
+                .frame(width: side * Felt.rose, height: side * Felt.rose)
+            ForEach(0..<4, id: \.self) { p in
+                Text(Tiles.windMarks[p])
+                    .font(.custom("Songti TC", fixedSize: side * Felt.compassType))
+                    .foregroundStyle(seatLit(p) ? Lacquer.compassLit : Lacquer.compass)
+                    .offset(y: box * 0.334)
+                    .rotationEffect(.degrees(Double(p) * -90))
+            }
+        }
+        .frame(width: box, height: box)
+        .animation(.easeInOut(duration: 0.3), value: beat)
+        .animation(.easeInOut(duration: 0.25), value: runner)
     }
 
-    /// A seat's row of tiles, drawn as one bar lying along its own edge.
-    private func bar(_ p: Int, length: CGFloat, thick: CGFloat, out: CGFloat,
-                     tint: Color, shown: Bool = true) -> some View {
-        RoundedRectangle(cornerRadius: thick * 0.28, style: .continuous)
-            .fill(tint)
-            .frame(width: length, height: thick)
-            .offset(y: out)
-            .rotationEffect(.degrees(Double(p) * -90))
-            .opacity(shown ? 1 : 0)
+    /// whichever seat the beat has the light on, read by the compass and the seat labels
+    private func seatLit(_ p: Int) -> Bool { lit(p) }
+
+    /* A seat's tiles: real ones, face down, lying along that seat's own edge, as they
+       lie on the board in Play. They were pale bars, which read as a diagram of a table
+       rather than as a table. */
+    private func tiles(_ p: Int, count n: Int, width w: CGFloat, out: CGFloat,
+                       shown: Bool = true) -> some View {
+        HStack(spacing: max(1, side * Felt.gap)) {
+            ForEach(0..<max(n, 1), id: \.self) { _ in
+                TileView(tile: nil, width: w, labelled: false)
+            }
+        }
+        .offset(y: out)
+        .rotationEffect(.degrees(Double(p) * -90))
+        .opacity(shown ? 1 : 0)
     }
 
-    private var ivory: Color { Color(red: 240/255, green: 232/255, blue: 212/255) }
-
-    /// A single tile, face down or up, as a small rounded rectangle.
-    private func chip(_ w: CGFloat, up: Bool = true) -> some View {
-        RoundedRectangle(cornerRadius: w * 0.22, style: .continuous)
-            .fill(up ? ivory : Color(red: 122/255, green: 158/255, blue: 92/255))
-            .frame(width: w, height: w * 1.31)
-            .shadow(color: .black.opacity(0.35), radius: 1, y: 1)
+    /// One tile face up, from the same art the board deals.
+    private func face(_ tile: Int, _ w: CGFloat) -> some View {
+        TileView(tile: tile, width: w, shadow: 2, labelled: false)
     }
+
+    /* Who is sitting where, in letters, outside their own tiles. The compass carries the
+       winds the way the table does -- each facing its own seat, so three of the four are
+       turned away from the reader -- and the one lesson whose question is which seat
+       follows which cannot be answered off a board like that. Only that lesson gets
+       them; the other two are not about the names. */
+    private func seatName(_ p: Int, out: CGFloat) -> some View {
+        Text(["EAST", "SOUTH", "WEST", "NORTH"][p])
+            .eyebrow(size: side > 200 ? 9 : 7, tracking: 0.1)
+            .foregroundStyle(seatLit(p) ? Lacquer.gold : Lacquer.compass)
+            .offset(x: [0, out, 0, -out][p], y: [out, 0, -out, 0][p])
+            .animation(.easeInOut(duration: 0.3), value: beat)
+            .animation(.easeInOut(duration: 0.25), value: runner)
+    }
+
+}
+
+// MARK: - the measures every sequence shares
+
+extension SchoolStage {
+    /* How far out a row of tiles of this width stands: the same arithmetic Play uses to
+       keep four seats off each other, so a hand sits where a hand sits. */
+    func reach(_ w: CGFloat) -> CGFloat {
+        side * 0.5 - side * Felt.inset - w * Felt.aspect / 2
+    }
+    /// a seat's own tiles, at the size the board deals them
+    var seatTile: CGFloat { side * 0.063 }
+    /// the wall stands inside the seats, between the players and the middle
+    var wallTile: CGFloat { side * 0.062 }
+    var wallOut: CGFloat { reach(seatTile) - seatTile * Felt.aspect - side * 0.022 }
 }
 
 // MARK: - sitting down
 
 extension SchoolStage {
-    /* Who sits where, and which way it goes round. East takes the near edge, because
-       the near edge is the seat you are in everywhere else in the app, and the others
-       follow to the right -- counterclockwise seen from above, which is how a table
-       actually runs. */
+    /* Who sits where, and which way it goes round. East takes the near edge, because the
+       near edge is the seat you are in everywhere else in the app, and the others follow
+       to the right -- counterclockwise seen from above, which is how a table runs. */
     @ViewBuilder var seating: some View {
-        let thick = side * 0.046
-        let out = side * 0.385
+        let w = seatTile
+        let out = reach(w)
 
         ForEach(0..<4, id: \.self) { p in
-            bar(p, length: side * 0.42, thick: thick, out: out,
-                tint: lit(p) ? Lacquer.gold.opacity(0.85) : ivory.opacity(0.5),
-                shown: p == 0 || beat >= 1)
+            tiles(p, count: 6, width: w, out: out, shown: p == 0 || beat >= 1)
+                .animation(.easeInOut(duration: 0.45), value: beat)
         }
         ForEach(0..<4, id: \.self) { p in
-            wind(p, lit: lit(p), shown: p == 0 || beat >= 1)
+            /* Set in from the tiles rather than beside them: ranged against the row
+                   they name, EAST and SOUTH ran under the end of the row to their right. */
+                seatName(p, out: side * 0.255)
+                .opacity(p == 0 || beat >= 1 ? 1 : 0)
+                .animation(.easeInOut(duration: 0.45), value: beat)
         }
-        .animation(.easeInOut(duration: 0.4), value: beat)
-        .animation(.easeInOut(duration: 0.3), value: runner)
 
-        /* The two dice, in the middle where they are thrown. They are only there for
-           the roll itself and go once a seat has been settled on. */
-        HStack(spacing: side * 0.03) {
-            die(3); die(5)
-        }
-        .opacity(beat == 0 ? 1 : 0)
-        .animation(.easeInOut(duration: 0.4), value: beat)
+        /* The two dice, in the middle where they are thrown, and gone once a seat has
+           been settled on. */
+        HStack(spacing: side * 0.03) { die(3); die(5) }
+            .opacity(beat == 0 ? 1 : 0)
+            .animation(.easeInOut(duration: 0.4), value: beat)
 
-        /* The first tile, thrown into the middle by East. */
-        chip(side * 0.075)
-            .offset(y: beat >= 2 ? side * 0.10 : out)
+        /// the first tile, thrown into the middle by East
+        face(Tiles.faces.firstIndex(of: "bamboo-5") ?? 0, side * 0.07)
+            .offset(y: beat >= 2 ? side * 0.115 : out)
             .opacity(beat == 2 || beat == 3 ? 1 : 0)
             .animation(.timingCurve(0.2, 0.75, 0.2, 1, duration: 0.55), value: beat)
 
@@ -287,24 +323,23 @@ extension SchoolStage {
             .trim(from: 0, to: 0.86)
             .stroke(Lacquer.gold.opacity(0.42),
                     style: StrokeStyle(lineWidth: side * 0.011, lineCap: .round))
-            .frame(width: side * 0.44, height: side * 0.44)
+            .frame(width: side * 0.52, height: side * 0.52)
             .rotationEffect(.degrees(Double(max(runner, 0)) * -90 + 104))
             .opacity(beat == 3 ? 1 : 0)
             .animation(.easeInOut(duration: 0.35), value: beat)
             .animation(.easeInOut(duration: 0.42), value: runner)
     }
 
-    /// which seat is lit at this moment
+    /// which seat the light is on at this moment
     func lit(_ p: Int) -> Bool {
         switch kind {
         case .seating:
             if beat == 3 { return p == runner }
-            if beat == 4 { return p == 0 }
-            if beat <= 2 { return p == 0 }
-            return false
+            return p == 0 && beat != 5
         case .wall:
             if beat == 3 { return runner >= 0 && p == runner % 4 }
-            return false
+            if beat >= 4 { return p == 2 }
+            return p == 0 && beat <= 2
         case .turn:
             if beat == 4 { return p == 1 }
             if beat == 5 { return true }
@@ -312,14 +347,13 @@ extension SchoolStage {
         }
     }
 
-    /// A die, drawn with its pips, for the roll.
+    /// A die, with its pips, for the roll.
     func die(_ n: Int) -> some View {
-        let d = side * 0.085
+        let d = side * 0.082
         let pip = d * 0.16
-        /// the three columns and three rows a die's pips sit on
         let spots: [Int: [(CGFloat, CGFloat)]] = [
             3: [(-1, -1), (0, 0), (1, 1)],
-            5: [(-1, -1), (1, -1), (0, 0), (-1, 1), (1, 1)]
+            5: [(-1, -1), (1, -1), (0, 0), (-1, 1), (1, 1)],
         ]
         return RoundedRectangle(cornerRadius: d * 0.2, style: .continuous)
             .fill(Lacquer.cream)
@@ -340,115 +374,109 @@ extension SchoolStage {
 
 extension SchoolStage {
     /* The square of four walls, the roll, the count round to the wall that is opened,
-       and the break itself. The stacks are drawn as one bar a side rather than thirty-six
-       little tiles: at three hundred points across, eighteen stacks a side is a tile
-       every four points, which reads as a dotted line and not as a wall. The one place
-       it is worth drawing them singly is the break, so that is where they are. */
+       and the break itself.
+       ponytail: nine stacks a side, not eighteen. At three hundred points across,
+       eighteen is a tile every four points, which reads as a dotted line and not as a
+       wall; the caption says the true number. Draw the eighteen if the square ever gets
+       a screen big enough to carry them. */
     @ViewBuilder var wall: some View {
-        let thick = side * 0.055
+        let w = wallTile
         /// apart while they are being built, pushed together from the second beat
-        let out = beat >= 1 ? side * 0.345 : side * 0.425
+        let out = beat >= 1 ? wallOut : wallOut + side * 0.055
 
-        /* Each wall is as long as the square is wide, so the four of them close at the
-           corners. Cut shorter they stood as four loose planks with daylight at every
-           corner, which is the one thing a wall is not. */
         ForEach(0..<4, id: \.self) { p in
-            bar(p, length: 2 * out + thick, thick: thick, out: out,
-                tint: lit(p) ? Lacquer.gold.opacity(0.8) : ivory.opacity(0.62))
+            wallRow(p, width: w, out: out, broken: p == 2 && beat >= 4)
+                .animation(.timingCurve(0.2, 0.75, 0.2, 1, duration: 0.6), value: beat)
         }
-        .animation(.timingCurve(0.2, 0.75, 0.2, 1, duration: 0.6), value: beat)
-        .animation(.easeInOut(duration: 0.22), value: runner)
-
-        /* The winds last, so no wall is drawn over the name of the seat behind it. */
-        ForEach(0..<4, id: \.self) { p in
-            wind(p, lit: lit(p), shown: true)
-        }
-        .animation(.easeInOut(duration: 0.22), value: runner)
-
-        /* The break: a gap cut in West's wall, seven stacks in from its right-hand end,
-           with the live wall on one side of it and the dead wall on the other. */
-        Group {
-            Rectangle()
-                .fill(Lacquer.felt)
-                .frame(width: side * 0.022, height: thick * 1.5)
-                .offset(x: side * 0.10, y: -out)
-            Rectangle()
-                .fill(Color(red: 170/255, green: 26/255, blue: 20/255).opacity(0.85))
-                .frame(width: side * 0.20, height: thick)
-                .offset(x: side * 0.21, y: -out)
-                .opacity(beat >= 7 ? 1 : 0)
-        }
-        .opacity(beat >= 4 ? 1 : 0)
-        .animation(.easeInOut(duration: 0.4), value: beat)
 
         HStack(spacing: side * 0.03) { die(3); die(5) }
             .opacity(beat == 2 || beat == 3 ? 1 : 0)
             .animation(.easeInOut(duration: 0.4), value: beat)
 
-        /* The hands, dealt out from the break: each seat's tiles arrive inside its own
-           wall, two at a time, and East ends with one more than the rest. */
+        /* The hands, dealt out from the break. They sit outside the wall, between it and
+           the player, which is where a hand sits -- and East ends with one more. */
         ForEach(0..<4, id: \.self) { p in
-            let n = beat >= 6 ? (p == 0 ? 7 : 6) : 6
-            HStack(spacing: side * 0.008) {
-                ForEach(0..<n, id: \.self) { _ in chip(side * 0.040) }
-            }
-            .offset(y: out - thick * 2.1)
-            .rotationEffect(.degrees(Double(p) * -90))
-            .opacity(beat >= 5 ? 1 : 0)
-            .scaleEffect(beat >= 5 ? 1 : 0.8)
+            tiles(p, count: beat >= 6 && p == 0 ? 8 : 7, width: seatTile,
+                  out: reach(seatTile), shown: beat >= 5)
+                .scaleEffect(beat >= 5 ? 1 : 0.86)
+                .animation(.timingCurve(0.2, 0.75, 0.2, 1, duration: 0.5), value: beat)
         }
-        .animation(.timingCurve(0.2, 0.75, 0.2, 1, duration: 0.5), value: beat)
 
+        /* Against the wall it names, not adrift in the middle of the felt. */
         Text("DEAD WALL")
-            .eyebrow(size: 9, tracking: 0.16)
+            .eyebrow(size: side > 200 ? 9 : 8, tracking: 0.16)
             .foregroundStyle(Lacquer.gold)
-            .offset(y: -side * 0.20)
+            .offset(x: -side * 0.17, y: -out + w * Felt.aspect * 0.5 + side * 0.045)
             .opacity(beat >= 7 ? 1 : 0)
             .animation(.easeInOut(duration: 0.4), value: beat)
+    }
+
+    /* One wall. Once it is opened it comes apart at the break: the live wall on one side
+       of the gap, and past it the tiles replacements are drawn from, which the last beat
+       marks. */
+    private func wallRow(_ p: Int, width w: CGFloat, out: CGFloat, broken: Bool) -> some View {
+        let gap = max(1, side * Felt.gap)
+        return HStack(spacing: gap) {
+            ForEach(0..<6, id: \.self) { _ in TileView(tile: nil, width: w, labelled: false) }
+            if broken { Color.clear.frame(width: w * 0.8) }
+            ForEach(0..<3, id: \.self) { _ in
+                TileView(tile: nil, width: w, labelled: false)
+                    .overlay {
+                        /* Marked the way the coach marks a tile on the board -- a gold
+                           dashed ring -- and only on the wall that was opened. A red
+                           wash over every wall said all four were dead, which is both
+                           untrue and the opposite of what the beat is pointing at. */
+                        RoundedRectangle(cornerRadius: w * 0.115, style: .continuous)
+                            .strokeBorder(Lacquer.gold,
+                                          style: StrokeStyle(lineWidth: 1.5, dash: [2.5, 2]))
+                            .padding(-1.5)
+                            .opacity(broken && beat >= 7 ? 1 : 0)
+                    }
+            }
+        }
+        .offset(y: out)
+        .rotationEffect(.degrees(Double(p) * -90))
     }
 }
 
 // MARK: - taking a turn
 
 extension SchoolStage {
-    /* Take one, put one down -- then who may take what has been put down. The first
-       half is a tile moving twice; the second is which seats light up when a claim is
-       named, because that is the whole of the rule. */
+    /* Take one, put one down -- then who may take what has been put down. The first half
+       is a tile moving twice; the second is which seats light up when a claim is named,
+       because that is the whole of the rule. */
     @ViewBuilder var turn: some View {
-        let thick = side * 0.046
-        let out = side * 0.385
+        let w = seatTile
+        let out = reach(w)
 
         ForEach(0..<4, id: \.self) { p in
-            bar(p, length: side * 0.42, thick: thick, out: out,
-                tint: lit(p) ? Lacquer.gold.opacity(0.85) : ivory.opacity(0.5))
-            wind(p, lit: lit(p), shown: true)
+            tiles(p, count: 6, width: w, out: out)
         }
-        .animation(.easeInOut(duration: 0.35), value: beat)
 
-        /* The wall it is drawn from, along the far edge. */
-        bar(2, length: side * 0.5, thick: side * 0.035, out: side * 0.30,
-            tint: ivory.opacity(0.34))
-            .opacity(beat == 1 ? 1 : 0.45)
+        /// the wall it is drawn from, lying inside the far seat
+        tiles(2, count: 6, width: wallTile, out: wallOut)
+            .opacity(beat == 1 ? 1 : 0.5)
+            .animation(.easeInOut(duration: 0.4), value: beat)
 
-        /* The tile taken: from the far wall down to your own edge. */
-        chip(side * 0.075)
-            .offset(y: beat >= 2 ? out - thick * 1.6 : -side * 0.30)
+        /// the tile taken: off the far wall and down into your own hand
+        face(Tiles.faces.firstIndex(of: "bamboo-5") ?? 0, side * 0.07)
+            .offset(y: beat >= 2 ? out - w * Felt.aspect * 1.15 : -wallOut)
             .opacity(beat >= 1 ? 1 : 0)
             .animation(.timingCurve(0.2, 0.75, 0.2, 1, duration: 0.6), value: beat)
 
-        /* The tile put down: out of your hand and face up in the middle. */
-        chip(side * 0.075)
-            .offset(y: beat >= 3 ? 0 : out - thick * 1.6)
-            .opacity(beat >= 3 && beat < 6 ? 1 : 0)
+        /// the tile put down: out of your hand and face up in the middle
+        face(Tiles.faces.firstIndex(of: "characters-3") ?? 0, side * 0.07)
             .overlay {
-                RoundedRectangle(cornerRadius: side * 0.075 * 0.22, style: .continuous)
-                    .strokeBorder(Lacquer.gold, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
-                    .frame(width: side * 0.075 + 6, height: side * 0.075 * 1.31 + 6)
+                RoundedRectangle(cornerRadius: side * 0.07 * 0.115, style: .continuous)
+                    .strokeBorder(Lacquer.gold, style: StrokeStyle(lineWidth: 2, dash: [3, 2.5]))
+                    .padding(-3)
                     .opacity(beat >= 4 ? 1 : 0)
             }
+            .offset(y: beat >= 3 ? side * 0.115 : out - w * Felt.aspect * 1.15)
+            .opacity(beat >= 3 && beat < 6 ? 1 : 0)
             .animation(.timingCurve(0.2, 0.75, 0.2, 1, duration: 0.55), value: beat)
 
-        /* What beats what, said once at the end rather than drawn. */
+        /// what beats what, said once at the end rather than drawn
         VStack(spacing: 3) {
             Text("WIN").eyebrow(size: 10, tracking: 0.18).foregroundStyle(Lacquer.gold)
             Text("PUNG · KONG").eyebrow(size: 10, tracking: 0.18)

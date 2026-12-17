@@ -153,6 +153,57 @@ export function direction(hand, melds = [], opts = {}) {
   return { kind: 'undecided', name: '', suited, rule: '' };
 }
 
+/* ---- the cheapest way to the table's minimum ------------------------------------
+   Hong Kong's minimum is the whole of its strategy, and a beginner's first mistake is
+   to build four runs and a pair -- a perfectly good hand everywhere else, and one faan
+   here, which at a three-faan table cannot be declared at all. A player whose hand has
+   not yet committed to anything needs to be told which way to go, and the useful answer
+   is the SHORTEST route that clears the floor, not the biggest hand on the table.
+
+   Three routes are worth costing, because they are the three a middling hand can
+   actually reach: a half flush, all pungs and a clean flush. Each is priced in the
+   tiles that would have to be replaced, which is the only currency the player can
+   compare them in. The app computes this the same way, in Coach.swift. */
+export function route(hand, melds = [], opts = {}) {
+  const { minFaan = 3 } = opts;
+  if (!minFaan) return null;
+  const down = melds.flat();
+  const all = [...hand, ...down].filter(tile => tile < 34);
+  if (!all.length) return null;
+  const counts = Array(34).fill(0);
+  for (const tile of all) counts[tile]++;
+
+  const openChow = melds.some(m => m.length && !m.every(t => t === m[0]));
+  const meldSuits = new Set(down.filter(tile => tile < 27).map(suitOf));
+  /* A meld already down in one suit shuts the other two: those tiles never come back,
+     so a flush in anything else is not a route, it is a daydream. */
+  const openSuits = [0, 1, 2].filter(s => !meldSuits.size || (meldSuits.size === 1 && meldSuits.has(s)));
+  const honours = all.filter(tile => tile >= 27).length;
+
+  let best = null;
+  const offer = r => {
+    if (r.faan < minFaan) return;
+    if (!best || r.away < best.away || (r.away === best.away && r.faan > best.faan)) best = r;
+  };
+  for (const s of openSuits) {
+    const mine = all.filter(tile => suitOf(tile) === s).length;
+    if (!mine) continue;
+    const offSuit = all.filter(tile => suitOf(tile) >= 0 && suitOf(tile) !== s).length;
+    offer({ name: 'a half flush in ' + SUITS[s], faan: 3, away: offSuit,
+            step: 'Keep the honours: in Hong Kong they are the faan that lifts it' });
+    offer({ name: 'a clean flush in ' + SUITS[s], faan: 7, away: offSuit + honours,
+            step: 'Throw everything that is not ' + SUITS[s] });
+  }
+  if (!openChow) {
+    /* Four pungs and a pair: every pair you hold is a pung half-made, and what is left
+       over is what has to be thrown and redrawn. */
+    const pairs = counts.filter(n => n >= 2).length;
+    offer({ name: 'all pungs', faan: 3, away: Math.max(0, 4 - melds.length - pairs) * 2,
+            step: 'Collect pairs, not runs, and never break a pair to fill a chow' });
+  }
+  return best;
+}
+
 /* A hand this close has stopped choosing what it wants to be, so shape decides the rest.
    The shedding rules below are opening-discard rules and they stop applying here. */
 const STILL_SHAPING = 2;

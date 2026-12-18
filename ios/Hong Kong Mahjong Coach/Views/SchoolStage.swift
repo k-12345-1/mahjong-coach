@@ -42,6 +42,9 @@ struct SchoolStage: View {
        out: three pictures of dice sitting still is a diagram of a roll. */
     @State var dice = [1, 2, 4]
     @State var tumbling = false
+    /* Whether the tile has left the wall yet. A tile already in the hand when the beat
+       opens is not a tile being taken, so the draw happens inside its own beat. */
+    @State var took = false
     /* Whether this instance has played once. The felt is rebuilt for each lesson,
        so a fresh one clears the question and a tap that replays it does not. */
     @State private var ran = false
@@ -60,7 +63,7 @@ struct SchoolStage: View {
         case .wall: return [
             Beat(say: "Each player builds a wall, two tiles high and eighteen long.",
                  hold: 2.8),
-            Beat(say: "Each is pushed in at an angle, so the corners meet with no gaps.",
+            Beat(say: "Each is pushed in at an angle, so the corners close up.",
                  hold: 2.8),
             Beat(say: "East rolls a seven.", hold: 2.0),
             Beat(say: "Counting round from East as one, the seventh seat is West.",
@@ -184,13 +187,25 @@ struct SchoolStage: View {
         guard !reduceMotion else { runner = kind == .wall ? 6 : 0; return }
         switch (kind, beat) {
         case (.seating, 3):
+            /* Counted up and never reset, so the ring turns one way for as long as the
+               beat holds. Taken back to nought at North it swung three quarters of a
+               turn the other way to reach East, which is backwards. */
+            var n = 0
             while !Task.isCancelled {
-                for p in 0..<4 {
-                    withAnimation(.easeInOut(duration: 0.3)) { runner = p }
-                    try? await Task.sleep(for: .seconds(0.52))
-                    if Task.isCancelled { return }
-                }
+                withAnimation(.easeInOut(duration: 0.3)) { runner = n }
+                n += 1
+                try? await Task.sleep(for: .seconds(0.52))
+                if Task.isCancelled { return }
             }
+        case (.turn, 0):
+            took = false
+        case (.turn, 1):
+            /* The tile is at the wall before it is off it. Taken the moment the beat
+               opens, there is nothing to see: the picture is the tile moving. */
+            took = false
+            try? await Task.sleep(for: .seconds(0.7))
+            if Task.isCancelled { return }
+            withAnimation(.timingCurve(0.2, 0.75, 0.2, 1, duration: 0.6)) { took = true }
         case (.seating, 0):
             /* Everyone rolls and the highest takes East, so East's own throw is a high
                one. The number is not counted on in this lesson; in the wall's it is. */
@@ -258,10 +273,14 @@ struct SchoolStage: View {
        lie on the board in Play. They were pale bars, which read as a diagram of a table
        rather than as a table. */
     private func tiles(_ p: Int, count n: Int, width w: CGFloat, out: CGFloat,
-                       shown: Bool = true) -> some View {
+                       shown: Bool = true,
+                       faces list: [Int] = SchoolStage.hand) -> some View {
         HStack(spacing: max(1, side * Felt.gap)) {
-            ForEach(0..<max(n, 1), id: \.self) { _ in
-                TileView(tile: nil, width: w, labelled: false)
+            ForEach(0..<max(n, 1), id: \.self) { i in
+                /* Your own hand lies face up and the other three lie face down, which
+                   is the table you sit down to in Play. Four identical rows of backs
+                   are a diagram of a table; this is a table. */
+                TileView(tile: p == 0 ? Self.held(i, list) : nil, width: w, labelled: false)
             }
         }
         .offset(y: out)
@@ -333,6 +352,44 @@ extension SchoolStage {
     }
     /// how far back along itself each wall is pushed, which is what shuts the corners
     var wallShift: CGFloat { -wallTile * Felt.aspect / 2 }
+
+    /* The walls, at rest and while they are still being built: how far out from the
+       middle, how far back along themselves, and how far off true. They are never
+       straightened -- a pushed-together wall sits at an angle to the next one, which is
+       what shuts the corner, and four rows squared up to the table is the thing the
+       pushing is undoing. The slide at rest is narrow at both ends: nothing opens the
+       corners (so it cannot be less), and the row's trailing end has to stop short of
+       the hand lying along the next edge (so it cannot be much more). Probing the page
+       at every hundredth put the window at 0.008 to 0.013; Checks keeps it there. */
+    var wallRest: (out: CGFloat, slide: CGFloat, turn: Double) { (wallOut, side * 0.01, -3) }
+    var wallBuilt: (out: CGFloat, slide: CGFloat, turn: Double) {
+        (wallOut + side * 0.03, side * 0.055, -8)
+    }
+
+    /* The thirteen the near seat is holding, in the order Play sorts them: a lone nine
+       of characters, two runs of dots, three bamboo and a spare, and a pair of red
+       dragons. It is a real hand rather than a row of backs, because the lesson is
+       about the table you are about to sit at. */
+    static let hand = [8, 11, 12, 13, 15, 16, 17, 19, 20, 21, 25, 31, 31]
+    /// the fourteenth East is holding over the thirteen, and the tile it throws first
+    static let spare = 29        // west: a lone wind, which is where most hands start
+    /// the tile taken off the wall in the turn lesson, or claimed instead of taken
+    static let drawn = 22        // 5 bamboo, which fills the 2-3-4 already in the hand
+    /// and the one put down in its place: the one tile in the hand that builds nothing
+    static let thrown = 8        // 9 characters, the lone terminal
+
+    /* The hand once the turn has been taken: the nine of characters is gone and the
+       tile off the wall is at the end of the row, where Play puts one just drawn. */
+    static let afterTurn = Array(hand.dropFirst()) + [drawn]
+
+    static func held(_ i: Int, _ list: [Int] = hand) -> Int {
+        i < list.count ? list[i] : spare
+    }
+
+    /// where the i'th tile of a row of n sits along that row, from the row's middle
+    func along(_ i: Int, of n: Int, width w: CGFloat) -> CGFloat {
+        (CGFloat(i) - CGFloat(n - 1) / 2) * (w + max(1, side * Felt.gap))
+    }
 }
 
 // MARK: - sitting down
@@ -346,7 +403,10 @@ extension SchoolStage {
         let out = reach(w)
 
         ForEach(0..<4, id: \.self) { p in
-            tiles(p, count: 6, width: w, out: out, shown: p == 0 || beat >= 1)
+            /* Thirteen is what a hand is, and East is holding the fourteenth until it
+               throws it: a match opens with East putting one tile down. */
+            tiles(p, count: p == 0 && beat < 2 ? 14 : 13, width: w, out: out,
+                  shown: p == 0 || beat >= 1)
                 .animation(.easeInOut(duration: 0.45), value: beat)
         }
         ForEach(0..<4, id: \.self) { p in
@@ -363,9 +423,12 @@ extension SchoolStage {
             .opacity(beat == 0 ? 1 : 0)
             .animation(.easeInOut(duration: 0.4), value: beat)
 
-        /// the first tile, thrown into the middle by East
-        face(Tiles.faces.firstIndex(of: "bamboo-5") ?? 0, side * 0.07)
-            .offset(y: beat >= 2 ? side * 0.115 : out)
+        /* The first tile of the match, out of the end of East's row -- where the
+           fourteenth was lying a moment ago -- and into East's own discards, at the
+           distance from the middle Play throws a tile to. */
+        face(Self.spare, w)
+            .offset(x: beat >= 2 ? 0 : along(13, of: 14, width: w),
+                    y: beat >= 2 ? side * Felt.riverOut : out)
             .opacity(beat == 2 || beat == 3 ? 1 : 0)
             .animation(.timingCurve(0.2, 0.75, 0.2, 1, duration: 0.55), value: beat)
 
@@ -386,7 +449,10 @@ extension SchoolStage {
     func lit(_ p: Int) -> Bool {
         switch kind {
         case .seating:
-            if beat == 3 { return p == runner }
+            /* The counting runs on past North into East again rather than starting
+               over: a ring that snaps back round to East is play going the other way,
+               which is the one thing this lesson is for. */
+            if beat == 3 { return p == max(runner, 0) % 4 }
             return p == 0 && beat != 5
         case .wall:
             if beat == 3 { return runner >= 0 && p == runner % 4 }
@@ -472,15 +538,11 @@ extension SchoolStage {
        a screen big enough to carry them. */
     @ViewBuilder var wall: some View {
         let w = wallTile
-        /// apart while they are being built, pushed in from the second beat
-        /* How far out the walls stand before they are pushed in. Far enough to be
-           seen moving, near enough that the angled square still reads as a square:
-           at 0.055 out and five degrees over it read as four loose rows. */
-        let out = beat >= 1 ? wallOut : wallOut + side * 0.008
+        /// apart and well off true while they are built, pushed in from the second beat
+        let out = (beat >= 1 ? wallRest : wallBuilt).out
 
         ForEach(0..<4, id: \.self) { p in
-            wallRow(p, width: w, out: out, broken: p == 2 && beat >= 4,
-                    home: beat >= 1)
+            wallRow(p, width: w, broken: p == 2 && beat >= 4, home: beat >= 1)
                 .animation(.timingCurve(0.2, 0.75, 0.2, 1, duration: 0.7), value: beat)
         }
 
@@ -490,8 +552,11 @@ extension SchoolStage {
 
         /* The hands, dealt out from the break. They sit outside the wall, between it and
            the player, which is where a hand sits -- and East ends with one more. */
+        /* Twelve each while the deal goes round in twos, then the last one -- two of
+           them for East. The beats say fourteen and thirteen, so the hands have to be
+           fourteen and thirteen. */
         ForEach(0..<4, id: \.self) { p in
-            tiles(p, count: beat >= 6 && p == 0 ? 8 : 7, width: seatTile,
+            tiles(p, count: beat >= 6 ? (p == 0 ? 14 : 13) : 12, width: seatTile,
                   out: reach(seatTile), shown: beat >= 5)
                 .scaleEffect(beat >= 5 ? 1 : 0.86)
                 .animation(.timingCurve(0.2, 0.75, 0.2, 1, duration: 0.5), value: beat)
@@ -518,9 +583,10 @@ extension SchoolStage {
 
        `home` is false while they are still being built, and then they come in: out of
        the square, slid back along themselves and turned a few degrees off true. */
-    private func wallRow(_ p: Int, width w: CGFloat, out: CGFloat, broken: Bool,
+    private func wallRow(_ p: Int, width w: CGFloat, broken: Bool,
                          home: Bool) -> some View {
         let gap = max(1, side * Felt.gap)
+        let stand = home ? wallRest : wallBuilt
         /* The break is the stack that was lifted out, so it is drawn as a hole where a
            stack stood and not as a space wedged between them: the wall is the same
            length opened as closed, and the square stays shut either way. Wedged in, it
@@ -549,11 +615,12 @@ extension SchoolStage {
                     }
             }
         }
-        .rotationEffect(.degrees(home ? 0 : -3))
-        /* Slid back along itself by more than the angle swings its leading end
-           (wallOut * sin 3 is about 0.018 of the board), so the corners come close
-           without ever biting into each other. */
-        .offset(x: home ? wallShift : wallShift - side * 0.02, y: out)
+        /* It stays off true once it is in, because that is what a wall pushed in at
+           an angle looks like; what changes is how far out it stands and how far back
+           along itself it is slid. The slide beats the swing of the leading end at
+           both stands, so no two tiles ever cross. */
+        .rotationEffect(.degrees(stand.turn))
+        .offset(x: wallShift - stand.slide, y: stand.out)
         .rotationEffect(.degrees(Double(p) * -90))
     }
 }
@@ -568,30 +635,54 @@ extension SchoolStage {
         let w = seatTile
         let out = reach(w)
 
+        /* Thirteen throughout, but not the same thirteen: once the tile is thrown the
+           hand holds the one taken off the wall instead of the one put down, or it is
+           a hand that threw a tile it is somehow still holding. */
         ForEach(0..<4, id: \.self) { p in
-            tiles(p, count: 6, width: w, out: out)
+            tiles(p, count: 13, width: w, out: out,
+                  faces: beat >= 3 ? Self.afterTurn : Self.hand)
         }
 
         /// the wall it is drawn from, lying inside the far seat
-        tiles(2, count: 6, width: wallTile, out: wallOut)
+        tiles(2, count: wallStacks, width: wallTile, out: wallOut)
             .opacity(beat == 1 ? 1 : 0.5)
             .animation(.easeInOut(duration: 0.4), value: beat)
 
-        /// the tile taken: off the far wall and down into your own hand
-        face(Tiles.faces.firstIndex(of: "bamboo-5") ?? 0, side * 0.07)
-            .offset(y: beat >= 2 ? out - w * Felt.aspect * 1.15 : -wallOut)
-            .opacity(beat >= 1 ? 1 : 0)
-            .animation(.timingCurve(0.2, 0.75, 0.2, 1, duration: 0.6), value: beat)
+        /* The tile taken: it lies on the far wall until the beat has been read, and
+           only then comes off it and down beside your own hand. */
+        face(Self.drawn, w)
+            /* It waits just inside the wall rather than on top of it -- a tile drawn
+               over the stack it came from is two tiles in one place. */
+            .offset(y: took ? out - w * Felt.aspect * 1.15
+                            : -wallOut + w * Felt.aspect * 1.15)
+            .opacity(beat == 1 ? 1 : 0)
+            .animation(.easeInOut(duration: 0.35), value: beat)
 
-        /// the tile put down: out of your hand and face up in the middle
-        face(Tiles.faces.firstIndex(of: "characters-3") ?? 0, side * 0.07)
+        /* Or the same tile from the other place it can come from: the seat before you
+           has just thrown it, and it is sitting in that seat's discards to be claimed.
+           Shown instead of the draw rather than beside it, because the beat says "or" --
+           and a tile cannot be taken from the wall and claimed off the table at once. */
+        face(Self.drawn, w)
             .overlay {
-                RoundedRectangle(cornerRadius: side * 0.07 * 0.115, style: .continuous)
+                RoundedRectangle(cornerRadius: w * 0.115, style: .continuous)
+                    .strokeBorder(Lacquer.gold, style: StrokeStyle(lineWidth: 2, dash: [3, 2.5]))
+                    .padding(-3)
+            }
+            .offset(x: -side * Felt.riverSide)
+            .opacity(beat == 2 ? 1 : 0)
+            .animation(.easeInOut(duration: 0.4), value: beat)
+
+        /* The tile put down: out of the end of your own row where it was lying -- the
+           one tile in the hand that builds nothing -- and face up in your discards. */
+        face(Self.thrown, w)
+            .overlay {
+                RoundedRectangle(cornerRadius: w * 0.115, style: .continuous)
                     .strokeBorder(Lacquer.gold, style: StrokeStyle(lineWidth: 2, dash: [3, 2.5]))
                     .padding(-3)
                     .opacity(beat >= 4 ? 1 : 0)
             }
-            .offset(y: beat >= 3 ? side * 0.115 : out - w * Felt.aspect * 1.15)
+            .offset(x: beat >= 3 ? 0 : along(0, of: 13, width: w),
+                    y: beat >= 3 ? side * Felt.riverOut : out)
             .opacity(beat >= 3 && beat < 6 ? 1 : 0)
             .animation(.timingCurve(0.2, 0.75, 0.2, 1, duration: 0.55), value: beat)
 

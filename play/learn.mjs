@@ -302,7 +302,7 @@ const FELT = {
   wall: {
     beats: [
       ['Each player builds a wall, two tiles high and eighteen long.', 2800],
-      ['Each is pushed in at an angle, so the corners meet with no gaps.', 2800],
+      ['Each is pushed in at an angle, so the corners close up.', 2800],
       ['East rolls a seven.', 2000],
       ['Counting round from East as one, the seventh seat is West.', 3200],
       ['Seven stacks in from that wall’s right-hand end: the break.', 2800],
@@ -339,9 +339,23 @@ const back = () => '<img class="felt-tile" draggable="false" decoding="async"'
   + ' width="208" height="272" alt="" src="tile-art/back.webp">';
 const front = f => '<img class="felt-tile felt-face" draggable="false" decoding="async"'
   + ' width="208" height="272" alt="" src="tile-art/rendered-fronts/' + f + '.webp">';
-/// a seat's own tiles, lying along that seat's edge, as they lie on the board in Play
-const row = (p, n, cls) => '<span class="' + cls + ' p' + p + '">'
-  + back().repeat(n) + '</span>';
+/* The thirteen the near seat is holding, in the order Play sorts them: a lone nine of
+   characters, two runs of dots, three bamboo and a spare, and a pair of red dragons.
+   A real hand rather than a row of backs, because the lesson is about the table you
+   are about to sit down at. */
+const HAND = ['characters-9', 'dots-3', 'dots-4', 'dots-5', 'dots-7', 'dots-8', 'dots-9',
+              'bamboo-2', 'bamboo-3', 'bamboo-4', 'bamboo-8', 'red-dragon', 'red-dragon'];
+/// the fourteenth East is holding over the thirteen, and the tile it throws first
+const SPARE = 'west';
+/// the tile taken off the wall in the turn lesson, or claimed instead of taken
+const DRAWN = 'bamboo-5';
+/// and the one put down in its place: the one tile in the hand that builds nothing
+const THROWN = 'characters-9';
+/* A seat's own tiles, lying along that seat's edge, as they lie on the board in Play:
+   yours face up and the other three face down. */
+const row = (p, n, cls, extra) => '<span class="' + cls + ' p' + p + '">'
+  + (p === 0 ? HAND.slice(0, n).map(front).join('') : back().repeat(n))
+  + (extra || '') + '</span>';
 /* Play's own compass, the same markup the board uses: the eight-point rose and the four
    winds at the middle of the felt, each facing its own seat. */
 const COMPASS = '<div class="practice-compass felt-compass" aria-hidden="true">'
@@ -364,7 +378,12 @@ const feltHTML = kind =>
      not also carry the shared seat rows: the two sat one on top of the other and the
      felt showed a ring of tiles that was really two. The app has always drawn only the
      hands there; this is the page catching up. */
-  + (kind === 'wall' ? '' : [0, 1, 2, 3].map(p => row(p, 6, 'felt-seat')).join(''))
+  /* The near seat's fourteenth, in both lessons that have one: East's spare until it
+     throws it, and in the turn lesson the tile off the wall, which takes the place of
+     the one put down -- a hand that threw a tile it is still holding is not a hand. */
+  + (kind === 'wall' ? '' : [0, 1, 2, 3].map(p => row(p, 13, 'felt-seat',
+      p !== 0 ? '' : '<i class="extra">'
+        + front(kind === 'seating' ? SPARE : DRAWN) + '</i>')).join(''))
   /* Who is sitting where, in letters, on the one lesson whose question is which seat
      follows which. The compass carries the winds the way the table does -- each facing
      its own seat, so three of the four are turned away -- and that cannot be read. */
@@ -382,18 +401,26 @@ const feltHTML = kind =>
       ? [0, 1, 2, 3].map(p => '<span class="felt-wall p' + p + '">'
           + back().repeat(9) + '<i class="felt-break">' + back() + '</i>'
           + '<span class="felt-deadrun">' + back().repeat(3) + '</span></span>').join('')
-        + [0, 1, 2, 3].map(p => row(p, 7, 'felt-hand')
-            .replace('</span>', '<i class="extra">' + back() + '</i></span>')).join('')
+        /* Twelve each while the deal goes round in twos, then one more -- two for
+           East. The beats say fourteen and thirteen, so the hands say it too. */
+        + [0, 1, 2, 3].map(p => row(p, 12, 'felt-hand',
+            '<i class="extra">' + (p === 0 ? front(HAND[12]) : back()) + '</i>'
+            + (p === 0 ? '<i class="extra2">' + front(SPARE) + '</i>' : ''))).join('')
         + '<b class="felt-deadcap">DEAD WALL</b>'
       : '')
   + (kind === 'turn'
-      ? '<span class="felt-wallbar">' + back().repeat(9) + '</span>'
-        + '<span class="felt-drawn">' + front('bamboo-5') + '</span>'
-        + '<span class="felt-disc">' + front('characters-3') + '</span>'
+      /* p2, like every other row: the class is what gives a row its --turn, and without
+         one the wall it is drawn from lay along the near edge, under the hand. */
+      ? '<span class="felt-wallbar p2">' + back().repeat(13) + '</span>'
+        + '<span class="felt-drawn">' + front(DRAWN) + '</span>'
+        /* The same tile from the other place it can come from: the seat before you has
+           just thrown it. Shown instead of the draw, because the beat says "or". */
+        + '<span class="felt-claim">' + front(DRAWN) + '</span>'
+        + '<span class="felt-disc">' + front(THROWN) + '</span>'
         + '<div class="felt-order"><b>WIN</b><b>PUNG · KONG</b><b>CHOW</b></div>'
       : '')
   + (kind === 'seating'
-      ? '<span class="felt-thrown">' + front('bamboo-5') + '</span><i class="felt-ring"></i>'
+      ? '<span class="felt-thrown">' + front(SPARE) + '</span><i class="felt-ring"></i>'
       : '')
   /* Hong Kong is thrown with three dice, and they are thrown: three pictures of dice
      sitting still is a diagram of a roll. runFelt tumbles them and settles them. */
@@ -446,6 +473,14 @@ function runFelt(el) {
     if (kind === 'seating' && i === 0) roll([6, 5, 4]);
     if (kind === 'wall' && i === 2) roll([1, 2, 4]);
     clearInterval(inner); inner = null;
+    /* The tile is on the wall until the beat has been read, and only then comes off
+       it: taken the moment the beat opens, there is nothing to see. */
+    el.classList.toggle('took', false);
+    if (kind === 'turn' && i === 1 && !still) {
+      clock.push(setTimeout(() => el.classList.add('took'), 700));
+    }
+    const ring = el.querySelector('.felt-ring');
+    if (ring) ring.style.removeProperty('--spin');
     const mode = spec.lit[i];
     if (still || typeof mode !== 'string') { el.dataset.lit = mode == null ? -1 : mode; return; }
     let n = 0;
@@ -455,6 +490,10 @@ function runFelt(el) {
       /* seating goes round and round; the wall counts to seven and stops on it */
       if (mode === 'count' && n > 6) { clearInterval(inner); inner = null; return; }
       el.dataset.lit = n % 4;
+      /* The ring is turned by a figure that only ever falls, so it keeps going the way
+         play goes. Set from the seat it is on, it swung three quarters of a turn
+         backwards to get from North to East, which is the one thing this is for. */
+      if (ring) ring.style.setProperty('--spin', (135 - 90 * n) + 'deg');
     }, mode === 'count' ? 340 : 520);
   };
 

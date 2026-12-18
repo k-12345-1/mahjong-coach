@@ -1486,9 +1486,16 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
 .felt-seat,.felt-hand{--out:var(--seat-out)}
 /* The wall stands inside the seats, between the players and the middle. */
 .felt-wall,.felt-wallbar{--out:var(--wall-out)}
+/* A wall is never straightened. It is shoved forward AND along, and it stays off
+   true once it is in, because that angle is what shuts the corner against the next
+   wall's inner edge -- four walls squared up to the table meet corner to corner with
+   a gap at each one, and the gaps are the thing the pushing is for. The slide at rest
+   is narrow at both ends: less opens the corners, more runs the row's trailing end into
+   the hand lying along the next edge. .008 to .013 of the board is the whole window. */
 .felt-wall{
   transform:translate(-50%,-50%) rotate(var(--turn,0deg))
-            translate(var(--wall-shift),var(--out));
+            translate(calc(var(--wall-shift) - var(--fs)*.01),var(--out))
+            rotate(-3deg);
   transition:transform .7s cubic-bezier(.2,.75,.2,1);
 }
 
@@ -1515,6 +1522,26 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
    way round is drawn only while it is being said. */
 .felt-stage[data-felt="seating"][data-beat="0"] .felt-seat:not(.p0),
 .felt-stage[data-felt="seating"][data-beat="0"] .felt-name:not(.p0){opacity:0}
+/* Thirteen is what a hand is, and East is holding the fourteenth until it throws
+   it: a match opens with East putting one tile down. */
+.felt-seat i.extra{display:none}
+.felt-stage[data-felt="seating"]:is([data-beat="0"],[data-beat="1"]) .felt-seat.p0 i.extra{
+  display:block;
+}
+/* And in the turn lesson the other way about: once the nine of characters has gone out,
+   the tile taken off the wall stands at the end of the row, where Play puts one just
+   drawn -- thirteen either side of the throw, but not the same thirteen. */
+.felt-stage[data-felt="turn"]:is([data-beat="3"],[data-beat="4"],[data-beat="5"],[data-beat="6"])
+  .felt-seat.p0 i.extra{display:block}
+.felt-stage[data-felt="turn"]:is([data-beat="3"],[data-beat="4"],[data-beat="5"],[data-beat="6"])
+  /* the row's own first tile: the one inside the extra is a first child too */
+  .felt-seat.p0 > img:first-child{display:none}
+/* The first tile of the match, out of the end of East's row -- where the fourteenth was
+   lying a moment ago -- and into East's own discards, at Play's own river distance. */
+.felt-stage[data-felt="seating"] .felt-thrown{
+  transform:translate(-50%,-50%)
+            translate(calc(var(--fs)*.3436),calc(var(--fs)*.413638));
+}
 .felt-dice{
   display:flex;gap:calc(var(--fs)*.012);transform:translate(-50%,-50%);
   opacity:0;transition:opacity .4s ease;
@@ -1572,7 +1599,7 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
   transform:translate(-50%,-50%) translateY(calc(var(--fs)*.402));
 }
 .felt-stage[data-felt="seating"]:is([data-beat="2"],[data-beat="3"]) .felt-thrown{
-  opacity:1;transform:translate(-50%,-50%) translateY(calc(var(--fs)*.115));
+  opacity:1;transform:translate(-50%,-50%) translateY(calc(var(--fs)*.19432));
 }
 .felt-ring{
   width:calc(var(--fs)*.52);height:calc(var(--fs)*.52);border-radius:50%;
@@ -1592,11 +1619,12 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
    walls pushed straight in meet corner to corner with a gap at each one, and the gaps
    are the thing the pushing is for. On the first beat they are still being built:
    out of the square, slid back along themselves and a few degrees off true. */
+/* Still being built: further out, slid further back, and further off true. */
 .felt-stage[data-felt="wall"][data-beat="0"] .felt-wall{
   transform:translate(-50%,-50%) rotate(var(--turn,0deg))
-            translate(calc(var(--wall-shift) - var(--fs)*.02),
-                      calc(var(--out) + var(--fs)*.008))
-            rotate(-3deg);
+            translate(calc(var(--wall-shift) - var(--fs)*.055),
+                      calc(var(--out) + var(--fs)*.03))
+            rotate(-8deg);
 }
 /* The break: a gap cut in the wall that was opened, and past it the tiles replacements
    come from. Only that wall -- a mark on all four said all four were dead. */
@@ -1629,25 +1657,43 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
 .felt-stage[data-felt="wall"]:is([data-beat="5"],[data-beat="6"],[data-beat="7"]) .felt-hand{
   opacity:1;transform:translate(-50%,-50%) rotate(var(--turn,0deg)) translateY(var(--out));
 }
-.felt-hand i.extra{display:none}
-.felt-stage[data-felt="wall"]:is([data-beat="6"],[data-beat="7"]) .felt-hand.p0 i.extra{display:block}
+.felt-hand i.extra,.felt-hand i.extra2{display:none}
+.felt-stage[data-felt="wall"]:is([data-beat="6"],[data-beat="7"]) .felt-hand i.extra,
+.felt-stage[data-felt="wall"]:is([data-beat="6"],[data-beat="7"]) .felt-hand.p0 i.extra2{
+  display:block;
+}
 
 /* Taking a turn: a tile comes off the wall and into your hand, a tile goes out of your
    hand into the middle, and then who may take it. */
 .felt-wallbar{opacity:.5;transition:opacity .4s ease}
 .felt-stage[data-felt="turn"][data-beat="1"] .felt-wallbar{opacity:1}
+/* The tile taken: it waits just inside the wall rather than on top of it -- a tile
+   drawn over the stack it came from is two tiles in one place -- and comes off it only
+   once the beat has been read, which is what runFelt's .took marks. */
 .felt-stage[data-felt="turn"] .felt-drawn{
-  transform:translate(-50%,-50%) translateY(calc(var(--fs)*-.30));
+  transform:translate(-50%,-50%) translateY(calc(var(--fs)*-.272157));
 }
-.felt-stage[data-felt="turn"]:not([data-beat="0"]) .felt-drawn{opacity:1}
-.felt-stage[data-felt="turn"]:not([data-beat="0"]):not([data-beat="1"]) .felt-drawn{
-  transform:translate(-50%,-50%) translateY(calc(var(--fs)*.306));
+.felt-stage[data-felt="turn"][data-beat="1"] .felt-drawn{opacity:1}
+.felt-stage[data-felt="turn"][data-beat="1"].took .felt-drawn{
+  transform:translate(-50%,-50%) translateY(calc(var(--fs)*.346172));
 }
+/* Or the same tile from the other place it can come from: the seat before you has just
+   thrown it, and it is lying in that seat's discards to be claimed. */
+.felt-claim{
+  display:block;opacity:0;
+  transition:opacity .4s ease;
+  transform:translate(-50%,-50%) translateX(calc(var(--fs)*-.160405));
+}
+.felt-stage[data-felt="turn"][data-beat="2"] .felt-claim{opacity:1}
+.felt-claim .felt-tile{outline:1.5px dashed #f9d782;outline-offset:3px}
+/* The tile put down: out of the end of your own row where it was lying, and face up
+   in your own discards. */
 .felt-stage[data-felt="turn"] .felt-disc{
-  transform:translate(-50%,-50%) translateY(calc(var(--fs)*.306));
+  transform:translate(-50%,-50%)
+            translate(calc(var(--fs)*-.31719),calc(var(--fs)*.413638));
 }
 .felt-stage[data-felt="turn"]:is([data-beat="3"],[data-beat="4"],[data-beat="5"]) .felt-disc{
-  opacity:1;transform:translate(-50%,-50%) translateY(calc(var(--fs)*.115));
+  opacity:1;transform:translate(-50%,-50%) translateY(calc(var(--fs)*.19432));
 }
 .felt-stage[data-felt="turn"]:is([data-beat="4"],[data-beat="5"]) .felt-disc .felt-tile{
   outline:1.5px dashed #f9d782;outline-offset:3px;

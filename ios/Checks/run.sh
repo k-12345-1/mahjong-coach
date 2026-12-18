@@ -336,7 +336,7 @@ if ! grep -qE "var seatTile: CGFloat \{ min\(.*fits\(" "$SRC/Views/SchoolStage.s
   echo "FAIL: seatTile is set by eye and can outgrow the ring it sits in"; exit 1; fi
 # The wall lesson deals its own hands at the seats, so it must not also carry the shared
 # seat rows: the two sat one on the other and the felt showed a ring that was really two.
-if ! grep -q "kind === 'wall' ? '' : \[0, 1, 2, 3\].map(p => row(p, 6, 'felt-seat'))" \
+if ! grep -q "kind === 'wall' ? '' : \[0, 1, 2, 3\].map(p => row(p, 13, 'felt-seat'," \
   "$WEB/play/learn.mjs"; then
   echo "FAIL: the page's wall lesson draws seat rows under the hands it deals"; exit 1; fi
 echo "the school's felt is Play's board, and no row outgrows its ring"
@@ -407,12 +407,55 @@ TILE=$(grep -o 'static let tile: CGFloat = 0\.[0-9]*' "$SRC/Engine/Felt.swift" |
 awk -v d="$DIE" -v w="0$WDIE" -v t="$TILE" 'BEGIN{exit !(d>0 && w>0 && d<t && w<t)}' \
   || { echo "FAIL: a die is drawn as wide as the tiles it is thrown beside ($DIE/$WDIE vs $TILE)"; exit 1; }
 
-# Before they are pushed in, the walls stand angled. A row turned by A swings its leading
-# end A along itself, so the slide back has to beat that or the corners cross.
-ANG=$(grep -o 'home ? 0 : -[0-9.]*' "$SRC/Views/SchoolStage.swift" | grep -o '[0-9.]*$')
-SLIDE=$(grep -o 'wallShift - side \* 0\.[0-9]*' "$SRC/Views/SchoolStage.swift" | grep -o '0\.[0-9]*')
-awk -v a="$ANG" -v s="$SLIDE" 'BEGIN{exit !(a>0 && s > 0.3396*sin(a*3.14159265/180))}' \
-  || { echo "FAIL: the angled walls bite into each other at the corners ($ANG deg, $SLIDE)"; exit 1; }
+# The walls are never straightened: they are pushed in at an angle and stay there, both
+# while they are built and once they are in. A row turned by A swings its leading end
+# wall-out * sin A along itself, so each stand's slide back has to beat that or the
+# corners cross. Both stands are read out of the source and the arithmetic done on them.
+REST=$(grep -o '(wallOut, side \* 0\.[0-9]*, -[0-9.]*)' "$SRC/Views/SchoolStage.swift")
+BUILT=$(grep -o '(wallOut + side \* 0\.[0-9]*, side \* 0\.[0-9]*, -[0-9.]*)' \
+  "$SRC/Views/SchoolStage.swift")
+RS=$(echo "$REST" | grep -o 'side \* 0\.[0-9]*' | grep -o '0\.[0-9]*')
+RA=$(echo "$REST" | grep -o '\-[0-9.]*)' | sed 's/[-)]//g')
+BO=$(echo "$BUILT" | grep -o 'side \* 0\.[0-9]*' | head -1 | grep -o '0\.[0-9]*')
+BS=$(echo "$BUILT" | grep -o 'side \* 0\.[0-9]*' | tail -1 | grep -o '0\.[0-9]*')
+BA=$(echo "$BUILT" | grep -o '\-[0-9.]*)' | sed 's/[-)]//g')
+# At rest the slide has a floor and a ceiling. Nothing at all opens the corners the
+# push is there to shut; too much runs the row's trailing end (wall-out + half a tile's
+# depth + the slide) into the hand lying along the next edge, which starts half a tile
+# inside Play's own seat distance. Probing the page put the window at .008 to .013.
+awk -v rs="$RS" -v ra="$RA" -v ba="$BA" \
+  'BEGIN{d=0.044865*1.3077/2; exit !(ra>0 && ba>0 && rs>=0.008 \
+                                     && 0.3396+d+rs < 0.413638-d-0.003)}' \
+  || { echo "FAIL: the angled walls do not clear the hands and each other ($REST)"; exit 1; }
+grep -q 'var(--wall-shift) - var(--fs)\*\.01)' "$WEB/play/style.css" \
+  || { echo "FAIL: the page's walls rest at a different slide from the app's"; exit 1; }
+grep -q 'rotate(-3deg);' "$WEB/play/style.css" \
+  || { echo "FAIL: the page straightens the walls once they are pushed in"; exit 1; }
+
+# Every row on the felt carries its seat's class: that class is the only thing that
+# gives it a --turn, and the wall bar without one lay along the near edge under the hand.
+grep -q 'class="felt-wallbar p2"' "$WEB/play/learn.mjs" \
+  || { echo "FAIL: the page's wall bar has no seat, so it lies at the near edge"; exit 1; }
+
+# Thirteen is what a hand is, and the near seat's own hand lies face up, as in Play.
+grep -q 'static let hand = \[8, 11, 12, 13, 15, 16, 17, 19, 20, 21, 25, 31, 31\]' \
+  "$SRC/Views/SchoolStage.swift" \
+  || { echo "FAIL: the app's school hand is not the thirteen tiles a hand is"; exit 1; }
+grep -q 'tile: p == 0 ? Self.held(i, list) : nil' "$SRC/Views/SchoolStage.swift" \
+  || { echo "FAIL: the app lays the near seat's own hand face down"; exit 1; }
+grep -q "p === 0 ? HAND.slice(0, n).map(front).join('') : back().repeat(n)" "$WEB/play/learn.mjs" \
+  || { echo "FAIL: the page lays the near seat's own hand face down"; exit 1; }
+node -e 'const s=require("fs").readFileSync("'"$WEB"'/play/learn.mjs","utf8");
+  const m=s.match(/const HAND = \[([^\]]*)\]/)[1].split(",").length;
+  if (m !== 13) { console.log("FAIL: the page\x27s school hand holds " + m); process.exit(1); }'
+# A tile in flight is one of Play's tiles, not a tile of its own size.
+grep -q 'side \* 0\.07' "$SRC/Views/SchoolStage.swift" \
+  && { echo "FAIL: the school throws a tile that is not the size Play deals one"; exit 1; }
+# The counting goes the way play goes, and never snaps back round to East.
+grep -q 'p == max(runner, 0) % 4' "$SRC/Views/SchoolStage.swift" \
+  || { echo "FAIL: the app's counting ring turns back on itself"; exit 1; }
+grep -q "setProperty('--spin', (135 - 90 \* n)" "$WEB/play/learn.mjs" \
+  || { echo "FAIL: the page's counting ring turns back on itself"; exit 1; }
 
 # The end of a hand: one row read across the middle of the board, with the felt cleared
 # under it. A row crossing three columns of tile backs is a row nobody can read.

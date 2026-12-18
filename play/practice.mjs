@@ -1,5 +1,5 @@
 import { discardChoices, faanCeiling, handDistance, recommend, route } from './coach.mjs';
-import { summary } from './review.mjs';
+import { result, summary } from './review.mjs';
 import { clack, meld, say, wash } from './sound.mjs';
 import { endCurtain } from './curtain.mjs';
 import { washTiles } from './shuffle.mjs';
@@ -394,7 +394,7 @@ function finish(message,winner){
     match.wins[winner]++;
     match.score[winner]+=(rows.find(r=>r.p===winner)||{faan:0}).faan;
   }
-  completedHands.push({winner,decisions:handDecisions.slice()});
+  completedHands.push({winner,decisions:handDecisions.slice(),you:rows.find(r=>r.p===0)});
   /* East keeps the deal by winning it. Otherwise it passes, and once it has been all
      the way round the table the prevailing wind moves on. After North, that is the
      match: the most faan over the four rounds takes it. */
@@ -576,6 +576,11 @@ function reviewContent(){
   const decisions=scope.flatMap(hand=>hand.decisions);
   const read=summary(decisions,{minFaan:minFaan(),hands:scope.length,
     wins:scope.filter(h=>h.winner===0).length});
+  /* How it went for you, and nothing about how it went for anyone else: the table's
+     closing line already reads the other three out. */
+  const you=scope.length?scope[scope.length-1].you:null;
+  const mine=result({...(you||{}),hands:scope.length,
+    wins:scope.filter(h=>h.winner===0).length});
   const scopeText=match.winner===null?'This hand':'Across '+scope.length+' completed hands';
   /* A fault is its tiles first and its sentence second: the tile that went out beside
      the tile that should have, which is the whole of the lesson, read at a glance. */
@@ -592,7 +597,7 @@ function reviewContent(){
     ? '<ol class="review-faults">'+read.work.map(shown).join('')+'</ol>'
       +(read.pattern?'<p class="review-pattern">'+read.pattern+'</p>':'')
     : '<p class="review-told">Nothing went wrong worth a lesson: every throw was the one the coach would have made, or as good as.</p>';
-  return '<p><strong>'+note+'</strong></p><p class="muted">'+scopeText+' · '+read.read
+  return '<p class="review-result">'+mine+'</p><p class="muted">'+scopeText+' · '+read.read
       +' decisions read · '+read.faults+' worth talking about</p>'
     +'<h3>What to work on</h3>'+work
     +'<h3>What went well</h3><ul class="review-well">'+read.well.map(x=>'<li>'+x+'</li>').join('')+'</ul>'

@@ -409,5 +409,26 @@ check(clean.clear && clean.work.isEmpty, "a hand with nothing wrong says nothing
 check(clean.well.first?.contains("won 1 hand") == true, "and the win leads what went well")
 check(Review.Kind.allCases.count == 6, "six kinds of mistake, no more")
 
+
+/* the review is of your play: it never names another seat's score */
+check(Review.result(won: true, faan: 4, had: "all pungs") == "You won the hand on 4 faan: all pungs.",
+      "a win is read back with the faan it was worth")
+check(Review.result(away: 3).contains("3 tiles from ready"),
+      "a hand that did not get there says how far off it was")
+check(!Review.result(away: 3).contains("South") && !Review.result(away: 3).contains("West"),
+      "and names no other seat")
+check(Review.result(hands: 4, wins: 2).contains("You won 2 hands of 4"),
+      "a match counts your hands only")
+
+
+/* a call that kills the minimum is the worst thing in the hand, not a footnote under it */
+let killer = Review.judge(Decision(kind: .call, turn: 7, text: "Called Pung on 1 bamboo.", tile: 9, dead: true))
+check(killer?.kind == .dead && killer?.label == Review.Kind.dead.label,
+      "a call that puts the minimum out of reach ranks as dead")
+check((killer?.cost ?? 0) > (Review.judge(thrown(distance: 5, bestDistance: 1), turn: 2)?.cost ?? 0),
+      "and outranks any number of steps back from ready")
+check(Review.judge(Decision(kind: .call, turn: 7, text: "Called Chow.", tile: 9))?.kind == .call,
+      "a call that only opens the hand still ranks as a call")
+
 print(failed == 0 ? "\(passed) checks passed" : "\(passed) passed, \(failed) FAILED")
 exit(failed == 0 ? 0 : 1)

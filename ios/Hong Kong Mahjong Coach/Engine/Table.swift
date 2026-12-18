@@ -803,6 +803,17 @@ final class Table {
                                   ? (match.lastWinner == 0 ? 1 : 0) : match.wins[0])
     }
 
+    /// How the hand, or the match, went for the player -- and for nobody else.
+    func yourResult() -> String {
+        let scope = match.winner == nil ? 1 : completed.count
+        let you = finalScores.first { $0.seat == 0 }
+        return Review.result(won: you?.won ?? false, faan: you?.faan ?? 0,
+                             had: you?.won == true ? (you?.note ?? "") : "",
+                             away: you?.away ?? 0, hands: scope,
+                             wins: match.winner == nil
+                                 ? (match.lastWinner == 0 ? 1 : 0) : match.wins[0])
+    }
+
     /// Every discard and call of the hands in the review's scope, in the order they happened.
     func reviewLines() -> [String] {
         let scope = match.winner == nil ? Array(completed.suffix(1)) : completed

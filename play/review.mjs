@@ -71,9 +71,13 @@ export function judgeDiscard(d) {
 export function judgeCall(d) {
   const { turn = 0, tile = -1, tileName = '', told = '', dead = false, efficient = false } = d;
   if (efficient) return null;
-  return { kind: 'call', label: KINDS.call.label, turn, tile, best: tile, coach: '',
+  /* A call that puts the table's minimum out of reach is the same mistake as the throw
+     that does it, and ranks with it: a hand that cannot be declared is the worst thing
+     that can happen to one, and it should not sit under three narrow waits. */
+  const kind = dead ? 'dead' : 'call';
+  return { kind, label: KINDS[kind].label, turn, tile, best: tile, coach: '',
            tiles: tile >= 0 ? [{ tile, name: tileName, caption: 'You called it' }] : [],
-           told, cost: KINDS.call.rank * 1000 + (dead ? 999 : 100),
+           told, cost: KINDS[kind].rank * 1000 + (dead ? 999 : 100),
            line: 'Turn ' + turn + ': ' + told };
 }
 
@@ -86,6 +90,20 @@ export function judgePass(d) {
            tiles: tile >= 0 ? [{ tile, name: tileName, caption: 'You passed' }] : [],
            told, cost: KINDS.call.rank * 1000 + 500,
            line: 'Turn ' + turn + ': you passed ' + tileName + '. ' + told };
+}
+
+/* The hand read back as it went for YOU. The table's own closing line names every
+   seat's score; this one does not. A review is of your play, and a column of other
+   people's results at the head of it is the first thing the eye stops on. */
+export function result({ won = false, faan = 0, had = '', away = 0, hands = 1, wins = 0 } = {}) {
+  if (hands > 1) return wins
+    ? 'You won ' + plural(wins, 'hand', 'hands') + ' of ' + hands + '.'
+    : 'You did not win a hand in ' + hands + '.';
+  if (won) return 'You won the hand' + (faan ? ' on ' + faan + ' faan' : '')
+    + (had ? ': ' + had + '.' : '.');
+  if (away > 0) return 'You did not win this one — '
+    + plural(away, 'tile', 'tiles') + ' from ready when it ended.';
+  return 'You did not win this one, though the hand was there at the end.';
 }
 
 /* The whole of a hand, or of a match, read back. `work` is what went wrong, worst

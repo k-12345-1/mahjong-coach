@@ -137,26 +137,12 @@ struct ReviewSheet: View {
                         .tracking(-0.69)
                         .foregroundStyle(Lacquer.cream)
 
-                    if !table.finalScores.isEmpty {
-                        VStack(alignment: .leading, spacing: 7) {
-                            ForEach(table.finalScores) { row in
-                                HStack(alignment: .firstTextBaseline) {
-                                    Text("\(row.mark)  \(row.name)")
-                                        .font(MG.mono(12))
-                                        .foregroundStyle(row.won ? Lacquer.gold : Lacquer.cream)
-                                    Spacer()
-                                    Text(row.score)
-                                        .font(MG.mono(12))
-                                        .foregroundStyle(Lacquer.warm)
-                                }
-                                if !row.note.isEmpty {
-                                    Text(row.note)
-                                        .webType(MG.display(13), lineHeight: 18.72, over: MG.uiDisplay(13))
-                                        .foregroundStyle(Lacquer.warm)
-                                }
-                            }
-                        }
-                    }
+                    /* Your result, and nobody else's: the curtain has just read the
+                       other three seats out tile by tile, and a review is of your play. */
+                    Text(table.yourResult())
+                        .webType(MG.display(17), lineHeight: 24, over: MG.uiDisplay(17))
+                        .foregroundStyle(Lacquer.cream)
+                        .fixedSize(horizontal: false, vertical: true)
 
                     /* Worst first, three at the most, and the tiles say it before the
                        words do: the tile that went out beside the tile that should have,
@@ -171,7 +157,7 @@ struct ReviewSheet: View {
                         ForEach(reading.work) { faultCard($0) }
                         if !reading.pattern.isEmpty {
                             Text(reading.pattern)
-                                .webType(MG.display(15), lineHeight: 22, over: MG.uiDisplay(15))
+                                .webType(MG.display(17), lineHeight: 25, over: MG.uiDisplay(17))
                                 .foregroundStyle(Lacquer.warm)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -222,7 +208,7 @@ struct ReviewSheet: View {
 
     private func line(_ text: String) -> some View {
         Text("· " + text)
-            .webType(MG.display(14), lineHeight: 20.16, over: MG.uiDisplay(14))
+            .webType(MG.display(16), lineHeight: 23, over: MG.uiDisplay(16))
             .foregroundStyle(Lacquer.say)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -234,31 +220,31 @@ struct ReviewSheet: View {
     private func faultCard(_ f: Review.Fault) -> some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 6) {
-                Text(f.label).font(MG.mono(11)).tracking(11 * 0.09)
+                Text(f.label).font(MG.mono(13)).tracking(13 * 0.08)
                     .textCase(.uppercase).foregroundStyle(Lacquer.gold)
-                Text("· turn \(f.turn)").font(MG.mono(11)).tracking(11 * 0.06)
+                Text("· turn \(f.turn)").font(MG.mono(13)).tracking(13 * 0.06)
                     .textCase(.uppercase).foregroundStyle(Lacquer.warm)
             }
             if !f.tiles.isEmpty {
                 HStack(alignment: .bottom, spacing: 14) {
                     ForEach(Array(f.tiles.enumerated()), id: \.element.id) { i, shown in
                         if i > 0 {
-                            Text("→").font(MG.mono(15)).foregroundStyle(Lacquer.warm)
-                                .padding(.bottom, 26)
+                            Text("→").font(MG.mono(17)).foregroundStyle(Lacquer.warm)
+                                .padding(.bottom, 30)
                                 .accessibilityHidden(true)
                         }
                         VStack(spacing: 5) {
                             Image(Tiles.image(shown.tile))
                                 .resizable().scaledToFit()
-                                .frame(width: 52)
+                                .frame(width: 62)
                                 .clipShape(RoundedRectangle(cornerRadius: 6))
                                 .overlay {
                                     RoundedRectangle(cornerRadius: 6)
                                         .strokeBorder(i > 0 ? Lacquer.gold : Lacquer.threw, lineWidth: 2)
                                 }
-                            Text(shown.caption).font(MG.mono(10)).foregroundStyle(Lacquer.warm)
+                            Text(shown.caption).font(MG.mono(12)).foregroundStyle(Lacquer.warm)
                             Text(shown.name)
-                                .webType(MG.display(13), lineHeight: 16, over: MG.uiDisplay(13))
+                                .webType(MG.display(15), lineHeight: 19, over: MG.uiDisplay(15))
                                 .foregroundStyle(Lacquer.cream)
                         }
                         .accessibilityElement(children: .combine)
@@ -266,7 +252,7 @@ struct ReviewSheet: View {
                 }
             }
             Text(f.coach.isEmpty ? f.told : f.told + " " + f.coach)
-                .webType(MG.display(15), lineHeight: 22, over: MG.uiDisplay(15))
+                .webType(MG.display(18), lineHeight: 26, over: MG.uiDisplay(18))
                 .foregroundStyle(Lacquer.cream)
                 .fixedSize(horizontal: false, vertical: true)
         }

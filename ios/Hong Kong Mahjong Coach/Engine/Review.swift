@@ -104,8 +104,12 @@ enum Review {
            face up, and what it costs is counted in faan before it is counted in shape. */
         case .call:
             guard !d.efficient else { return nil }
-            return Fault(kind: .call, label: Kind.call.label, turn: d.turn,
-                         cost: Kind.call.rank * 1000 + (d.dead ? 999 : 100),
+            /* A call that puts the table's minimum out of reach is the same mistake as
+               the throw that does it, and ranks with it: a hand that cannot be declared
+               is the worst thing that can happen to one. */
+            let kind: Kind = d.dead ? .dead : .call
+            return Fault(kind: kind, label: kind.label, turn: d.turn,
+                         cost: kind.rank * 1000 + (d.dead ? 999 : 100),
                          tiles: d.tile < 0 ? [] : [Shown(tile: d.tile, caption: "You called it")],
                          told: d.text, coach: "",
                          line: "Turn \(d.turn): " + d.text)
@@ -168,6 +172,27 @@ enum Review {
         var read: Int
         var hands: Int
         var clear: Bool
+    }
+
+    /* The hand read back as it went for YOU. The table's own closing line names every
+       seat's score; this one does not. A review is of your play, and a column of other
+       people's results at the head of it is the first thing the eye stops on. */
+    static func result(won: Bool = false, faan: Int = 0, had: String = "",
+                       away: Int = 0, hands: Int = 1, wins: Int = 0) -> String {
+        if hands > 1 {
+            return wins > 0
+                ? "You won " + plural(wins, "hand", "hands") + " of \(hands)."
+                : "You did not win a hand in \(hands)."
+        }
+        if won {
+            return "You won the hand" + (faan > 0 ? " on \(faan) faan" : "")
+                 + (had.isEmpty ? "." : ": " + had + ".")
+        }
+        if away > 0 {
+            return "You did not win this one \u{2014} " + plural(away, "tile", "tiles")
+                 + " from ready when it ended."
+        }
+        return "You did not win this one, though the hand was there at the end."
     }
 
     /* The whole of a hand, or of a match, read back. `work` is what went wrong, worst

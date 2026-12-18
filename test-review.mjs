@@ -1,6 +1,6 @@
 /* The hand read back: what the review calls a mistake, and in what order.
    Run with: node test-review.mjs */
-import { judgeDiscard, judgePass, summary, NARROW, KINDS } from './play/review.mjs';
+import { judgeCall, judgeDiscard, judgePass, summary, NARROW, KINDS, result } from './play/review.mjs';
 
 let checks = 0;
 const ok = (cond, what) => { checks++; if (!cond) { console.error('FAIL: ' + what); process.exit(1); } };
@@ -78,5 +78,23 @@ ok(clean.clear && !clean.work.length, 'a hand with nothing wrong says nothing is
 ok(/won 1 hand/.test(clean.well[0]), 'and the win leads what went well');
 
 ok(Object.keys(KINDS).length === 6, 'six kinds of mistake, no more');
+
+
+/* the review is of your play: it never names another seat's score */
+ok(result({ won: true, faan: 4, had: 'all pungs' }) === 'You won the hand on 4 faan: all pungs.',
+   'a win is read back with the faan it was worth');
+ok(/3 tiles from ready/.test(result({ away: 3 })), 'a hand that did not get there says how far off it was');
+ok(!/South|West|North/.test(result({ away: 3 })), 'and names no other seat');
+ok(/You won 2 hands of 4/.test(result({ hands: 4, wins: 2 })), 'a match counts your hands only');
+
+
+/* a call that kills the minimum is the worst thing in the hand, not a footnote under it */
+const killer = judgeCall({ turn: 7, tile: 9, tileName: '1 bamboo', told: 'Called Pung on 1 bamboo.', dead: true });
+ok(killer.kind === 'dead' && killer.label === KINDS.dead.label,
+   'a call that puts the minimum out of reach ranks as dead');
+ok(killer.cost > judgeDiscard(bend({ distance: 5, bestDistance: 1 })).cost,
+   'and outranks any number of steps back from ready');
+ok(judgeCall({ turn: 7, tile: 9, told: 'Called Chow.' }).kind === 'call',
+   'a call that only opens the hand still ranks as a call');
 
 console.log(checks + ' checks passed');

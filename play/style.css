@@ -330,6 +330,10 @@ footer{color:var(--muted)}
 .practice-coach ul,.practice-coach ol{padding-inline-start:1.25em;font-size:.87rem}
 .practice-coach li{margin:.45em 0}
 .practice-coach summary{cursor:pointer;color:#f9d782}
+/* What went wrong, worst first. The fault is named in gold at the head of the line so
+   the three of them can be read down the page without reading the lines themselves. */
+.review-faults li b{color:#f9d782;font-weight:600}
+.review-pattern{margin:.6em 0 0;color:#ffd9a8;font-size:.87rem}
 .practice-coach details ol{max-height:18rem;overflow:auto}
 
 /* Play uses the lacquer backdrop as an uninterrupted stage for the board. */

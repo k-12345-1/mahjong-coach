@@ -206,6 +206,12 @@ struct TableView: View {
         .coordinateSpace(name: "glass")
         .onPreferenceChange(FeltFrame.self) { felt = $0 }
         .sheet(isPresented: $reviewOpen) { ReviewSheet() }
+        /* The review used to be there to be asked for. Asked for, it was mostly not
+           asked for: the hand that could teach you something is over and the next one is
+           a tap away. It opens itself now, once the curtain has read the last hand out. */
+        .onChange(of: curtain) { was, now in
+            if now == nil, was != nil, table.phase == .ended, table.coach { reviewOpen = true }
+        }
         .onChange(of: table.phase) { _, now in
             if now == .ended { Haptics.thud() }
             down = now == .ended

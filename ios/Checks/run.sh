@@ -10,6 +10,7 @@ swiftc -O -o "$out/checks" \
   "$SRC/Engine/Hand.swift" \
   "$SRC/Engine/Scoring.swift" \
   "$SRC/Engine/Coach.swift" \
+  "$SRC/Engine/Review.swift" \
   "$SRC/Engine/Deal.swift" \
   "$SRC/Engine/Felt.swift" \
   "$SRC/Engine/Knock.swift" \
@@ -556,4 +557,21 @@ grep -q '\.curtain:has(\.curtain-tile\.up) \.curtain-tile:not(\.up)' "$WEB/play/
 # And it is read on the board, not in the middle of a window the board does not fill.
 grep -q 'felt.midX - glass.width / 2' "$SRC/Views/Curtain.swift" \
   || { echo "FAIL: the curtain is hung on the glass rather than on the table"; exit 1; }
+# The hand read back. The page keeps its own copy of what a mistake is called, so the two
+# lists of kinds and the one threshold between them have to stay the same list.
+grep -q 'case dead, back, value, lane, call, narrow' "$SRC/Engine/Review.swift" \
+  || { echo "FAIL: the app has stopped naming the six mistakes"; exit 1; }
+for kind in dead back value lane call narrow; do
+  grep -q "^  $kind: " "$WEB/play/review.mjs" \
+    || { echo "FAIL: the page does not name the $kind mistake the app does"; exit 1; }
+done
+grep -q 'static let narrow = 4' "$SRC/Engine/Review.swift" \
+  && grep -q 'export const NARROW = 4' "$WEB/play/review.mjs" \
+  || { echo "FAIL: a narrowed wait starts at a different number on each side"; exit 1; }
+# And it is shown, not waited for: the review opens itself once the hand is counted out.
+grep -q 'table.phase == .ended, table.coach { reviewOpen = true }' "$SRC/Views/TableView.swift" \
+  || { echo "FAIL: the app keeps its review behind the button again"; exit 1; }
+grep -q 'coachOpen=coach;paint();' "$WEB/play/practice.mjs" \
+  || { echo "FAIL: the page keeps its review behind the button again"; exit 1; }
+
 echo "a die is smaller than a tile, the angled walls clear each other, and a lifted hand is read over bare felt"

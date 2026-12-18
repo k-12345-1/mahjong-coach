@@ -1,4 +1,5 @@
 import { discardChoices, faanCeiling, handDistance, recommend, route } from './coach.mjs';
+import { summary } from './review.mjs';
 import { clack, meld, say, wash } from './sound.mjs';
 import { endCurtain } from './curtain.mjs';
 import { washTiles } from './shuffle.mjs';
@@ -413,7 +414,10 @@ function finish(message,winner){
   /* the hand is spent, but the standings it fed into are not */
   keep(true);
   /* the table turns itself over and each hand shows what it was worth */
-  const counted=()=>{counting=false;paint();};
+  /* It used to be there to be asked for. Asked for, it was mostly not asked for: the
+     hand that could teach you something is over and the next one is a click away. It
+     opens itself now, once the table has finished counting, and closes on a key. */
+  const counted=()=>{counting=false;coachOpen=coach;paint();};
   try{endCurtain(root,rows).then(counted,err=>{console.error('curtain failed',err);counted();});}
   catch(err){console.error('curtain failed',err);counting=false;}
 }
@@ -570,24 +574,22 @@ function claimAdvice(){
 function reviewContent(){
   const scope=match.winner===null?completedHands.slice(-1):completedHands;
   const decisions=scope.flatMap(hand=>hand.decisions);
-  const strong=decisions.filter(x=>x.kind==='strong');
-  const improve=decisions.filter(x=>x.kind==='improve');
-  const calls=decisions.filter(x=>x.kind==='call');
+  const read=summary(decisions,{minFaan:minFaan(),hands:scope.length,
+    wins:scope.filter(h=>h.winner===0).length});
   const list=items=>'<ul>'+items.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
-  const wins=scope.filter(h=>h.winner===0).length;
-  const positives=[];
-  if(wins)positives.push('You won '+wins+(wins===1?' hand.':' hands.'));
-  if(strong.length)positives.push(strong.length+' discard'+(strong.length===1?' tied':'s tied')+' the best option for hand shape and unseen improving copies. '+strong[0].text);
-  const efficientCall=calls.find(x=>x.efficient);
-  if(efficientCall)positives.push(efficientCall.text);
-  const next=improve.slice().sort((a,b)=>b.cost-a.cost).slice(0,3).map(x=>x.text);
-  if(improve.length)next.push('Before discarding, compare hand distance first, then how many unseen tiles improve each option.');
-  if(calls.some(x=>!x.efficient))next.push('Before calling, check what it does to your hand shape and how you plan to earn fan with an open hand.');
   const scopeText=match.winner===null?'This hand':'Across '+scope.length+' completed hands';
-  return '<p><strong>'+note+'</strong></p><p>'+scopeText+' · '+decisions.length+' decisions reviewed</p>'+
-    '<h3>What went well</h3>'+list(positives.length?positives:['No clear strengths to highlight from the decisions recorded.'])+
-    '<h3>What to work on</h3>'+list(next.length?next:['No lower-ranked discards stood out. In the next hand, practice identifying a path to 3 fan early.'])+
-    (decisions.length?'<details><summary>Review every discard and call</summary><ol>'+decisions.map(x=>'<li>'+x.text+'</li>').join('')+'</ol></details>':'');
+  /* Worst first, three at the most. A player handed eleven faults goes away with none of
+     them; handed the one that cost the hand, they go away with that. */
+  const work=read.work.length
+    ? '<ol class="review-faults">'+read.work.map(f=>'<li><b>'+f.label+'.</b> '+f.line+'</li>').join('')+'</ol>'
+      +(read.pattern?'<p class="review-pattern">'+read.pattern+'</p>':'')
+    : '<p>Nothing went wrong worth a lesson: every throw was the one the coach would have made, or as good as.</p>';
+  return '<p><strong>'+note+'</strong></p><p class="muted">'+scopeText+' · '+read.read
+      +' decisions read · '+read.faults+' worth talking about</p>'
+    +'<h3>What to work on</h3>'+work
+    +'<h3>What went well</h3>'+list(read.well)
+    +(decisions.length?'<details><summary>Every discard and call</summary><ol>'
+      +decisions.map(x=>'<li>'+x.text+'</li>').join('')+'</ol></details>':'');
 }
 function claimDistance(opt){
   if(!opt.use||opt.name==='Kong')return null;
@@ -607,12 +609,22 @@ function discard(p,i){
     if(played.distance>best.distance)note+=' Discarding '+tileName(best.tile)+' instead would leave you '+distanceText(best.distance)+'.';
     else if(played.copies<best.copies)note+=' '+tileName(best.tile)+' kept the same hand distance with '+best.copies+' improving copies.';
     else note+=' That ties the strongest discard by hand distance and improving copies.';
-    const distanceCost=played.distance-best.distance;
-    const copyCost=best.copies-played.copies;
+    /* The review reads this back when the hand is over, and by then the wall has moved
+       on and nothing here can be measured again. So what the throw was judged on is
+       written down at the moment the tile leaves, not the sentence alone. */
+    const seatOf={seatWind:27+windOf(0),roundWind:27+match.round};
+    const dir=best.direction||{};
+    const laneSuit=(dir.kind==='half-flush'||dir.kind==='full-flush')&&n<27
+      && Math.floor(n/9)===dir.suit && Math.floor(best.tile/9)!==dir.suit ? suits[dir.suit] : '';
+    const pays=new Set([31,32,33,27+windOf(0),27+match.round]);
     handDecisions.push({
-      kind:distanceCost>0||copyCost>0?'improve':'strong',
-      cost:distanceCost*150+copyCost,
-      text:note,
+      kind:'discard', turn:rivers[0].length+1, text:note,
+      tile:n, tileName:tileName(n), best:best.tile, bestName:tileName(best.tile), why:best.why,
+      distance:played.distance, bestDistance:best.distance,
+      copies:played.copies, bestCopies:best.copies,
+      ceilingBefore:faanCeiling(hand,melds[0],seatOf),
+      ceiling:(best.ranked.find(c=>c.tile===n)||{}).ceiling,
+      minFaan:minFaan(), brokePair:hand.filter(t=>t===n).length>=2&&pays.has(n), laneSuit,
     });
   }
   hand.splice(i,1);
@@ -678,7 +690,21 @@ function claim(i){
   const after=claimDistance(opt);
   const before=handDistance(hands[0],melds[0].length);
   const impact=after===null?'':after<before?' It moved you closer to ready.':after===before?' It kept the same distance to ready.':' It left you farther from ready.';
-  handDecisions.push({kind:'call',efficient:opt.name==='Win'||(after!==null&&after<before),text:'Called '+callOf(opt)+' on '+tileName(n)+'.'+impact});
+  /* A set laid down cannot be picked up again, so what a call costs is counted in faan
+     before it is counted in shape: one that puts the floor out of reach is the worst
+     thing you can do with a tile, however much nearer ready it leaves you. */
+  const seatOf={seatWind:27+windOf(0),roundWind:27+match.round};
+  let dead=false;
+  if(minFaan()&&opt.use&&opt.use.length){
+    const rest=hands[0].slice();
+    for(const tile of opt.use)rest.splice(rest.indexOf(tile),1);
+    dead=faanCeiling(hands[0],melds[0],seatOf)>=minFaan()
+      && faanCeiling(rest,[...melds[0],[...opt.use,n].sort((a,b)=>a-b)],seatOf)<minFaan();
+  }
+  handDecisions.push({kind:'call',turn:rivers[0].length+1,
+    efficient:opt.name==='Win'||(!dead&&after!==null&&after<before),dead,
+    text:'Called '+callOf(opt)+' on '+tileName(n)+'.'+impact
+      +(dead?' It also put '+minFaan()+' faan out of reach: the hand could not be declared after that.':'')});
   resolveClaim(p,n,opt);
 }
 /* The call, said on the table for a moment. The board is redrawn whenever anything on it
@@ -981,7 +1007,14 @@ export function mountPractice(el){
     switch(b.dataset.practice){
       case 'tile': if(phase==='player'){if(i===choice){discard(0,i);break;}choice=i;paint();root.querySelector('[data-practice="tile"][data-i="'+i+'"]')?.focus();}break;
       case 'claim': if(phase==='offer')claim(i);break;
-      case 'pass': if(phase==='offer'){const {p,bot,n}=offer;handDecisions.push({kind:'pass',text:'Passed on '+tileName(n)+' without opening another set.'});if(bot)resolveClaim(p,n,bot);else takeTurn((p+1)%4);}break;
+      case 'pass': if(phase==='offer'){const {p,bot,n}=offer;
+        /* Asked at the moment it was passed up, not afterwards: a pass is only a mistake
+           where the coach, looking at that tile, said to take it. */
+        const told=claimAdvice();
+        handDecisions.push({kind:'pass',turn:rivers[0].length+1,
+          text:'Passed on '+tileName(n)+' without opening another set.',
+          advised:told&&told.take?told.why:''});
+        if(bot)resolveClaim(p,n,bot);else takeTurn((p+1)%4);}break;
       case 'win': if(phase==='player'&&canSelfDraw&&winsWith(0,hands[0],true))finish('You win by self-draw.',0);break;
       case 'open-coach': coachOpen=true;paint();break;
       case 'close-coach': closeCoach();break;

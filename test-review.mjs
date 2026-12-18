@@ -1,0 +1,72 @@
+/* The hand read back: what the review calls a mistake, and in what order.
+   Run with: node test-review.mjs */
+import { judgeDiscard, judgePass, summary, NARROW, KINDS } from './play/review.mjs';
+
+let checks = 0;
+const ok = (cond, what) => { checks++; if (!cond) { console.error('FAIL: ' + what); process.exit(1); } };
+
+/* a throw the coach agrees with, which every case below bends one way or another */
+const fine = {
+  turn: 1, tile: 5, tileName: '6 characters', best: 5, bestName: '6 characters', why: 'it costs the hand least',
+  distance: 2, bestDistance: 2, copies: 10, bestCopies: 10,
+  ceiling: 7, ceilingBefore: 7, minFaan: 3,
+};
+const bend = extra => ({ ...fine, ...extra });
+
+ok(judgeDiscard(fine) === null, 'the coach\u2019s own tile is not a mistake');
+
+/* the floor is the whole of Hong Kong, so losing it outranks every shape fault */
+const dead = judgeDiscard(bend({ ceiling: 1, tile: 31, tileName: 'red dragon', best: 5 }));
+ok(dead.kind === 'dead', 'a throw that drops the hand under the minimum is dead');
+ok(/could not be declared/.test(dead.line), 'and says so in words');
+ok(judgeDiscard(bend({ ceiling: 1, minFaan: 0 })) === null,
+   'with no minimum in force there is no floor to lose');
+ok(judgeDiscard(bend({ ceiling: 1, ceilingBefore: 1 })) === null,
+   'a hand already under the floor was not killed by this throw');
+
+const back = judgeDiscard(bend({ distance: 3, best: 7, bestName: '8 characters' }));
+ok(back.kind === 'back', 'a throw that leaves the hand further from ready steps back');
+ok(/The coach would have thrown 8 characters/.test(back.line), 'the better tile is named');
+ok(dead.cost > back.cost, 'dead outranks a step back');
+
+const value = judgeDiscard(bend({ brokePair: true, tile: 32, tileName: 'green dragon' }));
+ok(value.kind === 'value', 'breaking a value pair is its own fault');
+ok(judgeDiscard(bend({ brokePair: true, minFaan: 0 })) === null,
+   'with no minimum a value pair is just a pair');
+
+const lane = judgeDiscard(bend({ laneSuit: 'dots' }));
+ok(lane.kind === 'lane' && /dots/.test(lane.line), 'throwing the suit you are collecting is named');
+ok(back.cost > value.cost && value.cost > lane.cost, 'the order is dead, back, value, lane');
+
+ok(judgeDiscard(bend({ copies: 10 - NARROW })).kind === 'narrow', 'four draws lost is worth saying');
+ok(judgeDiscard(bend({ copies: 10 - NARROW + 1 })) === null, 'three is noise');
+ok(lane.cost > judgeDiscard(bend({ copies: 0 })).cost, 'a narrowed wait is the quietest fault');
+
+ok(judgePass({ turn: 4, text: 'Passed on 3 dots.', advised: '' }) === null,
+   'a pass the coach did not want is not a mistake');
+ok(judgePass({ turn: 4, text: 'Passed on 3 dots.', advised: 'it leaves you ready' }).kind === 'call',
+   'a pass the coach wanted taken is');
+
+/* a whole hand, read back */
+const hand = [
+  bend({ turn: 2, laneSuit: 'dots' }),
+  bend({ turn: 3, laneSuit: 'dots' }),
+  bend({ turn: 4, ceiling: 1 }),
+  fine,
+  { kind: 'call', turn: 5, text: 'Called Pung on 9 bamboo.', efficient: true },
+].map(d => ({ kind: 'discard', ...d }));
+const read = summary(hand, { minFaan: 3, hands: 1, wins: 0 });
+ok(read.work.length === 3, 'three faults at the most');
+ok(read.work[0].kind === 'dead', 'the worst is first whenever it happened');
+ok(/2 turns went the same way/.test(read.pattern), 'the repeated fault is called a habit');
+ok(read.well.some(w => /discard/.test(w)), 'the throws that were right are counted too');
+ok(read.faults === 3 && read.read === 5, 'every decision is read, not only the faulty ones');
+
+const clean = summary([{ kind: 'discard', ...fine }, { kind: 'discard', ...fine, turn: 2 }],
+                      { minFaan: 3, hands: 1, wins: 1 });
+ok(clean.clear && !clean.work.length, 'a hand with nothing wrong says nothing is wrong');
+ok(/won 1 hand/.test(clean.well[0]), 'and the win leads what went well');
+
+ok(Object.keys(KINDS).length === 6, 'six kinds of mistake, no more');
+
+console.log(checks + ' checks passed');

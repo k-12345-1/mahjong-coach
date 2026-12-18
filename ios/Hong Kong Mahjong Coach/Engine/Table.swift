@@ -143,14 +143,6 @@ final class Table {
     private var decisions: [Decision] = []
     private var completed: [[Decision]] = []
 
-    struct Decision {
-        enum Kind { case strong, improve, call, pass }
-        let kind: Kind
-        let cost: Int
-        let text: String
-        var efficient = false
-    }
-
     init() {
         if !restore() { reset(sounding: false) }
     }
@@ -337,10 +329,28 @@ final class Table {
             line += " That ties the strongest discard by hand distance and improving copies."
         }
         note = line
-        let distanceCost = played.distance - best.distance
-        let copyCost = best.copies - played.copies
-        decisions.append(Decision(kind: distanceCost > 0 || copyCost > 0 ? .improve : .strong,
-                                  cost: distanceCost * 150 + copyCost, text: line))
+        /* The review reads this back when the hand is over, and by then the wall has
+           moved on and nothing here can be measured again. So what the throw was judged
+           on is written down at the moment the tile leaves, not the sentence alone. */
+        var rest = hands[0]
+        if let i = rest.firstIndex(of: tile) { rest.remove(at: i) }
+        let seatW = 27 + wind(of: 0), roundW = 27 + match.round
+        let dir = best.direction
+        let flush = dir.kind == .halfFlush || dir.kind == .fullFlush
+        let lane = flush && Tiles.suitOf(tile) == dir.suit && Tiles.suitOf(best.tile) != dir.suit
+            ? Tiles.suitNames[dir.suit] : ""
+        let pays = Set(Tiles.dragons + [seatW, roundW])
+        decisions.append(Decision(kind: .discard, turn: rivers[0].count + 1, text: line,
+            thrown: Review.Throw(
+                tile: tile, best: best.tile, why: best.why,
+                distance: played.distance, bestDistance: best.distance,
+                copies: played.copies, bestCopies: best.copies,
+                ceiling: Coach.faanCeiling(rest, melds: melds[0], seatWind: seatW, roundWind: roundW),
+                ceilingBefore: Coach.faanCeiling(hands[0], melds: melds[0],
+                                                 seatWind: seatW, roundWind: roundW),
+                minFaan: minFaan,
+                brokePair: hands[0].filter { $0 == tile }.count >= 2 && pays.contains(tile),
+                laneSuit: lane)))
     }
 
     private func claimOptions(hand: [Int], meldCount: Int, tile: Int, isNext: Bool,
@@ -463,16 +473,35 @@ final class Table {
                 : after == before ? " It kept the same distance to ready."
                 : " It left you farther from ready."
         }
-        decisions.append(Decision(kind: .call, cost: 0,
-                                  text: "Called \(option.call) on \(Tiles.name(offer.tile)).\(impact)",
-                                  efficient: option.name == "Win" || (after.map { $0 < before } ?? false)))
+        /* A set laid down cannot be picked up again, so what a call costs is counted in
+           faan before it is counted in shape: one that puts the floor out of reach is the
+           worst thing you can do with a tile, however much nearer ready it leaves you. */
+        let seatW = 27 + wind(of: 0), roundW = 27 + match.round
+        var dead = false
+        if minFaan > 0, !option.use.isEmpty {
+            var rest = hands[0]
+            for tile in option.use { if let i = rest.firstIndex(of: tile) { rest.remove(at: i) } }
+            let opened = melds[0] + [(option.use + [offer.tile]).sorted()]
+            dead = Coach.faanCeiling(hands[0], melds: melds[0], seatWind: seatW, roundWind: roundW) >= minFaan
+                && Coach.faanCeiling(rest, melds: opened, seatWind: seatW, roundWind: roundW) < minFaan
+        }
+        decisions.append(Decision(kind: .call, turn: rivers[0].count + 1,
+            text: "Called \(option.call) on \(Tiles.name(offer.tile)).\(impact)"
+                + (dead ? " It also put \(minFaan) faan out of reach: the hand could not be"
+                        + " declared after that." : ""),
+            efficient: option.name == "Win" || (!dead && (after.map { $0 < before } ?? false)),
+            dead: dead))
         resolveClaim(from: offer.from, tile: offer.tile, option: option)
     }
 
     func pass() {
         guard let offer else { return }
-        decisions.append(Decision(kind: .pass, cost: 0,
-                                  text: "Passed on \(Tiles.name(offer.tile)) without opening another set."))
+        /* Asked at the moment it was passed up, not afterwards: a pass is only a mistake
+           where the coach, looking at that tile, said to take it. */
+        let told = claimAdvice()
+        decisions.append(Decision(kind: .pass, turn: rivers[0].count + 1,
+            text: "Passed on \(Tiles.name(offer.tile)) without opening another set.",
+            advised: told.take == nil ? "" : told.why))
         self.offer = nil
         if let bot = offer.bot { resolveClaim(from: offer.from, tile: offer.tile, option: bot) }
         else { takeTurn((offer.from + 1) % 4) }
@@ -767,27 +796,17 @@ final class Table {
     }
 
     /// What the review has to say about the hands played so far.
-    func review() -> (well: [String], work: [String], every: [String]) {
+    func review() -> Review.Reading {
         let scope = match.winner == nil ? Array(completed.suffix(1)) : completed
-        let all = scope.flatMap { $0 }
-        let strong = all.filter { $0.kind == .strong }
-        let calls = all.filter { $0.kind == .call }
-        var well: [String] = []
-        if let first = strong.first {
-            well.append("\(strong.count) discard\(strong.count == 1 ? " tied" : "s tied") the best option"
-                      + " for hand shape and unseen improving copies. " + first.text)
-        }
-        if let efficient = calls.first(where: { $0.efficient }) { well.append(efficient.text) }
-        var work = all.filter { $0.kind == .improve }.sorted { $0.cost > $1.cost }.prefix(3).map(\.text)
-        if !work.isEmpty {
-            work.append("Before discarding, compare hand distance first, then how many unseen tiles improve each option.")
-        }
-        if calls.contains(where: { !$0.efficient }) {
-            work.append("Before calling, check what it does to your hand shape and how you plan to earn faan with an open hand.")
-        }
-        if well.isEmpty { well = ["No clear strengths to highlight from the decisions recorded."] }
-        if work.isEmpty { work = ["No lower-ranked discards stood out. In the next hand, practise finding a path to \(max(minFaan, 3)) faan early."] }
-        return (well, work, all.map(\.text))
+        return Review.summary(scope.flatMap { $0 }, hands: scope.count,
+                              wins: match.winner == nil
+                                  ? (match.lastWinner == 0 ? 1 : 0) : match.wins[0])
+    }
+
+    /// Every discard and call of the hands in the review's scope, in the order they happened.
+    func reviewLines() -> [String] {
+        let scope = match.winner == nil ? Array(completed.suffix(1)) : completed
+        return scope.flatMap { $0 }.map(\.text)
     }
 
     // MARK: - the table, kept across a launch

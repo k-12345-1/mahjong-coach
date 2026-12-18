@@ -349,5 +349,55 @@ for f in [CGFloat(1), 0.845, 0.672] {
 check((0..<4).map { Felt.hand($0, side: B).turn } == [0, -90, -180, -270],
       "the seats are turned a quarter at a time round the table")
 
+// ---- the hand read back: what the review calls a mistake, and in what order
+/* The page asks its own copy the same questions in test-review.mjs, and the two have to
+   answer alike -- a lesson the app gives and the page does not is a lesson nobody trusts. */
+func thrown(tile: Int = 5, best: Int = 5, distance: Int = 2, bestDistance: Int = 2,
+            copies: Int = 10, bestCopies: Int = 10, ceiling: Int = 7, ceilingBefore: Int = 7,
+            minFaan: Int = 3, brokePair: Bool = false, lane: String = "") -> Review.Throw {
+    Review.Throw(tile: tile, best: best, why: "it costs the hand least",
+                 distance: distance, bestDistance: bestDistance, copies: copies,
+                 bestCopies: bestCopies, ceiling: ceiling, ceilingBefore: ceilingBefore,
+                 minFaan: minFaan, brokePair: brokePair, laneSuit: lane)
+}
+check(Review.judge(thrown(), turn: 1) == nil, "the coach's own tile is not a mistake")
+let dead = Review.judge(thrown(tile: 31, best: 5, ceiling: 1), turn: 3)
+check(dead?.kind == .dead && dead?.line.contains("could not be declared") == true,
+      "a throw that drops the hand under the minimum is dead, and says so")
+check(Review.judge(thrown(ceiling: 1, minFaan: 0), turn: 3) == nil,
+      "with no minimum in force there is no floor to lose")
+check(Review.judge(thrown(ceiling: 1, ceilingBefore: 1), turn: 3) == nil,
+      "a hand already under the floor was not killed by this throw")
+let back = Review.judge(thrown(best: 7, distance: 3), turn: 4)
+check(back?.kind == .back && back?.line.contains("8 characters") == true,
+      "a step back from ready names the tile the coach wanted")
+check(Review.judge(thrown(brokePair: true), turn: 5)?.kind == .value, "a broken value pair")
+check(Review.judge(thrown(minFaan: 0, brokePair: true), turn: 5) == nil,
+      "with no minimum a value pair is just a pair")
+check(Review.judge(thrown(lane: "dots"), turn: 5)?.kind == .lane, "the suit you were collecting")
+check(Review.judge(thrown(best: 7, copies: 10 - Review.narrow), turn: 6)?.kind == .narrow,
+      "four draws lost is worth saying")
+check(Review.judge(thrown(best: 7, copies: 11 - Review.narrow), turn: 6) == nil, "three is noise")
+check((dead?.cost ?? 0) > (back?.cost ?? 0), "dead outranks a step back")
+let hand: [Decision] = [
+    Decision(kind: .discard, turn: 2, text: "", thrown: thrown(best: 7, distance: 3)),
+    Decision(kind: .discard, turn: 3, text: "", thrown: thrown(tile: 6, best: 7, distance: 3)),
+    Decision(kind: .discard, turn: 4, text: "", thrown: thrown(tile: 31, best: 7, ceiling: 1)),
+    Decision(kind: .discard, turn: 5, text: "", thrown: thrown()),
+    Decision(kind: .call, turn: 6, text: "Called Pung on 9 bamboo.", efficient: true),
+    Decision(kind: .pass, turn: 7, text: "Passed on 3 dots.", advised: "it leaves you ready"),
+]
+let read = Review.summary(hand, hands: 1, wins: 0)
+check(read.work.count == 3, "three faults at the most")
+check(read.work.first?.kind == .dead, "the worst is first whenever it happened")
+check(read.pattern.contains("2 turns went the same way"), "the fault made twice is called a habit")
+check(read.faults == 4 && read.read == 6, "every decision is read, not only the faulty ones")
+check(read.well.contains { $0.contains("discard was") }, "the throws that were right are counted")
+let clean = Review.summary([Decision(kind: .discard, turn: 1, text: "", thrown: thrown())],
+                           hands: 1, wins: 1)
+check(clean.clear && clean.work.isEmpty, "a hand with nothing wrong says nothing is wrong")
+check(clean.well.first?.contains("won 1 hand") == true, "and the win leads what went well")
+check(Review.Kind.allCases.count == 6, "six kinds of mistake, no more")
+
 print(failed == 0 ? "\(passed) checks passed" : "\(passed) passed, \(failed) FAILED")
 exit(failed == 0 ? 0 : 1)

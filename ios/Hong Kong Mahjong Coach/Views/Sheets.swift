@@ -158,10 +158,35 @@ struct ReviewSheet: View {
                         }
                     }
 
+                    /* Worst first, three at the most. A player handed eleven faults goes
+                       away with none of them; handed the one that cost the hand, they go
+                       away with that. */
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("What to work on").eyebrow().foregroundStyle(Lacquer.gold)
+                        if reading.work.isEmpty {
+                            line("Nothing went wrong worth a lesson: every throw was the one"
+                               + " the coach would have made, or as good as.")
+                        }
+                        ForEach(reading.work) { fault in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(fault.label)
+                                    .font(MG.mono(11))
+                                    .foregroundStyle(Lacquer.gold)
+                                line(fault.line)
+                            }
+                        }
+                        if !reading.pattern.isEmpty {
+                            Text(reading.pattern)
+                                .webType(MG.display(13), lineHeight: 18.72, over: MG.uiDisplay(13))
+                                .foregroundStyle(Lacquer.warm)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+
                     section("What went well", reading.well)
-                    section("What to work on", reading.work)
-                    if !reading.every.isEmpty {
-                        section("Every discard and call", reading.every)
+                    let every = table.reviewLines()
+                    if !every.isEmpty {
+                        section("Every discard and call", every)
                     }
                     Text("The coach measures standard hand shape and suggests faan paths. Improving copies count unseen tiles, including tiles opponents may hold.")
                         .webType(MG.display(13), lineHeight: 18.72, over: MG.uiDisplay(13))
@@ -187,12 +212,14 @@ struct ReviewSheet: View {
     private func section(_ title: String, _ lines: [String]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).eyebrow().foregroundStyle(Lacquer.gold)
-            ForEach(lines, id: \.self) { line in
-                Text("· " + line)
-                    .webType(MG.display(13), lineHeight: 18.72, over: MG.uiDisplay(13))
-                    .foregroundStyle(Lacquer.say)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            ForEach(lines, id: \.self) { line($0) }
         }
+    }
+
+    private func line(_ text: String) -> some View {
+        Text("· " + text)
+            .webType(MG.display(13), lineHeight: 18.72, over: MG.uiDisplay(13))
+            .foregroundStyle(Lacquer.say)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

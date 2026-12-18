@@ -490,7 +490,7 @@ final class Table {
                 + (dead ? " It also put \(minFaan) faan out of reach: the hand could not be"
                         + " declared after that." : ""),
             efficient: option.name == "Win" || (!dead && (after.map { $0 < before } ?? false)),
-            dead: dead))
+            tile: offer.tile, dead: dead))
         resolveClaim(from: offer.from, tile: offer.tile, option: option)
     }
 
@@ -501,7 +501,7 @@ final class Table {
         let told = claimAdvice()
         decisions.append(Decision(kind: .pass, turn: rivers[0].count + 1,
             text: "Passed on \(Tiles.name(offer.tile)) without opening another set.",
-            advised: told.take == nil ? "" : told.why))
+            tile: offer.tile, advised: told.take == nil ? "" : told.why))
         self.offer = nil
         if let bot = offer.bot { resolveClaim(from: offer.from, tile: offer.tile, option: bot) }
         else { takeTurn((offer.from + 1) % 4) }

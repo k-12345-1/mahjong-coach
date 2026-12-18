@@ -4,6 +4,10 @@
    wanted, and the difference between the two is the lesson. All this file does is name
    that difference and put the worst of them first.
 
+   A fault comes out as the tiles it is about and a short line under them. The lesson is
+   which tile went out instead of which, and two tiles side by side say that at a glance
+   where the paragraph it used to be did not.
+
    It holds no tiles and no table, only the few numbers a decision was taken on, so the
    page, the app and the test can all ask it the same question and get the same answer.
    The app keeps its own copy in Engine/Review.swift, kind for kind and word for word. */
@@ -35,27 +39,29 @@ export function judgeDiscard(d) {
           ceiling = 99, ceilingBefore = 99, minFaan = 0,
           brokePair = false, laneSuit = '' } = d;
 
-  const instead = tile === best ? ''
-    : ' The coach would have thrown ' + bestName + ', because ' + why + '.';
+  /* The two tiles are the lesson: the one that went out, and the one that should have. */
+  const tiles = [{ tile, name: tileName, caption: 'You threw' }];
+  if (tile !== best) tiles.push({ tile: best, name: bestName, caption: 'The coach’s throw' });
+  const coach = tile === best ? '' : 'It wanted ' + bestName + ': ' + why + '.';
   const say = (kind, weight, told) => ({
-    kind, label: KINDS[kind].label, turn, tile, best,
+    kind, label: KINDS[kind].label, turn, tile, best, tiles, told, coach,
     cost: KINDS[kind].rank * 1000 + Math.min(999, Math.round(weight)),
-    line: 'Turn ' + turn + ': you threw ' + tileName + ', ' + told + instead,
+    line: 'Turn ' + turn + ': you threw ' + tileName + '. ' + told + (coach ? ' ' + coach : ''),
   });
 
   if (minFaan && ceilingBefore >= minFaan && ceiling < minFaan)
-    return say('dead', 999, 'and the last route to ' + minFaan
-      + ' faan went with it — after that the hand could not be declared at all.');
+    return say('dead', 999, 'The last route to ' + minFaan
+      + ' faan went with it, and a hand under the minimum cannot be declared at all.');
   if (distance > bestDistance)
     return say('back', (distance - bestDistance) * 200,
-      'which left the hand ' + plural(distance - bestDistance, 'step', 'steps') + ' further from ready than it had to be.');
+      plural(distance - bestDistance, 'step', 'steps') + ' further from ready than it had to be.');
   if (brokePair && minFaan)
-    return say('value', 300, 'breaking a pair that was the cheapest faan on the table.');
+    return say('value', 300, 'That pair was the cheapest faan on the table, and it is broken now.');
   if (laneSuit)
-    return say('lane', 200, 'out of the ' + laneSuit + ' you were collecting.');
+    return say('lane', 200, 'It came out of the ' + laneSuit + ' you were collecting.');
   if (bestCopies - copies >= NARROW)
     return say('narrow', bestCopies - copies,
-      'leaving ' + plural(copies, 'tile', 'tiles') + ' that would improve the hand where '
+      'It leaves ' + plural(copies, 'tile', 'tiles') + ' that would improve the hand, where '
       + bestName + ' would have left ' + bestCopies + '.');
   return null;
 }
@@ -63,20 +69,23 @@ export function judgeDiscard(d) {
 /* A call is judged on the one thing a call cannot be taken back from: the set goes face
    up, and what it costs is counted in faan before it is counted in shape. */
 export function judgeCall(d) {
-  const { turn = 0, text, dead = false, efficient = false } = d;
+  const { turn = 0, tile = -1, tileName = '', told = '', dead = false, efficient = false } = d;
   if (efficient) return null;
-  return { kind: 'call', label: KINDS.call.label, turn,
-           cost: KINDS.call.rank * 1000 + (dead ? 999 : 100),
-           line: 'Turn ' + turn + ': ' + text };
+  return { kind: 'call', label: KINDS.call.label, turn, tile, best: tile, coach: '',
+           tiles: tile >= 0 ? [{ tile, name: tileName, caption: 'You called it' }] : [],
+           told, cost: KINDS.call.rank * 1000 + (dead ? 999 : 100),
+           line: 'Turn ' + turn + ': ' + told };
 }
 
 /* A pass is only a mistake where the coach, asked at that moment, said to take it. */
 export function judgePass(d) {
-  const { turn = 0, text, advised = '' } = d;
+  const { turn = 0, tile = -1, tileName = '', advised = '' } = d;
   if (!advised) return null;
-  return { kind: 'call', label: 'Passed a set worth taking', turn,
-           cost: KINDS.call.rank * 1000 + 500,
-           line: 'Turn ' + turn + ': ' + text + ' Taking it was worth it: ' + advised + '.' };
+  const told = 'It was worth taking: ' + advised + '.';
+  return { kind: 'call', label: 'Passed a set worth taking', turn, tile, best: tile, coach: '',
+           tiles: tile >= 0 ? [{ tile, name: tileName, caption: 'You passed' }] : [],
+           told, cost: KINDS.call.rank * 1000 + 500,
+           line: 'Turn ' + turn + ': you passed ' + tileName + '. ' + told };
 }
 
 /* The whole of a hand, or of a match, read back. `work` is what went wrong, worst

@@ -22,6 +22,9 @@ enum Lacquer {
     static let status = Color(red: 255/255, green: 241/255, blue: 226/255)
     static let choice = Color(red: 255/255, green: 233/255, blue: 221/255)
     static let warm = Color(red: 255/255, green: 222/255, blue: 208/255)    // --muted
+    /* the ring the review puts round the tile that went out, where it stands beside the
+       one the coach wanted in gold -- #e2654c, as the page rings it */
+    static let threw = Color(red: 226/255, green: 101/255, blue: 76/255)
     static let ink = Color(red: 32/255, green: 32/255, blue: 32/255)        // the top bar's icons
 
     /* the hairline between the statements of a stepped lesson -- #ffffff21 */

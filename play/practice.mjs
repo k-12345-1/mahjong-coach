@@ -576,18 +576,26 @@ function reviewContent(){
   const decisions=scope.flatMap(hand=>hand.decisions);
   const read=summary(decisions,{minFaan:minFaan(),hands:scope.length,
     wins:scope.filter(h=>h.winner===0).length});
-  const list=items=>'<ul>'+items.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
   const scopeText=match.winner===null?'This hand':'Across '+scope.length+' completed hands';
+  /* A fault is its tiles first and its sentence second: the tile that went out beside
+     the tile that should have, which is the whole of the lesson, read at a glance. */
+  const shown=f=>'<li class="review-fault"><p class="review-head">'+f.label
+    +'<span> · turn '+f.turn+'</span></p>'
+    +(f.tiles.length?'<div class="review-swap">'+f.tiles.map((t,i)=>
+        (i?'<span class="review-arrow" aria-hidden="true">→</span>':'')
+        +'<figure class="'+(i?'review-kept':'review-threw')+'">'+img(faces[t.tile])
+        +'<figcaption>'+t.caption+'<b>'+t.name+'</b></figcaption></figure>').join('')+'</div>':'')
+    +'<p class="review-told">'+f.told+(f.coach?' <span class="review-coach">'+f.coach+'</span>':'')+'</p></li>';
   /* Worst first, three at the most. A player handed eleven faults goes away with none of
      them; handed the one that cost the hand, they go away with that. */
   const work=read.work.length
-    ? '<ol class="review-faults">'+read.work.map(f=>'<li><b>'+f.label+'.</b> '+f.line+'</li>').join('')+'</ol>'
+    ? '<ol class="review-faults">'+read.work.map(shown).join('')+'</ol>'
       +(read.pattern?'<p class="review-pattern">'+read.pattern+'</p>':'')
-    : '<p>Nothing went wrong worth a lesson: every throw was the one the coach would have made, or as good as.</p>';
+    : '<p class="review-told">Nothing went wrong worth a lesson: every throw was the one the coach would have made, or as good as.</p>';
   return '<p><strong>'+note+'</strong></p><p class="muted">'+scopeText+' · '+read.read
       +' decisions read · '+read.faults+' worth talking about</p>'
     +'<h3>What to work on</h3>'+work
-    +'<h3>What went well</h3>'+list(read.well)
+    +'<h3>What went well</h3><ul class="review-well">'+read.well.map(x=>'<li>'+x+'</li>').join('')+'</ul>'
     +(decisions.length?'<details><summary>Every discard and call</summary><ol>'
       +decisions.map(x=>'<li>'+x.text+'</li>').join('')+'</ol></details>':'');
 }
@@ -701,10 +709,11 @@ function claim(i){
     dead=faanCeiling(hands[0],melds[0],seatOf)>=minFaan()
       && faanCeiling(rest,[...melds[0],[...opt.use,n].sort((a,b)=>a-b)],seatOf)<minFaan();
   }
-  handDecisions.push({kind:'call',turn:rivers[0].length+1,
+  const callText='Called '+callOf(opt)+' on '+tileName(n)+'.'+impact
+    +(dead?' It also put '+minFaan()+' faan out of reach: the hand could not be declared after that.':'');
+  handDecisions.push({kind:'call',turn:rivers[0].length+1,tile:n,tileName:tileName(n),
     efficient:opt.name==='Win'||(!dead&&after!==null&&after<before),dead,
-    text:'Called '+callOf(opt)+' on '+tileName(n)+'.'+impact
-      +(dead?' It also put '+minFaan()+' faan out of reach: the hand could not be declared after that.':'')});
+    told:callText,text:callText});
   resolveClaim(p,n,opt);
 }
 /* The call, said on the table for a moment. The board is redrawn whenever anything on it
@@ -1011,7 +1020,7 @@ export function mountPractice(el){
         /* Asked at the moment it was passed up, not afterwards: a pass is only a mistake
            where the coach, looking at that tile, said to take it. */
         const told=claimAdvice();
-        handDecisions.push({kind:'pass',turn:rivers[0].length+1,
+        handDecisions.push({kind:'pass',turn:rivers[0].length+1,tile:n,tileName:tileName(n),
           text:'Passed on '+tileName(n)+' without opening another set.',
           advised:told&&told.take?told.why:''});
         if(bot)resolveClaim(p,n,bot);else takeTurn((p+1)%4);}break;

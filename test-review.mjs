@@ -18,7 +18,14 @@ ok(judgeDiscard(fine) === null, 'the coach\u2019s own tile is not a mistake');
 /* the floor is the whole of Hong Kong, so losing it outranks every shape fault */
 const dead = judgeDiscard(bend({ ceiling: 1, tile: 31, tileName: 'red dragon', best: 5 }));
 ok(dead.kind === 'dead', 'a throw that drops the hand under the minimum is dead');
-ok(/could not be declared/.test(dead.line), 'and says so in words');
+ok(/cannot be declared/.test(dead.line), 'and says so in words');
+/* the tiles are the lesson, so every fault has to carry them */
+ok(dead.tiles.length === 2 && dead.tiles[0].tile === 31 && dead.tiles[1].tile === 5,
+   'the tile that went out comes first, the coach\u2019s second');
+ok(dead.tiles[0].caption === 'You threw' && /coach/.test(dead.tiles[1].caption),
+   'and each is captioned for what it was');
+ok(judgeDiscard(bend({ best: 5, distance: 3 })).tiles.length === 1,
+   'a throw the coach agreed with shows one tile, not the same tile twice');
 ok(judgeDiscard(bend({ ceiling: 1, minFaan: 0 })) === null,
    'with no minimum in force there is no floor to lose');
 ok(judgeDiscard(bend({ ceiling: 1, ceilingBefore: 1 })) === null,
@@ -26,7 +33,8 @@ ok(judgeDiscard(bend({ ceiling: 1, ceilingBefore: 1 })) === null,
 
 const back = judgeDiscard(bend({ distance: 3, best: 7, bestName: '8 characters' }));
 ok(back.kind === 'back', 'a throw that leaves the hand further from ready steps back');
-ok(/The coach would have thrown 8 characters/.test(back.line), 'the better tile is named');
+ok(/It wanted 8 characters/.test(back.line) && back.tiles[1].name === '8 characters',
+   'the better tile is named, and shown');
 ok(dead.cost > back.cost, 'dead outranks a step back');
 
 const value = judgeDiscard(bend({ brokePair: true, tile: 32, tileName: 'green dragon' }));
@@ -44,8 +52,10 @@ ok(lane.cost > judgeDiscard(bend({ copies: 0 })).cost, 'a narrowed wait is the q
 
 ok(judgePass({ turn: 4, text: 'Passed on 3 dots.', advised: '' }) === null,
    'a pass the coach did not want is not a mistake');
-ok(judgePass({ turn: 4, text: 'Passed on 3 dots.', advised: 'it leaves you ready' }).kind === 'call',
-   'a pass the coach wanted taken is');
+const passed = judgePass({ turn: 4, tile: 11, tileName: '3 dots', advised: 'it leaves you ready' });
+ok(passed.kind === 'call', 'a pass the coach wanted taken is');
+ok(passed.tiles.length === 1 && passed.tiles[0].tile === 11 && passed.tiles[0].caption === 'You passed',
+   'and the tile that was passed is shown');
 
 /* a whole hand, read back */
 const hand = [

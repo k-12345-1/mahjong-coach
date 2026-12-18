@@ -6,6 +6,10 @@ import Foundation
    wanted, and the difference between the two is the lesson. All this file does is name
    that difference and put the worst of them first.
 
+   A fault comes out as the tiles it is about and a short line under them. The lesson is
+   which tile went out instead of which, and two tiles side by side say that at a glance
+   where the paragraph it used to be did not.
+
    It holds no tiles and no table, only the few numbers a decision was taken on. The
    page keeps the same file in play/review.mjs, kind for kind and word for word, so the
    two read a hand back the same way. */
@@ -60,12 +64,32 @@ enum Review {
         var laneSuit = ""
     }
 
+    /// a tile the fault is about, and what it was: thrown, wanted, called, passed
+    struct Shown: Identifiable {
+        let id = UUID()
+        let tile: Int
+        let caption: String
+        /* a tile's name is written in lower case everywhere else, but here it stands on
+           its own under the tile rather than inside a sentence */
+        var name: String {
+            let said = Tiles.name(tile)
+            return said.prefix(1).uppercased() + said.dropFirst()
+        }
+    }
+
     struct Fault: Identifiable {
         let id = UUID()
         let kind: Kind
         let label: String
         let turn: Int
         let cost: Int
+        /// the tiles, first the one that went out and then the one that should have
+        let tiles: [Shown]
+        /// what it cost, in one line
+        let told: String
+        /// and what the coach wanted instead, where that is a different tile
+        let coach: String
+        /// the three of them run together, for the plain list and the test
         let line: String
     }
 
@@ -82,45 +106,55 @@ enum Review {
             guard !d.efficient else { return nil }
             return Fault(kind: .call, label: Kind.call.label, turn: d.turn,
                          cost: Kind.call.rank * 1000 + (d.dead ? 999 : 100),
+                         tiles: d.tile < 0 ? [] : [Shown(tile: d.tile, caption: "You called it")],
+                         told: d.text, coach: "",
                          line: "Turn \(d.turn): " + d.text)
         /* A pass is only a mistake where the coach, asked at that moment, said to take it. */
         case .pass:
             guard !d.advised.isEmpty else { return nil }
+            let told = "It was worth taking: " + d.advised + "."
             return Fault(kind: .call, label: "Passed a set worth taking", turn: d.turn,
                          cost: Kind.call.rank * 1000 + 500,
-                         line: "Turn \(d.turn): " + d.text + " Taking it was worth it: " + d.advised + ".")
+                         tiles: d.tile < 0 ? [] : [Shown(tile: d.tile, caption: "You passed")],
+                         told: told, coach: "",
+                         line: "Turn \(d.turn): you passed \(Tiles.name(d.tile)). " + told)
         }
     }
 
     static func judge(_ t: Throw, turn: Int) -> Fault? {
-        let instead = t.tile == t.best ? ""
-            : " The coach would have thrown \(Tiles.name(t.best)), because \(t.why)."
+        /* The two tiles are the lesson: the one that went out, and the one that should
+           have. */
+        var tiles = [Shown(tile: t.tile, caption: "You threw")]
+        if t.tile != t.best { tiles.append(Shown(tile: t.best, caption: "The coach\u{2019}s throw")) }
+        let coach = t.tile == t.best ? ""
+            : "It wanted \(Tiles.name(t.best)): \(t.why)."
         func say(_ kind: Kind, _ weight: Int, _ told: String) -> Fault {
             Fault(kind: kind, label: kind.label, turn: turn,
                   cost: kind.rank * 1000 + min(999, weight),
-                  line: "Turn \(turn): you threw \(Tiles.name(t.tile)), " + told + instead)
+                  tiles: tiles, told: told, coach: coach,
+                  line: "Turn \(turn): you threw \(Tiles.name(t.tile)). " + told
+                      + (coach.isEmpty ? "" : " " + coach))
         }
 
         if t.minFaan > 0 && t.ceilingBefore >= t.minFaan && t.ceiling < t.minFaan {
-            return say(.dead, 999, "and the last route to \(t.minFaan) faan went with it"
-                     + " — after that the hand could not be declared at all.")
+            return say(.dead, 999, "The last route to \(t.minFaan) faan went with it, and a"
+                     + " hand under the minimum cannot be declared at all.")
         }
         if t.distance > t.bestDistance {
             return say(.back, (t.distance - t.bestDistance) * 200,
-                       "which left the hand "
-                       + plural(t.distance - t.bestDistance, "step", "steps")
+                       plural(t.distance - t.bestDistance, "step", "steps")
                        + " further from ready than it had to be.")
         }
         if t.brokePair && t.minFaan > 0 {
-            return say(.value, 300, "breaking a pair that was the cheapest faan on the table.")
+            return say(.value, 300, "That pair was the cheapest faan on the table, and it is broken now.")
         }
         if !t.laneSuit.isEmpty {
-            return say(.lane, 200, "out of the \(t.laneSuit) you were collecting.")
+            return say(.lane, 200, "It came out of the \(t.laneSuit) you were collecting.")
         }
         if t.bestCopies - t.copies >= narrow {
             return say(.narrow, t.bestCopies - t.copies,
-                       "leaving " + plural(t.copies, "tile", "tiles")
-                       + " that would improve the hand where \(Tiles.name(t.best))"
+                       "It leaves " + plural(t.copies, "tile", "tiles")
+                       + " that would improve the hand, where \(Tiles.name(t.best))"
                        + " would have left \(t.bestCopies).")
         }
         return nil
@@ -183,6 +217,8 @@ struct Decision {
     let turn: Int
     let text: String
     var efficient = false
+    /// the tile called or passed, where the decision was about one
+    var tile = -1
     /// a call that put the table's minimum out of reach
     var dead = false
     /// why the coach wanted the passed tile taken, where it did

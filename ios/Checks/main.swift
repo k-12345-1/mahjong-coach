@@ -362,8 +362,18 @@ func thrown(tile: Int = 5, best: Int = 5, distance: Int = 2, bestDistance: Int =
 }
 check(Review.judge(thrown(), turn: 1) == nil, "the coach's own tile is not a mistake")
 let dead = Review.judge(thrown(tile: 31, best: 5, ceiling: 1), turn: 3)
-check(dead?.kind == .dead && dead?.line.contains("could not be declared") == true,
+check(dead?.kind == .dead && dead?.line.contains("cannot be declared") == true,
       "a throw that drops the hand under the minimum is dead, and says so")
+/* the tiles are the lesson, so every fault has to carry them */
+check(dead?.tiles.count == 2 && dead?.tiles.first?.tile == 31 && dead?.tiles.last?.tile == 5,
+      "the tile that went out comes first, the coach's second")
+check(dead?.tiles.first?.caption == "You threw" && dead?.tiles.last?.caption.contains("coach") == true,
+      "and each is captioned for what it was")
+check(Review.judge(thrown(distance: 3), turn: 4)?.tiles.count == 1,
+      "a throw the coach agreed with shows one tile, not the same tile twice")
+check(Review.judge(Decision(kind: .pass, turn: 4, text: "Passed on 3 dots.", tile: 11,
+                            advised: "it leaves you ready"))?.tiles.first?.caption == "You passed",
+      "the tile that was passed is shown")
 check(Review.judge(thrown(ceiling: 1, minFaan: 0), turn: 3) == nil,
       "with no minimum in force there is no floor to lose")
 check(Review.judge(thrown(ceiling: 1, ceilingBefore: 1), turn: 3) == nil,

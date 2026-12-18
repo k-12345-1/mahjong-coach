@@ -158,26 +158,20 @@ struct ReviewSheet: View {
                         }
                     }
 
-                    /* Worst first, three at the most. A player handed eleven faults goes
-                       away with none of them; handed the one that cost the hand, they go
-                       away with that. */
-                    VStack(alignment: .leading, spacing: 6) {
+                    /* Worst first, three at the most, and the tiles say it before the
+                       words do: the tile that went out beside the tile that should have,
+                       with one line under them at reading size. A player handed eleven
+                       faults in footnote type goes away with none of them. */
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("What to work on").eyebrow().foregroundStyle(Lacquer.gold)
                         if reading.work.isEmpty {
                             line("Nothing went wrong worth a lesson: every throw was the one"
                                + " the coach would have made, or as good as.")
                         }
-                        ForEach(reading.work) { fault in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(fault.label)
-                                    .font(MG.mono(11))
-                                    .foregroundStyle(Lacquer.gold)
-                                line(fault.line)
-                            }
-                        }
+                        ForEach(reading.work) { faultCard($0) }
                         if !reading.pattern.isEmpty {
                             Text(reading.pattern)
-                                .webType(MG.display(13), lineHeight: 18.72, over: MG.uiDisplay(13))
+                                .webType(MG.display(15), lineHeight: 22, over: MG.uiDisplay(15))
                                 .foregroundStyle(Lacquer.warm)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -186,7 +180,17 @@ struct ReviewSheet: View {
                     section("What went well", reading.well)
                     let every = table.reviewLines()
                     if !every.isEmpty {
-                        section("Every discard and call", every)
+                        /* The turn-by-turn list is still here for anyone who wants it,
+                           folded away so it is not the first thing read. */
+                        DisclosureGroup {
+                            VStack(alignment: .leading, spacing: 6) {
+                                ForEach(every, id: \.self) { line($0) }
+                            }
+                            .padding(.top, 6)
+                        } label: {
+                            Text("Every discard and call").eyebrow().foregroundStyle(Lacquer.gold)
+                        }
+                        .tint(Lacquer.gold)
                     }
                     Text("The coach measures standard hand shape and suggests faan paths. Improving copies count unseen tiles, including tiles opponents may hold.")
                         .webType(MG.display(13), lineHeight: 18.72, over: MG.uiDisplay(13))
@@ -218,8 +222,60 @@ struct ReviewSheet: View {
 
     private func line(_ text: String) -> some View {
         Text("· " + text)
-            .webType(MG.display(13), lineHeight: 18.72, over: MG.uiDisplay(13))
+            .webType(MG.display(14), lineHeight: 20.16, over: MG.uiDisplay(14))
             .foregroundStyle(Lacquer.say)
             .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /* One fault: what it is called, the tiles it is about, and the line it comes to.
+       The tile that went out is ringed in red and the one the coach wanted in gold, the
+       same two colours the table itself uses for a throw and for the coach's pick. */
+    @ViewBuilder
+    private func faultCard(_ f: Review.Fault) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 6) {
+                Text(f.label).font(MG.mono(11)).tracking(11 * 0.09)
+                    .textCase(.uppercase).foregroundStyle(Lacquer.gold)
+                Text("· turn \(f.turn)").font(MG.mono(11)).tracking(11 * 0.06)
+                    .textCase(.uppercase).foregroundStyle(Lacquer.warm)
+            }
+            if !f.tiles.isEmpty {
+                HStack(alignment: .bottom, spacing: 14) {
+                    ForEach(Array(f.tiles.enumerated()), id: \.element.id) { i, shown in
+                        if i > 0 {
+                            Text("→").font(MG.mono(15)).foregroundStyle(Lacquer.warm)
+                                .padding(.bottom, 26)
+                                .accessibilityHidden(true)
+                        }
+                        VStack(spacing: 5) {
+                            Image(Tiles.image(shown.tile))
+                                .resizable().scaledToFit()
+                                .frame(width: 52)
+                                .clipShape(RoundedRectangle(cornerRadius: 6))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .strokeBorder(i > 0 ? Lacquer.gold : Lacquer.threw, lineWidth: 2)
+                                }
+                            Text(shown.caption).font(MG.mono(10)).foregroundStyle(Lacquer.warm)
+                            Text(shown.name)
+                                .webType(MG.display(13), lineHeight: 16, over: MG.uiDisplay(13))
+                                .foregroundStyle(Lacquer.cream)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+            Text(f.coach.isEmpty ? f.told : f.told + " " + f.coach)
+                .webType(MG.display(15), lineHeight: 22, over: MG.uiDisplay(15))
+                .foregroundStyle(Lacquer.cream)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(13)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Lacquer.cream.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(Lacquer.gold.opacity(0.22), lineWidth: 1)
+        }
     }
 }

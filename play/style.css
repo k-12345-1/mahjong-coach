@@ -330,10 +330,38 @@ footer{color:var(--muted)}
 .practice-coach ul,.practice-coach ol{padding-inline-start:1.25em;font-size:.87rem}
 .practice-coach li{margin:.45em 0}
 .practice-coach summary{cursor:pointer;color:#f9d782}
-/* What went wrong, worst first. The fault is named in gold at the head of the line so
-   the three of them can be read down the page without reading the lines themselves. */
-.review-faults li b{color:#f9d782;font-weight:600}
-.review-pattern{margin:.6em 0 0;color:#ffd9a8;font-size:.87rem}
+/* What went wrong, worst first -- and it is the tiles that say it. The fault is named
+   in gold, the tile that went out stands beside the tile that should have, and the
+   sentence under them is one line at reading size rather than a paragraph at the size
+   of a footnote: this is the part of the review a player is meant to take away. */
+.review-faults{list-style:none;padding-inline-start:0;margin:.5em 0 0}
+.review-faults li.review-fault{
+  margin:0 0 12px;padding:12px 14px;border-radius:12px;
+  background:rgba(255,241,215,.06);border:1px solid rgba(249,215,130,.22);
+}
+.review-head{
+  margin:0;font:600 .78rem/1.3 var(--mono-font);letter-spacing:.09em;
+  text-transform:uppercase;color:#f9d782;
+}
+.review-head span{color:#e7bb86;letter-spacing:.06em}
+.review-swap{display:flex;align-items:flex-end;gap:14px;margin:.7em 0 .1em;flex-wrap:wrap}
+.review-swap figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:5px}
+.review-swap img{width:54px;height:auto;display:block;border-radius:11.5% / 8.8%}
+.review-threw img{box-shadow:0 0 0 2px #e2654c}
+.review-kept img{box-shadow:0 0 0 2px #f9d782}
+.review-swap figcaption{
+  display:flex;flex-direction:column;align-items:center;gap:1px;
+  font-size:.72rem;letter-spacing:.04em;color:#ffd9a8;text-align:center;
+}
+.review-swap figcaption b{color:#fff1d7;font-weight:600;font-size:.82rem}
+/* a tile's name is written in lower case everywhere else, but here it stands on its
+   own under the tile rather than inside a sentence */
+.review-swap figcaption b::first-letter{text-transform:uppercase}
+.review-arrow{align-self:center;color:#e7bb86;font-size:1.2rem;padding-bottom:1.3em}
+.review-told{margin:.5em 0 0;font-size:1rem;line-height:1.5;color:#fff1d7}
+.review-coach{color:#ffd9a8}
+.practice-coach ul.review-well{font-size:.95rem}
+.review-pattern{margin:.2em 0 0;color:#ffd9a8;font-size:.95rem;line-height:1.5}
 .practice-coach details ol{max-height:18rem;overflow:auto}
 
 /* Play uses the lacquer backdrop as an uninterrupted stage for the board. */

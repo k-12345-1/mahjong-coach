@@ -450,6 +450,16 @@ grep -q 'el.__clock = \[\];' "$WEB/play/learn.mjs" \
 grep -q 'if (!el.__tap) {' "$WEB/play/learn.mjs" \
   || { echo "FAIL: the page hangs a fresh tap on the felt every time it plays"; exit 1; }
 
+# Once every hand is dealt the three walls nobody drew from go: what is left to say
+# is about the hands and the dead end of the wall they came off.
+grep -q 'opacity(p != 2 && beat >= 6 ? 0 : 1)' "$SRC/Views/SchoolStage.swift" \
+  || { echo "FAIL: the app leaves three untouched walls standing over the dealt hands"; exit 1; }
+grep -q '.felt-wall:not(.p2){opacity:0}' "$WEB/play/style.css" \
+  || { echo "FAIL: the page leaves three untouched walls standing over the dealt hands"; exit 1; }
+# A row that fades needs opacity in its own transition: the wall's overrides the shared one.
+grep -q 'transition:transform .7s cubic-bezier(.2,.75,.2,1),opacity .5s ease;' "$WEB/play/style.css" \
+  || { echo "FAIL: the page's walls vanish rather than fade"; exit 1; }
+
 # The counting goes round once, comes to rest where it started, on East, and goes out.
 grep -q 'for n in 0...4' "$SRC/Views/SchoolStage.swift" \
   || { echo "FAIL: the app's counting ring never comes to rest on East"; exit 1; }

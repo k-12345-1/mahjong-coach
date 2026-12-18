@@ -107,8 +107,11 @@ struct SchoolStage: View {
            lesson off the bottom of the glass with three hundred points of lacquer
            standing empty either side of the square -- the long way round has width
            and no height, so the reading goes beside the picture and not under it. */
+        /* Stacked, the line sits right under the felt: the room held above it for a
+           second line is already a gap, and fourteen points on top of that read as the
+           line belonging to the question below rather than to the table above. */
         AnyLayout(wide ? AnyLayout(HStackLayout(alignment: .center, spacing: 22))
-                       : AnyLayout(VStackLayout(spacing: 14))) {
+                       : AnyLayout(VStackLayout(spacing: 4))) {
             ZStack {
                 felt
                 switch kind {
@@ -129,12 +132,13 @@ struct SchoolStage: View {
                     .foregroundStyle(Lacquer.say)
                     .multilineTextAlignment(wide ? .leading : .center)
                     .fixedSize(horizontal: false, vertical: true)
-                    /* The room for two lines is held whatever this beat says, so the
-                       dots stay put; a line that needs only one of them drops to the
-                       foot of that room rather than leaving the dots stranded. */
+                    /* Stacked, the line takes the room it needs and sits right under
+                       the table, with its dots right under it; the room for a second
+                       line is held at the foot of the whole block instead, where it is
+                       no gap and still keeps what is below from walking. */
                     .frame(width: wide ? min(width * 0.46, 360) : min(width, 340),
-                           height: wide ? 72 : 50,
-                           alignment: wide ? .leading : .bottom)
+                           height: wide ? 72 : nil,
+                           alignment: wide ? .leading : .center)
                     .id(beat)
                     .transition(.opacity)
 
@@ -150,7 +154,8 @@ struct SchoolStage: View {
                 .frame(maxWidth: wide ? .infinity : nil, alignment: .leading)
                 .accessibilityHidden(true)
             }
-            .frame(width: wide ? min(width * 0.46, 360) : nil)
+            .frame(width: wide ? min(width * 0.46, 360) : nil,
+                   height: wide ? nil : 60, alignment: .top)
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
@@ -556,7 +561,11 @@ extension SchoolStage {
         let out = (beat >= 1 ? wallRest : wallBuilt).out
 
         ForEach(0..<4, id: \.self) { p in
+            /* Once every hand is dealt, the three walls nobody drew from are
+               clutter: what is left to say is about the hands and the dead end of
+               the wall they came off. */
             wallRow(p, width: w, taken: p == 2 ? dealt : 0, home: beat >= 1)
+                .opacity(p != 2 && beat >= 6 ? 0 : 1)
                 .animation(.timingCurve(0.2, 0.75, 0.2, 1, duration: 0.7), value: beat)
         }
 

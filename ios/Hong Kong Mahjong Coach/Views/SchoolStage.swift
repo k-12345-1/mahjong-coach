@@ -127,8 +127,11 @@ struct SchoolStage: View {
                    longest of them so nothing walks up and down the glass as the beats
                    change under it. */
                 Text(beats[min(beat, beats.count - 1)].say)
-                    .webType(MG.display(wide ? 17 : 18), lineHeight: wide ? 23 : 24,
-                             over: MG.uiDisplay(wide ? 17 : 18))
+                    /* The size the rest of the school's prose is set at: this line is
+                       the whole of what a felt lesson says, and it was the smallest
+                       type on the glass. */
+                    .webType(MG.display(wide ? 19 : 21), lineHeight: wide ? 25 : 28,
+                             over: MG.uiDisplay(wide ? 19 : 21))
                     .foregroundStyle(Lacquer.say)
                     .multilineTextAlignment(wide ? .leading : .center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -137,7 +140,7 @@ struct SchoolStage: View {
                        line is held at the foot of the whole block instead, where it is
                        no gap and still keeps what is below from walking. */
                     .frame(width: wide ? min(width * 0.46, 360) : min(width, 340),
-                           height: wide ? 72 : nil,
+                           height: wide ? 76 : nil,
                            alignment: wide ? .leading : .center)
                     .id(beat)
                     .transition(.opacity)
@@ -155,7 +158,7 @@ struct SchoolStage: View {
                 .accessibilityHidden(true)
             }
             .frame(width: wide ? min(width * 0.46, 360) : nil,
-                   height: wide ? nil : 60, alignment: .top)
+                   height: wide ? nil : 70, alignment: .top)
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
@@ -565,7 +568,7 @@ extension SchoolStage {
                clutter: what is left to say is about the hands and the dead end of
                the wall they came off. */
             wallRow(p, width: w, taken: p == 2 ? dealt : 0, home: beat >= 1)
-                .opacity(p != 2 && beat >= 6 ? 0 : 1)
+                .opacity(p != 2 && beat >= 5 ? 0 : 1)
                 .animation(.timingCurve(0.2, 0.75, 0.2, 1, duration: 0.7), value: beat)
         }
 
@@ -611,10 +614,9 @@ extension SchoolStage {
        dead end. Tiles are taken from a wall, so the wall has to go down. */
     var dealt: Int {
         switch beat {
-        case 4:    return 1
-        case 5:    return live - 2
-        case 6, 7: return live
-        default:   return 0
+        case 4:       return 1
+        case 5, 6, 7: return live
+        default:      return 0
         }
     }
 

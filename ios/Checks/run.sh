@@ -390,7 +390,7 @@ grep -q -- '--seat-tile:calc(var(--fs)\*.044865)' "$WEB/play/style.css" \
 # as the hands fill, hidden where they stood rather than lifted out of the row.
 grep -q 'opacity(i >= live - taken ? 0 : 1)' "$SRC/Views/SchoolStage.swift" \
   || { echo "FAIL: the app's break lengthens the wall it opens"; exit 1; }
-grep -q 'felt-wall.p2 > img:nth-child(n+3)' "$WEB/play/style.css" \
+grep -q 'felt-wall.p2 > img{opacity:0}' "$WEB/play/style.css" \
   || { echo "FAIL: the page deals four hands without taking a tile off the wall"; exit 1; }
 grep -q 'felt-wall.p2 .felt-break{opacity:0}' "$WEB/play/style.css" \
   || { echo "FAIL: the page's break lengthens the wall it opens"; exit 1; }
@@ -452,7 +452,7 @@ grep -q 'if (!el.__tap) {' "$WEB/play/learn.mjs" \
 
 # Once every hand is dealt the three walls nobody drew from go: what is left to say
 # is about the hands and the dead end of the wall they came off.
-grep -q 'opacity(p != 2 && beat >= 6 ? 0 : 1)' "$SRC/Views/SchoolStage.swift" \
+grep -q 'opacity(p != 2 && beat >= 5 ? 0 : 1)' "$SRC/Views/SchoolStage.swift" \
   || { echo "FAIL: the app leaves three untouched walls standing over the dealt hands"; exit 1; }
 grep -q '.felt-wall:not(.p2){opacity:0}' "$WEB/play/style.css" \
   || { echo "FAIL: the page leaves three untouched walls standing over the dealt hands"; exit 1; }

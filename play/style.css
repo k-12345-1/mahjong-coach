@@ -1649,10 +1649,8 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
    Hidden where they stood rather than taken out of the row: the wall is the same
    length emptied as full, and the square it closes stays shut. */
 .felt-wall > img{transition:opacity .45s ease}
-.felt-stage[data-felt="wall"][data-beat="5"] .felt-wall.p2 > img:nth-child(n+3),
-.felt-stage[data-felt="wall"]:is([data-beat="6"],[data-beat="7"]) .felt-wall.p2 > img{
-  opacity:0;
-}
+.felt-stage[data-felt="wall"]:is([data-beat="5"],[data-beat="6"],[data-beat="7"])
+  .felt-wall.p2 > img{opacity:0}
 .felt-deadrun{display:flex;gap:var(--gap);border-radius:2px}
 /* Marked the way the coach marks a tile on the board -- a gold dashed ring. */
 .felt-stage[data-felt="wall"][data-beat="7"] .felt-wall.p2 .felt-deadrun{
@@ -1678,7 +1676,8 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
 }
 /* Once every hand is dealt, the three walls nobody drew from are clutter: what is
    left to say is about the hands and the dead end of the wall they came off. */
-.felt-stage[data-felt="wall"]:is([data-beat="6"],[data-beat="7"]) .felt-wall:not(.p2){opacity:0}
+.felt-stage[data-felt="wall"]:is([data-beat="5"],[data-beat="6"],[data-beat="7"])
+  .felt-wall:not(.p2){opacity:0}
 .felt-hand i.extra,.felt-hand i.extra2{display:none}
 .felt-stage[data-felt="wall"]:is([data-beat="6"],[data-beat="7"]) .felt-hand i.extra,
 .felt-stage[data-felt="wall"]:is([data-beat="6"],[data-beat="7"]) .felt-hand.p0 i.extra2{
@@ -1737,12 +1736,14 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
 .felt-side{flex:1 1 15rem;max-width:22rem;min-width:11rem;text-align:left}
 .felt-say{
   margin:0;color:var(--say,#fff3e4);
-  font:clamp(15px,2vh,19px)/1.45 var(--display-font,serif);
+  /* The size the rest of the school's prose is read at: this line is the whole of
+     what a felt lesson says, and it was the smallest type on the page. */
+  font:clamp(17px,2.4vh,22px)/1.4 var(--display-font,serif);
   /* Room for two lines whatever this beat says, so the dots stay put as the beats
      change under them -- and no more than two, or they are stranded below a line.
      A line that needs only one of them drops to the foot of that room, so the room
      is a gap above the line and not between the line and its dots. */
-  min-height:2.9em;display:flex;align-items:flex-end;
+  min-height:2.8em;display:flex;align-items:flex-end;
 }
 .felt-dots{display:flex;gap:5px;margin-top:.35em}
 .felt-dots i{width:5px;height:5px;border-radius:50%;background:#ffffff21;transition:background .3s ease}
@@ -1761,7 +1762,7 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
      block instead, where it is no gap and still keeps the question below from walking
      as the beats change. 2.9 is two lines of the line's own 1.45. */
   .felt-say{justify-content:center;min-height:0}
-  .felt-side{min-height:calc(clamp(15px,2vh,19px)*2.9 + 11px)}
+  .felt-side{min-height:calc(clamp(17px,2.4vh,22px)*2.8 + 11px)}
   .felt-say{min-height:2.9em}
 }
 @media(prefers-reduced-motion:reduce){

@@ -194,6 +194,8 @@ struct LearnView: View {
        from the edge and every tile paid for it -- fourteen of them share whatever is
        left. Eight keeps a clear margin and hands the row twenty-four points back. */
     private var inner: CGFloat { width - 8 }
+    /// the long way round, where the bar in the corner stands over the lesson's head
+    private var wide: Bool { screen.width > screen.height }
 
     /* There was a nudge here, to sit the lesson a little below the middle so it did
        not read as crowded under the corner bar. Sideways there is no room for it:
@@ -274,13 +276,14 @@ struct LearnView: View {
                    down by half, so this is a nudge of fourteen, the long way round
                    only -- upright the bar is far enough off not to crowd it. */
                 /* Taken out of the height rather than added to it. Laid on top of a
-                   block already as tall as the glass, the nudge made the lesson
-                   twenty-eight points too tall, and chow, pung, kong, flowers and
-                   mahjong each had to be scrolled by exactly the nudge to be seen
-                   whole. Centred in a box that much shorter and then set down by it,
-                   the lesson still sits its fourteen points below the middle and the
-                   page comes to rest. */
-                .frame(minHeight: geo.size.height, alignment: .center)
+                   block already as tall as the glass, the nudge made the lesson that
+                   much too tall, and chow, pung, kong, flowers and mahjong each had to
+                   be scrolled by exactly the nudge to be seen whole. Centred in a box
+                   that much shorter and then set down by it, the lesson sits its ten
+                   points below the middle and the page still comes to rest. */
+                .padding(.top, wide ? 2 * MG.sideDrop : 0)
+                .frame(minHeight: geo.size.height - (wide ? 2 * MG.sideDrop : 0),
+                       alignment: .center)
             }
             .scrollBounceBehavior(.basedOnSize)
             /// no rail down the edge of a lesson; the page has none

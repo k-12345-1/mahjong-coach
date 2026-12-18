@@ -321,13 +321,26 @@ if grep -q "until everyone holds twelve" "$SRC/Content/Lessons.swift" \
 # sentence, with the rest of the width standing empty.
 if grep -q 'HStackLayout' "$SRC/Views/SchoolStage.swift"; then
   echo "FAIL: sideways the felt is back beside its line instead of over it"; exit 1; fi
-if ! grep -q 'wide ? min(min(width, 520), max(170, height - 190)) : width' \
+if ! grep -q 'wide ? min(min(width, 520), max(170, height - 180)) : width' \
      "$SRC/Views/SchoolStage.swift"; then
   echo "FAIL: sideways the app's felt is not cut to the height left over"; exit 1; fi
 if ! grep -q 'display:flex;flex-direction:column;align-items:center' "$WEB/play/style.css"; then
   echo "FAIL: the page's felt is back beside its line instead of over it"; exit 1; fi
 if ! grep -q -- '--fs:min(520px,92vw,calc(100vh - 244px))' "$WEB/play/style.css"; then
   echo "FAIL: the page's square is back to a share of the glass"; exit 1; fi
+# Sideways every stack sits a little below the middle, or it reads as high under the bar
+# in the corner. One figure, and the felt lessons pay for it out of their square.
+if ! grep -q 'static let sideDrop' "$SRC/Views/Theme.swift" \
+  || ! grep -q 'wide ? 2 \* MG.sideDrop : 0' "$SRC/Views/LearnView.swift" \
+  || ! grep -q 'width > height ? MG.sideDrop : 0' "$SRC/Views/RootView.swift"; then
+  echo "FAIL: sideways a stack is back in the middle, high under the corner bar"; exit 1; fi
+if ! grep -q '.learn-inner:has(.felt-stage){padding-top:20px}' "$WEB/play/style.css"; then
+  echo "FAIL: the page's sideways lesson is back in the middle"; exit 1; fi
+# The bar in the corner comes down with the rest of it, or it reads as pinned to the top
+# of a glass that is only four hundred points tall.
+if ! grep -q 'near + (full.width > full.height ? MG.sideDrop : 0)' "$SRC/Views/RootView.swift" \
+  || ! grep -q 'env(safe-area-inset-top,0px)) + 10px)' "$WEB/play/style.css"; then
+  echo "FAIL: sideways the bar is back at the very top"; exit 1; fi
 # Sideways the page has no room for the question under a table that size, so there the
 # lesson scrolls as the app's does. Without this the line and the dots are clipped.
 if ! grep -q '.learn-body:has(.felt-stage){overflow-y:auto' "$WEB/play/style.css"; then
@@ -476,12 +489,18 @@ node -e '
   }
 ' "$WEB/play/learn.mjs" || exit 1
 
-# Once every hand is dealt the three walls nobody drew from go: what is left to say
-# is about the hands and the dead end of the wall they came off.
-grep -q 'opacity(p != 2 && beat >= 6 ? 0 : 1)' "$SRC/Views/SchoolStage.swift" \
-  || { echo "FAIL: the app leaves three untouched walls standing over the dealt hands"; exit 1; }
-grep -q '.felt-wall:not(.p2){opacity:0}' "$WEB/play/style.css" \
-  || { echo "FAIL: the page leaves three untouched walls standing over the dealt hands"; exit 1; }
+# Once every hand is dealt the walls go, the dead end with them: what is left to say
+# is about the fourteen and the thirteens in front of the players. The dead wall gets
+# its own beat before that, with the whole wall standing behind it.
+grep -q 'opacity(beat >= 6 ? 0 : 1)' "$SRC/Views/SchoolStage.swift" \
+  || { echo "FAIL: the app leaves walls standing over the dealt hands"; exit 1; }
+grep -q 'Text("DEAD WALL")' "$SRC/Views/SchoolStage.swift" \
+  && ! grep -q '.opacity(beat == 5 ? 1 : 0)' "$SRC/Views/SchoolStage.swift" \
+  && { echo "FAIL: the app's DEAD WALL label outlives the tiles it names"; exit 1; }
+grep -q '  .felt-wall{opacity:0}' "$WEB/play/style.css" \
+  || { echo "FAIL: the page leaves walls standing over the dealt hands"; exit 1; }
+grep -q '\[data-beat="5"\] .felt-deadcap{opacity:1}' "$WEB/play/style.css" \
+  || { echo "FAIL: the page's DEAD WALL label outlives the tiles it names"; exit 1; }
 # A row that fades needs opacity in its own transition: the wall's overrides the shared one.
 grep -q 'transition:transform .7s cubic-bezier(.2,.75,.2,1),opacity .5s ease;' "$WEB/play/style.css" \
   || { echo "FAIL: the page's walls vanish rather than fade"; exit 1; }

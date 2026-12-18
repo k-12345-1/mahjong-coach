@@ -1658,8 +1658,9 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
 .felt-stage[data-felt="wall"]:is([data-beat="6"],[data-beat="7"])
   .felt-wall.p2 > img{opacity:0}
 .felt-deadrun{display:flex;gap:var(--gap);border-radius:2px}
-/* Marked the way the coach marks a tile on the board -- a gold dashed ring. */
-.felt-stage[data-felt="wall"]:is([data-beat="5"],[data-beat="6"],[data-beat="7"])
+/* Marked the way the coach marks a tile on the board -- a gold dashed ring, for the
+   beat that names it and no longer: after that the tiles themselves are gone. */
+.felt-stage[data-felt="wall"][data-beat="5"]
   .felt-wall.p2 .felt-deadrun{
   outline:1.5px dashed #f9d782;outline-offset:2px;
 }
@@ -1674,18 +1675,19 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
   transform:translate(-50%,-50%) translate(calc(var(--fs)*-.17),calc(var(--fs)*-.21));
   opacity:0;transition:opacity .4s ease;
 }
-.felt-stage[data-felt="wall"]:is([data-beat="5"],[data-beat="6"],[data-beat="7"])
-  .felt-deadcap{opacity:1}
+.felt-stage[data-felt="wall"][data-beat="5"] .felt-deadcap{opacity:1}
 /* The hands, dealt from the break. They sit outside the wall, between it and the
    player, which is where a hand sits -- and East ends with one more. */
 .felt-stage[data-felt="wall"] .felt-hand{opacity:0;transform:translate(-50%,-50%) rotate(var(--turn,0deg)) translateY(var(--out)) scale(.86)}
 .felt-stage[data-felt="wall"]:is([data-beat="6"],[data-beat="7"]) .felt-hand{
   opacity:1;transform:translate(-50%,-50%) rotate(var(--turn,0deg)) translateY(var(--out));
 }
-/* Once every hand is dealt, the three walls nobody drew from are clutter: what is
-   left to say is about the hands and the dead end of the wall they came off. */
+/* Once every hand is dealt the walls are clutter, the dead end with them: what is
+   left to say is about the fourteen and the thirteens in front of the players. The
+   dead wall has had its own beat by then, and stood through it with the whole wall
+   behind it. */
 .felt-stage[data-felt="wall"]:is([data-beat="6"],[data-beat="7"])
-  .felt-wall:not(.p2){opacity:0}
+  .felt-wall{opacity:0}
 .felt-hand i.extra,.felt-hand i.extra2{display:none}
 .felt-stage[data-felt="wall"][data-beat="7"] .felt-hand i.extra,
 .felt-stage[data-felt="wall"][data-beat="7"] .felt-hand.p0 i.extra2{
@@ -1771,7 +1773,17 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
    app's does, and the question is not in the square's sum: by the time it is asked
    the lesson may be scrolled to it. No bar -- the felt is the page. */
 @media(max-height:560px){
-  .felt-stage{--fs:min(520px,92vw,calc(100vh - 155px))}
+  /* The bar comes down with everything else: sideways the corner it stands in is a
+     short way from the middle of the glass, and held at the margin it reads as pinned
+     to the very top. */
+  .top-bar{top:calc(max(2.5vw,env(safe-area-inset-top,0px)) + 10px)}
+  body[data-screen=play] #open-menu{top:calc(clamp(10px,1.5vw,22px) + 10px)}
+  .felt-stage{--fs:min(520px,92vw,calc(100vh - 140px))}
+  /* Set down from the middle, as the app sets its sideways screens down: the bar in
+     the corner stands over the head of a lesson and one centred between the two edges
+     reads as high beneath it. The block is centred with its padding, so twenty at the
+     top sits it ten lower, and the square pays the twenty back. */
+  .learn-inner:has(.felt-stage){padding-top:20px}
   .learn-body:has(.felt-stage){overflow-y:auto;scrollbar-width:none}
   .learn-body:has(.felt-stage)::-webkit-scrollbar{display:none}
 }

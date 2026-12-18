@@ -41,6 +41,13 @@ enum Lacquer {
    a layout that was only ever drawn at one size. Everything is hung off .body, so one
    ratio moves the whole app and a line never grows apart from the box it sits in. */
 enum MG {
+    /* How far a screen's stack sits below the middle the long way round. Sideways the
+       bar in the corner stands over the head of everything, and a stack centred between
+       the two edges reads as high beneath it. Upright the bar is far enough off not to
+       crowd anything, so there it is nil. The felt lessons pay for it out of their
+       square, so the line under the table keeps the room it had. */
+    static let sideDrop: CGFloat = 10
+
     static let displayName = "InstrumentSerif-Regular"
     static let monoName = "JetBrainsMono-Medium"
     static let monoBoldName = "JetBrainsMono-SemiBold"

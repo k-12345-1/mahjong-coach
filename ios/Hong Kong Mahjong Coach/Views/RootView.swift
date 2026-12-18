@@ -163,7 +163,11 @@ struct RootView: View {
                         topBar(chip: chip(full.width, full.height))
                     }
                 }
-                .padding(.top, near).padding(.trailing, near)
+                /* Sideways the bar comes down with everything else: the corner it
+                   stands in is a short way from the middle of the glass that way, and
+                   held at the margin it read as pinned to the very top. */
+                .padding(.top, near + (full.width > full.height ? MG.sideDrop : 0))
+                .padding(.trailing, near)
             }
             .frame(width: full.width, height: full.height)
             .overlay { if settingsOpen { SettingsCard { settingsOpen = false } } }
@@ -377,8 +381,10 @@ struct RootView: View {
                                                              style: .continuous))
             }
             .foregroundStyle(Lacquer.ink)
-            /* in the same corner the menu button it replaces stands in */
-            .padding(.top, min(w, h) * 0.045).padding(.trailing, min(w, h) * 0.045)
+            /* in the same corner the menu button it replaces stands in, and set down
+               the same way round */
+            .padding(.top, min(w, h) * 0.045 + (w > h ? MG.sideDrop : 0))
+            .padding(.trailing, min(w, h) * 0.045)
             .accessibilityLabel("Close menu")
         }
     }
@@ -429,7 +435,9 @@ struct HeroView: View {
                centred in that rect sit a little above the middle of the screen the
                eye is actually measuring. The scene already swims on the glass; the
                name stands on it too. */
-            wordmark(flat: false).offset(x: drift.width, y: drift.height)
+            wordmark(flat: false)
+                .offset(x: drift.width,
+                        y: drift.height + (width > height ? MG.sideDrop : 0))
             /* Over the letters, as z-index:3 puts the frame on the page -- and over is
                not in front: the scene is given the letters as depth and keeps the whole
                creature on one side of the type, swapping sides only while no part of it
@@ -492,7 +500,9 @@ struct HeroView: View {
     @MainActor private func letters() -> String? {
         let page = ZStack {
             Color.clear
-            wordmark(flat: true).position(x: glass.width / 2, y: glass.height / 2)
+            wordmark(flat: true)
+                .position(x: glass.width / 2,
+                          y: glass.height / 2 + (width > height ? MG.sideDrop : 0))
         }
         .frame(width: glass.width, height: glass.height)
         let render = ImageRenderer(content: page)

@@ -103,11 +103,13 @@ struct SchoolStage: View {
         /* Upright the felt takes the lesson's whole column, as the board takes the
            glass in Play. Sideways it is cut to the height instead -- the room the title
            and the line leave -- forty-five for the title, seventy for the line and its
-           dots, the rest the margins -- as Play cuts its board to what the coach's card
-           and the status row leave. The question is not in that sum: it is held back
-           until the beats have run, and by then a lesson may be scrolled. At a hundred
-           and fifty-five the line's second half ran off the foot of the glass. */
-        wide ? min(min(width, 520), max(170, height - 190)) : width
+           dots, twenty for the drop the lesson sits at sideways, the rest the margins
+           -- as Play cuts its board to what the coach's card and the status row leave.
+           The question is not in that sum: it is held back until the beats have run,
+           and by then a lesson may be scrolled. Measured on the glass rather than
+           guessed: at a hundred and fifty-five the line's second half ran off the foot
+           of it, and this leaves a few points under the dots and no more. */
+        wide ? min(min(width, 520), max(170, height - 180)) : width
     }
 
     var body: some View {
@@ -564,11 +566,12 @@ extension SchoolStage {
         let out = (beat >= 1 ? wallRest : wallBuilt).out
 
         ForEach(0..<4, id: \.self) { p in
-            /* Once every hand is dealt, the three walls nobody drew from are
-               clutter: what is left to say is about the hands and the dead end of
-               the wall they came off. */
+            /* Once every hand is dealt the walls are clutter, the dead end with
+               them: what is left to say is about the fourteen and the thirteens in
+               front of the players. The dead wall has had its own beat by then, and
+               stood through it with the whole wall behind it. */
             wallRow(p, width: w, taken: p == 2 ? dealt : 0, home: beat >= 1)
-                .opacity(p != 2 && beat >= 6 ? 0 : 1)
+                .opacity(beat >= 6 ? 0 : 1)
                 .animation(.timingCurve(0.2, 0.75, 0.2, 1, duration: 0.7), value: beat)
         }
 
@@ -588,12 +591,13 @@ extension SchoolStage {
                 .animation(.timingCurve(0.2, 0.75, 0.2, 1, duration: 0.5), value: beat)
         }
 
-        /* Against the wall it names, not adrift in the middle of the felt. */
+        /* Against the wall it names, not adrift in the middle of the felt -- and gone
+           with it, or it labels a patch of empty baize. */
         Text("DEAD WALL")
             .eyebrow(size: side > 200 ? 9 : 8, tracking: 0.16)
             .foregroundStyle(Lacquer.gold)
             .offset(x: -side * 0.17, y: -out + w * Felt.aspect * 0.5 + side * 0.045)
-            .opacity(beat >= 5 ? 1 : 0)
+            .opacity(beat == 5 ? 1 : 0)
             .animation(.easeInOut(duration: 0.4), value: beat)
     }
 

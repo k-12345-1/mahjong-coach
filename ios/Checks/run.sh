@@ -450,9 +450,24 @@ grep -q 'el.__clock = \[\];' "$WEB/play/learn.mjs" \
 grep -q 'if (!el.__tap) {' "$WEB/play/learn.mjs" \
   || { echo "FAIL: the page hangs a fresh tap on the felt every time it plays"; exit 1; }
 
+# The dead end is named while the wall it belongs to still stands: said after the walls
+# have gone, it points at three tiles lying on bare felt and part of nothing.
+grep -q 'the dead wall.", hold: 2.8),' "$SRC/Views/SchoolStage.swift" \
+  || { echo "FAIL: the app names the dead wall after the walls have gone"; exit 1; }
+node -e '
+  const s = require("fs").readFileSync(process.argv[1], "utf8");
+  const b = s.match(/wall: \{[\s\S]*?beats: \[([\s\S]*?)\n    \]/)[1];
+  const say = [...b.matchAll(/\[\x27([^\x27]*)\x27/g)].map(m => m[1]);
+  const dead = say.findIndex(t => t.includes("dead wall"));
+  const deal = say.findIndex(t => t.includes("Dealing starts"));
+  if (!(dead >= 0 && deal >= 0 && dead < deal)) {
+    console.log("FAIL: the page names the dead wall after the walls have gone"); process.exit(1);
+  }
+' "$WEB/play/learn.mjs" || exit 1
+
 # Once every hand is dealt the three walls nobody drew from go: what is left to say
 # is about the hands and the dead end of the wall they came off.
-grep -q 'opacity(p != 2 && beat >= 5 ? 0 : 1)' "$SRC/Views/SchoolStage.swift" \
+grep -q 'opacity(p != 2 && beat >= 6 ? 0 : 1)' "$SRC/Views/SchoolStage.swift" \
   || { echo "FAIL: the app leaves three untouched walls standing over the dealt hands"; exit 1; }
 grep -q '.felt-wall:not(.p2){opacity:0}' "$WEB/play/style.css" \
   || { echo "FAIL: the page leaves three untouched walls standing over the dealt hands"; exit 1; }

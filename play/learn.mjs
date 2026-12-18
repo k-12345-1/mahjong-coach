@@ -305,9 +305,11 @@ const FELT = {
       ['East rolls a seven.', 2000],
       ['Counting round from East as one, the seventh seat is West.', 3200],
       ['Seven stacks in from that wall’s right-hand end: the break.', 2800],
+      /* Said while there is still a wall to say it of: the dead end can be pointed at
+         and seen to be part of something only while the rest of that wall stands. */
+      ['The tiles just past the break are the dead wall.', 2800],
       ['Dealing starts there and goes round in twos, to twelve each.', 2800],
       ['East takes two more, the others one — fourteen and thirteen.', 3000],
-      ['The tiles just past the break are the dead wall.', 2600],
     ],
     lit: [-1, -1, -1, 'count', -1, -1, -1, -1],
   },

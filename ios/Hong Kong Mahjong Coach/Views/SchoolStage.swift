@@ -70,11 +70,14 @@ struct SchoolStage: View {
                  hold: 3.2),
             Beat(say: "Seven stacks in from that wall’s right-hand end: the break.",
                  hold: 2.8),
+            /* Said while there is still a wall to say it of: the dead end can be
+               pointed at and seen to be part of something only while the rest of
+               that wall is standing behind it. */
+            Beat(say: "The tiles just past the break are the dead wall.", hold: 2.8),
             Beat(say: "Dealing starts there and goes round in twos, to twelve each.",
                  hold: 2.8),
             Beat(say: "East takes two more, the others one — fourteen and thirteen.",
-                 hold: 3.0),
-            Beat(say: "The tiles just past the break are the dead wall.", hold: 2.6)
+                 hold: 3.0)
         ]
         case .turn: return [
             Beat(say: "A turn is two things: take a tile, then put one down.", hold: 2.6),
@@ -568,7 +571,7 @@ extension SchoolStage {
                clutter: what is left to say is about the hands and the dead end of
                the wall they came off. */
             wallRow(p, width: w, taken: p == 2 ? dealt : 0, home: beat >= 1)
-                .opacity(p != 2 && beat >= 5 ? 0 : 1)
+                .opacity(p != 2 && beat >= 6 ? 0 : 1)
                 .animation(.timingCurve(0.2, 0.75, 0.2, 1, duration: 0.7), value: beat)
         }
 
@@ -582,9 +585,9 @@ extension SchoolStage {
            them for East. The beats say fourteen and thirteen, so the hands have to be
            fourteen and thirteen. */
         ForEach(0..<4, id: \.self) { p in
-            tiles(p, count: beat >= 6 ? (p == 0 ? 14 : 13) : 12, width: seatTile,
-                  out: reach(seatTile), shown: beat >= 5)
-                .scaleEffect(beat >= 5 ? 1 : 0.86)
+            tiles(p, count: beat >= 7 ? (p == 0 ? 14 : 13) : 12, width: seatTile,
+                  out: reach(seatTile), shown: beat >= 6)
+                .scaleEffect(beat >= 6 ? 1 : 0.86)
                 .animation(.timingCurve(0.2, 0.75, 0.2, 1, duration: 0.5), value: beat)
         }
 
@@ -593,7 +596,7 @@ extension SchoolStage {
             .eyebrow(size: side > 200 ? 9 : 8, tracking: 0.16)
             .foregroundStyle(Lacquer.gold)
             .offset(x: -side * 0.17, y: -out + w * Felt.aspect * 0.5 + side * 0.045)
-            .opacity(beat >= 7 ? 1 : 0)
+            .opacity(beat >= 5 ? 1 : 0)
             .animation(.easeInOut(duration: 0.4), value: beat)
     }
 
@@ -614,9 +617,9 @@ extension SchoolStage {
        dead end. Tiles are taken from a wall, so the wall has to go down. */
     var dealt: Int {
         switch beat {
-        case 4:       return 1
-        case 5, 6, 7: return live
-        default:      return 0
+        case 4, 5: return 1
+        case 6, 7: return live
+        default:   return 0
         }
     }
 
@@ -647,7 +650,7 @@ extension SchoolStage {
                             .strokeBorder(Lacquer.gold,
                                           style: StrokeStyle(lineWidth: 1.5, dash: [2.5, 2]))
                             .padding(-1.5)
-                            .opacity(taken > 0 && beat >= 7 ? 1 : 0)
+                            .opacity(taken > 0 && beat >= 5 ? 1 : 0)
                     }
             }
         }

@@ -45,6 +45,8 @@ struct SchoolStage: View {
     /* Whether the tile has left the wall yet. A tile already in the hand when the beat
        opens is not a tile being taken, so the draw happens inside its own beat. */
     @State var took = false
+    /// whether the counting has come back to East and the ring is going out
+    @State var ringOut = false
     /* Whether this instance has played once. The felt is rebuilt for each lesson,
        so a fresh one clears the question and a tap that replays it does not. */
     @State private var ran = false
@@ -55,10 +57,8 @@ struct SchoolStage: View {
             Beat(say: "Everyone rolls. The highest takes East.", hold: 2.2),
             Beat(say: "South, West and North follow counterclockwise.", hold: 2.6),
             Beat(say: "East deals and throws the first tile.", hold: 2.0),
-            Beat(say: "Then play runs the same way round.", hold: 3.0),
-            Beat(say: "East keeps the seat by winning the hand.", hold: 2.4),
-            Beat(say: "A pung of your seat’s wind scores a faan — so does the round’s.",
-                 hold: 3.2)
+            Beat(say: "Then play runs the same way round.", hold: 4.2),
+            Beat(say: "East keeps the seat by winning the hand.", hold: 2.4)
         ]
         case .wall: return [
             Beat(say: "Each player builds a wall, two tiles high and eighteen long.",
@@ -119,7 +119,7 @@ struct SchoolStage: View {
             }
             .frame(width: side, height: side)
 
-            VStack(spacing: wide ? 14 : 14) {
+            VStack(spacing: wide ? 14 : 5) {
                 /* The line that goes with the beat. It is held at the height of the
                    longest of them so nothing walks up and down the glass as the beats
                    change under it. */
@@ -129,9 +129,12 @@ struct SchoolStage: View {
                     .foregroundStyle(Lacquer.say)
                     .multilineTextAlignment(wide ? .leading : .center)
                     .fixedSize(horizontal: false, vertical: true)
+                    /* The room for two lines is held whatever this beat says, so the
+                       dots stay put; a line that needs only one of them drops to the
+                       foot of that room rather than leaving the dots stranded. */
                     .frame(width: wide ? min(width * 0.46, 360) : min(width, 340),
                            height: wide ? 72 : 50,
-                           alignment: wide ? .leading : .top)
+                           alignment: wide ? .leading : .bottom)
                     .id(beat)
                     .transition(.opacity)
 
@@ -168,6 +171,10 @@ struct SchoolStage: View {
         if reduceMotion { beat = beats.count - 1; played = true; return }
         running = true
         beat = 0
+        /* Cleared here rather than when the counting starts: set at the top of its own
+           beat it was still true as that beat opened, and the ring spent the beat
+           fading back in from the last time it went out. */
+        ringOut = false
         for i in beats.indices {
             withAnimation(.easeInOut(duration: 0.45)) { beat = i }
             try? await Task.sleep(for: .seconds(beats[i].hold))
@@ -187,16 +194,16 @@ struct SchoolStage: View {
         guard !reduceMotion else { runner = kind == .wall ? 6 : 0; return }
         switch (kind, beat) {
         case (.seating, 3):
-            /* Counted up and never reset, so the ring turns one way for as long as the
-               beat holds. Taken back to nought at North it swung three quarters of a
-               turn the other way to reach East, which is backwards. */
-            var n = 0
-            while !Task.isCancelled {
+            /* One lap, counted up and never reset: taken back to nought at North the
+               ring swung three quarters of a turn the other way to reach East, which
+               is backwards. It stops where it started, on East, and then goes out
+               slowly -- a ring still going round says the counting never ends. */
+            for n in 0...4 {
                 withAnimation(.easeInOut(duration: 0.3)) { runner = n }
-                n += 1
                 try? await Task.sleep(for: .seconds(0.52))
                 if Task.isCancelled { return }
             }
+            ringOut = true
         case (.turn, 0):
             took = false
         case (.turn, 1):
@@ -338,15 +345,18 @@ extension SchoolStage {
 
     /* ponytail: thirteen stacks a side, not eighteen. Eighteen at the size Play deals a
        tile is a wall half again as long as the felt has room for between the hands and
-       the compass; the caption says the true number. Thirteen is what closes the square
-       exactly at this tile size, and a square that closes is the point of the lesson.
+       the compass; the caption says the true number. Twelve is the longest wall that
+       closes the square at this tile size and still leaves daylight between its own
+       ends and the hands lying along the next edge, and both of those are the lesson.
 
        A pinwheel of four rows closes only when each row's half-length equals its own
        distance from the middle -- then its leading end lands on the next wall's inner
        face and its trailing end on the one behind's outer face, with the whole row slid
        back by half a tile's depth. So the distance is read off the row rather than
        picked, and the stacks are counted to suit. */
-    var wallStacks: Int { 13 }
+    var wallStacks: Int { 12 }
+    /// the part of a wall that is dealt from: all of it but the dead end
+    var live: Int { wallStacks - 3 }
     var wallOut: CGFloat {
         (CGFloat(wallStacks) * wallTile + CGFloat(wallStacks - 1) * max(1, side * Felt.gap)) / 2
     }
@@ -433,16 +443,20 @@ extension SchoolStage {
             .animation(.timingCurve(0.2, 0.75, 0.2, 1, duration: 0.55), value: beat)
 
         /* The way round, drawn only while it is being said: a ring with its gap at the
-           seat the turn is at, so the eye is carried round rather than told. */
+           seat the turn is at, so the eye is carried round rather than told. The gap
+           runs from 0.86 of the way round to the end, which puts its middle 334.8
+           degrees clockwise of three o'clock, and the near seat's name sits at 90 --
+           hence the 115.2, which lands the gap square on each name in turn. */
         Circle()
             .trim(from: 0, to: 0.86)
             .stroke(Lacquer.gold.opacity(0.42),
                     style: StrokeStyle(lineWidth: side * 0.011, lineCap: .round))
             .frame(width: side * 0.52, height: side * 0.52)
-            .rotationEffect(.degrees(Double(max(runner, 0)) * -90 + 104))
-            .opacity(beat == 3 ? 1 : 0)
+            .rotationEffect(.degrees(Double(max(runner, 0)) * -90 + 115.2))
+            .opacity(beat == 3 && !ringOut ? 1 : 0)
             .animation(.easeInOut(duration: 0.35), value: beat)
             .animation(.easeInOut(duration: 0.42), value: runner)
+            .animation(.easeOut(duration: 1.3), value: ringOut)
     }
 
     /// which seat the light is on at this moment
@@ -453,7 +467,7 @@ extension SchoolStage {
                over: a ring that snaps back round to East is play going the other way,
                which is the one thing this lesson is for. */
             if beat == 3 { return p == max(runner, 0) % 4 }
-            return p == 0 && beat != 5
+            return p == 0
         case .wall:
             if beat == 3 { return runner >= 0 && p == runner % 4 }
             if beat >= 4 { return p == 2 }
@@ -542,7 +556,7 @@ extension SchoolStage {
         let out = (beat >= 1 ? wallRest : wallBuilt).out
 
         ForEach(0..<4, id: \.self) { p in
-            wallRow(p, width: w, broken: p == 2 && beat >= 4, home: beat >= 1)
+            wallRow(p, width: w, taken: p == 2 ? dealt : 0, home: beat >= 1)
                 .animation(.timingCurve(0.2, 0.75, 0.2, 1, duration: 0.7), value: beat)
         }
 
@@ -583,7 +597,19 @@ extension SchoolStage {
 
        `home` is false while they are still being built, and then they come in: out of
        the square, slid back along themselves and turned a few degrees off true. */
-    private func wallRow(_ p: Int, width w: CGFloat, broken: Bool,
+    /* How much of the opened wall has gone into the hands: the break itself, then the
+       run behind it as the deal goes round, until nothing is left of that wall but its
+       dead end. Tiles are taken from a wall, so the wall has to go down. */
+    var dealt: Int {
+        switch beat {
+        case 4:    return 1
+        case 5:    return live - 2
+        case 6, 7: return live
+        default:   return 0
+        }
+    }
+
+    private func wallRow(_ p: Int, width w: CGFloat, taken: Int,
                          home: Bool) -> some View {
         let gap = max(1, side * Felt.gap)
         let stand = home ? wallRest : wallBuilt
@@ -593,12 +619,11 @@ extension SchoolStage {
            pushed both ends of that wall a half-tile into its neighbours; and taking the
            tile out of the row entirely left SwiftUI animating a tile away across the
            felt every time the wall opened. */
-        let live = wallStacks - 3
         return HStack(spacing: gap) {
             ForEach(0..<live, id: \.self) { i in
                 TileView(tile: nil, width: w, labelled: false)
-                    .opacity(broken && i == live - 1 ? 0 : 1)
-                    .animation(.easeInOut(duration: 0.35), value: broken)
+                    .opacity(i >= live - taken ? 0 : 1)
+                    .animation(.easeInOut(duration: 0.45), value: taken)
             }
             ForEach(0..<3, id: \.self) { _ in
                 TileView(tile: nil, width: w, labelled: false)
@@ -611,7 +636,7 @@ extension SchoolStage {
                             .strokeBorder(Lacquer.gold,
                                           style: StrokeStyle(lineWidth: 1.5, dash: [2.5, 2]))
                             .padding(-1.5)
-                            .opacity(broken && beat >= 7 ? 1 : 0)
+                            .opacity(taken > 0 && beat >= 7 ? 1 : 0)
                     }
             }
         }
@@ -642,11 +667,6 @@ extension SchoolStage {
             tiles(p, count: 13, width: w, out: out,
                   faces: beat >= 3 ? Self.afterTurn : Self.hand)
         }
-
-        /// the wall it is drawn from, lying inside the far seat
-        tiles(2, count: wallStacks, width: wallTile, out: wallOut)
-            .opacity(beat == 1 ? 1 : 0.5)
-            .animation(.easeInOut(duration: 0.4), value: beat)
 
         /* The tile taken: it lies on the far wall until the beat has been read, and
            only then comes off it and down beside your own hand. */

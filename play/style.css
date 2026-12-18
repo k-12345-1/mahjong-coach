@@ -1440,10 +1440,12 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
      and its trailing end on the one behind's outer face, with the row slid back half a
      tile's depth. So the distance is read off the row -- thirteen stacks and twelve
      gaps -- rather than picked, and the shift shuts the corners. */
-  /* (13*.044865 + 12*.008)/2 and .044865*1.3077/2, written out: a calc() nested
+  /* (12*.044865 + 11*.008)/2 and .044865*1.3077/2, written out: a calc() nested
      inside a multiplication is dropped, and a dropped transform leaves every wall
-     piled in the board's top-left corner. */
-  --wall-out:calc(var(--fs)*.3396225);
+     piled in the board's top-left corner. Twelve is the longest wall that closes the
+     square at this tile size and still leaves daylight between its own ends and the
+     hands lying along the next edge. */
+  --wall-out:calc(var(--fs)*.313188);
   --wall-shift:calc(var(--fs)*-.029333);
   /* The widest the wall may be drawn and still clear the three walls that turn the
      corner beside it: nine stacks, the four fifths of a tile the break opens, and a
@@ -1470,11 +1472,11 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
   display:block;width:var(--seat-tile);height:auto;
   border-radius:calc(var(--fs)*.0072);
 }
-.felt-wall .felt-tile,.felt-wallbar .felt-tile{width:var(--wall-tile)}
+.felt-wall .felt-tile{width:var(--wall-tile)}
 .felt-face{filter:drop-shadow(0 1px 2px #00000059)}
 
 /* A seat's row, lying along that seat's own edge. */
-.felt-seat,.felt-hand,.felt-wall,.felt-wallbar{
+.felt-seat,.felt-hand,.felt-wall{
   display:flex;gap:var(--gap);
   transform:translate(-50%,-50%) rotate(var(--turn,0deg)) translateY(var(--out,38%));
   transition:transform .6s cubic-bezier(.2,.75,.2,1),opacity .45s ease;
@@ -1485,7 +1487,7 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
 .p3{--turn:-270deg}
 .felt-seat,.felt-hand{--out:var(--seat-out)}
 /* The wall stands inside the seats, between the players and the middle. */
-.felt-wall,.felt-wallbar{--out:var(--wall-out)}
+.felt-wall{--out:var(--wall-out)}
 /* A wall is never straightened. It is shoved forward AND along, and it stays off
    true once it is in, because that angle is what shuts the corner against the next
    wall's inner edge -- four walls squared up to the table meet corner to corner with
@@ -1608,10 +1610,18 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
   transform:translate(-50%,-50%) rotate(var(--spin,0deg));
 }
 .felt-stage[data-felt="seating"][data-beat="3"] .felt-ring{opacity:1}
-.felt-stage[data-lit="0"] .felt-ring{--spin:135deg}
-.felt-stage[data-lit="1"] .felt-ring{--spin:45deg}
-.felt-stage[data-lit="2"] .felt-ring{--spin:-45deg}
-.felt-stage[data-lit="3"] .felt-ring{--spin:-135deg}
+/* The gap is the right quarter of the ring, centred on three o'clock, and the near
+   seat's name sits at ninety degrees clockwise of that -- so each seat's turn is a
+   quarter further round. runFelt overrides these with a figure that only ever falls,
+   so the ring never swings back the other way to reach East. */
+.felt-stage[data-lit="0"] .felt-ring{--spin:90deg}
+.felt-stage[data-lit="1"] .felt-ring{--spin:0deg}
+.felt-stage[data-lit="2"] .felt-ring{--spin:-90deg}
+.felt-stage[data-lit="3"] .felt-ring{--spin:-180deg}
+/* One lap, and then it goes out: a ring still going round says it never ends. */
+.felt-stage[data-felt="seating"][data-beat="3"].ring-out .felt-ring{
+  opacity:0;transition:opacity 1.3s ease,transform .42s ease;
+}
 
 /* Breaking the wall. */
 /* A wall is not pushed straight in. Each player shoves theirs forward AND along, so
@@ -1634,6 +1644,15 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
 .felt-break{display:flex;transition:opacity .35s ease}
 .felt-stage[data-felt="wall"]:is([data-beat="4"],[data-beat="5"],[data-beat="6"],[data-beat="7"])
   .felt-wall.p2 .felt-break{opacity:0}
+/* And then the run behind the break goes, a hand at a time, until nothing is left of
+   that wall but its dead end. Tiles are taken from a wall, so the wall has to go down.
+   Hidden where they stood rather than taken out of the row: the wall is the same
+   length emptied as full, and the square it closes stays shut. */
+.felt-wall > img{transition:opacity .45s ease}
+.felt-stage[data-felt="wall"][data-beat="5"] .felt-wall.p2 > img:nth-child(n+3),
+.felt-stage[data-felt="wall"]:is([data-beat="6"],[data-beat="7"]) .felt-wall.p2 > img{
+  opacity:0;
+}
 .felt-deadrun{display:flex;gap:var(--gap);border-radius:2px}
 /* Marked the way the coach marks a tile on the board -- a gold dashed ring. */
 .felt-stage[data-felt="wall"][data-beat="7"] .felt-wall.p2 .felt-deadrun{
@@ -1664,14 +1683,13 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
 }
 
 /* Taking a turn: a tile comes off the wall and into your hand, a tile goes out of your
-   hand into the middle, and then who may take it. */
-.felt-wallbar{opacity:.5;transition:opacity .4s ease}
-.felt-stage[data-felt="turn"][data-beat="1"] .felt-wallbar{opacity:1}
+   hand into the middle, and then who may take it. The wall itself is not drawn here --
+   a full row of backs inside the far seat's hand read as a second hand dealt to West. */
 /* The tile taken: it waits just inside the wall rather than on top of it -- a tile
    drawn over the stack it came from is two tiles in one place -- and comes off it only
    once the beat has been read, which is what runFelt's .took marks. */
 .felt-stage[data-felt="turn"] .felt-drawn{
-  transform:translate(-50%,-50%) translateY(calc(var(--fs)*-.272157));
+  transform:translate(-50%,-50%) translateY(calc(var(--fs)*-.245724));
 }
 .felt-stage[data-felt="turn"][data-beat="1"] .felt-drawn{opacity:1}
 .felt-stage[data-felt="turn"][data-beat="1"].took .felt-drawn{
@@ -1717,9 +1735,11 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
 .felt-say{
   margin:0;color:var(--say,#fff3e4);
   font:clamp(15px,2vh,19px)/1.45 var(--display-font,serif);
-  min-height:4.4em;
+  /* Room for two lines whatever this beat says, so the dots stay put as the beats
+     change under them -- and no more than two, or they are stranded below a line. */
+  min-height:2.9em;
 }
-.felt-dots{display:flex;gap:5px;margin-top:.9em}
+.felt-dots{display:flex;gap:5px;margin-top:.35em}
 .felt-dots i{width:5px;height:5px;border-radius:50%;background:#ffffff21;transition:background .3s ease}
 .felt-dots i.on{background:#f9d782}
 @media(max-width:620px){
@@ -1728,9 +1748,9 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
      line its width beside the felt became fifteen rems of empty height under it. */
   .felt-side{flex:0 0 auto;text-align:center;max-width:26rem}
   .felt-dots{justify-content:center}
-  .felt-say{min-height:3.2em}
+  .felt-say{min-height:2.9em}
 }
 @media(prefers-reduced-motion:reduce){
-  .felt-seat,.felt-hand,.felt-wall,.felt-wallbar,.felt-name,
+  .felt-seat,.felt-hand,.felt-wall,.felt-name,
   .felt-drawn,.felt-disc,.felt-thrown,.felt-ring{transition:none}
 }

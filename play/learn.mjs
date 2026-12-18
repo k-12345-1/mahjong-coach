@@ -292,12 +292,11 @@ const FELT = {
       ['Everyone rolls. The highest takes East.', 2200],
       ['South, West and North follow counterclockwise.', 2600],
       ['East deals and throws the first tile.', 2000],
-      ['Then play runs the same way round.', 3000],
+      ['Then play runs the same way round.', 4200],
       ['East keeps the seat by winning the hand.', 2400],
-      ['A pung of your seat’s wind scores a faan — so does the round’s.', 3200],
     ],
     /* the seat the counting is on, beat by beat: -1 is nobody, 4 is all of them */
-    lit: [0, 0, 0, 'round', 0, -1],
+    lit: [0, 0, 0, 'round', 0],
   },
   wall: {
     beats: [
@@ -399,7 +398,7 @@ const feltHTML = kind =>
          The last live stack is the break: it is hidden where it stood rather than taken
          out of the row, so the wall is the same length opened as closed. */
       ? [0, 1, 2, 3].map(p => '<span class="felt-wall p' + p + '">'
-          + back().repeat(9) + '<i class="felt-break">' + back() + '</i>'
+          + back().repeat(8) + '<i class="felt-break">' + back() + '</i>'
           + '<span class="felt-deadrun">' + back().repeat(3) + '</span></span>').join('')
         /* Twelve each while the deal goes round in twos, then one more -- two for
            East. The beats say fourteen and thirteen, so the hands say it too. */
@@ -409,10 +408,10 @@ const feltHTML = kind =>
         + '<b class="felt-deadcap">DEAD WALL</b>'
       : '')
   + (kind === 'turn'
-      /* p2, like every other row: the class is what gives a row its --turn, and without
-         one the wall it is drawn from lay along the near edge, under the hand. */
-      ? '<span class="felt-wallbar p2">' + back().repeat(13) + '</span>'
-        + '<span class="felt-drawn">' + front(DRAWN) + '</span>'
+      /* No wall of its own: a full row of backs inside the far seat's hand read as a
+         second hand dealt to West. The tile comes in from where the wall stands and
+         the line says where it came from. */
+      ? '<span class="felt-drawn">' + front(DRAWN) + '</span>'
         /* The same tile from the other place it can come from: the seat before you has
            just thrown it. Shown instead of the draw, because the beat says "or". */
         + '<span class="felt-claim">' + front(DRAWN) + '</span>'
@@ -442,6 +441,12 @@ function runFelt(el) {
   const dots = [...el.querySelectorAll('.felt-dots i')];
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let inner = null, rolling = null;
+  /* Tapping the felt plays it again, so every timer this stage already has out has to
+     go first: left running, the old beats went on firing under the new ones and the
+     felt played the lesson twice at once, a third of a second apart. */
+  (el.__clock || []).forEach(clearTimeout);
+  el.__clock = [];
+  const wait = (fn, ms) => { const t = setTimeout(fn, ms); el.__clock.push(t); clock.push(t); };
 
   /* The throw. The faces are changed fast while the dice are in the air and then
      settle, which is the whole of what makes a roll look like a roll. Seven is what
@@ -476,8 +481,9 @@ function runFelt(el) {
     /* The tile is on the wall until the beat has been read, and only then comes off
        it: taken the moment the beat opens, there is nothing to see. */
     el.classList.toggle('took', false);
+    el.classList.remove('ring-out');
     if (kind === 'turn' && i === 1 && !still) {
-      clock.push(setTimeout(() => el.classList.add('took'), 700));
+      wait(() => el.classList.add('took'), 700);
     }
     const ring = el.querySelector('.felt-ring');
     if (ring) ring.style.removeProperty('--spin');
@@ -487,13 +493,19 @@ function runFelt(el) {
     el.dataset.lit = 0;
     inner = setInterval(() => {
       n += 1;
-      /* seating goes round and round; the wall counts to seven and stops on it */
+      /* the wall counts to seven and stops on it; seating goes round once */
       if (mode === 'count' && n > 6) { clearInterval(inner); inner = null; return; }
       el.dataset.lit = n % 4;
       /* The ring is turned by a figure that only ever falls, so it keeps going the way
          play goes. Set from the seat it is on, it swung three quarters of a turn
          backwards to get from North to East, which is the one thing this is for. */
-      if (ring) ring.style.setProperty('--spin', (135 - 90 * n) + 'deg');
+      if (ring) ring.style.setProperty('--spin', (90 - 90 * n) + 'deg');
+      /* One lap: it stops where it started, on East, and then goes out slowly. A ring
+         still going round says the counting never ends. */
+      if (mode === 'round' && n >= 4) {
+        clearInterval(inner); inner = null;
+        wait(() => el.classList.add('ring-out'), 300);
+      }
     }, mode === 'count' ? 340 : 520);
   };
 
@@ -511,13 +523,17 @@ function runFelt(el) {
     i += 1;
     if (i >= spec.beats.length) { clearInterval(inner); return; }
     show(i);
-    clock.push(setTimeout(tick, spec.beats[i][1]));
-    if (i === spec.beats.length - 1) clock.push(setTimeout(done, spec.beats[i][1]));
+    wait(tick, spec.beats[i][1]);
+    if (i === spec.beats.length - 1) wait(done, spec.beats[i][1]);
   };
-  clock.push(setTimeout(tick, spec.beats[0][1]));
-  /* tapping the felt plays it again; the lesson's own tap carries you on once the
-     question is answered, so this one claims only the felt itself */
-  el.addEventListener('click', e => { e.stopPropagation(); runFelt(el); });
+  wait(tick, spec.beats[0][1]);
+  /* Tapping the felt plays it again; the lesson's own tap carries you on once the
+     question is answered, so this one claims only the felt itself. Hung once: hung
+     afresh on every play, one tap set as many runs going as there had been plays. */
+  if (!el.__tap) {
+    el.__tap = true;
+    el.addEventListener('click', e => { e.stopPropagation(); runFelt(el); });
+  }
 }
 
 const stageHTML = st =>

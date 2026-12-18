@@ -385,9 +385,13 @@ grep -q 'var wallTile: CGFloat { side \* Felt.tile }' "$SRC/Views/SchoolStage.sw
   || { echo "FAIL: the app's school deals a tile Play does not"; exit 1; }
 grep -q -- '--seat-tile:calc(var(--fs)\*.044865)' "$WEB/play/style.css" \
   || { echo "FAIL: the page's school deals a tile Play does not"; exit 1; }
-# The break is a hole where a stack stood, not a wedge that lengthens the wall.
-grep -q 'broken && i == live - 1' "$SRC/Views/SchoolStage.swift" \
+# The break is a hole where a stack stood, not a wedge that lengthens the wall -- and
+# so is every tile taken after it: tiles are taken from a wall, so the wall goes down
+# as the hands fill, hidden where they stood rather than lifted out of the row.
+grep -q 'opacity(i >= live - taken ? 0 : 1)' "$SRC/Views/SchoolStage.swift" \
   || { echo "FAIL: the app's break lengthens the wall it opens"; exit 1; }
+grep -q 'felt-wall.p2 > img:nth-child(n+3)' "$WEB/play/style.css" \
+  || { echo "FAIL: the page deals four hands without taking a tile off the wall"; exit 1; }
 grep -q 'felt-wall.p2 .felt-break{opacity:0}' "$WEB/play/style.css" \
   || { echo "FAIL: the page's break lengthens the wall it opens"; exit 1; }
 # What the beat says is what the walls do.
@@ -425,17 +429,42 @@ BA=$(echo "$BUILT" | grep -o '\-[0-9.]*)' | sed 's/[-)]//g')
 # inside Play's own seat distance. Probing the page put the window at .008 to .013.
 awk -v rs="$RS" -v ra="$RA" -v ba="$BA" \
   'BEGIN{d=0.044865*1.3077/2; exit !(ra>0 && ba>0 && rs>=0.008 \
-                                     && 0.3396+d+rs < 0.413638-d-0.003)}' \
+                                     && 0.313188+d+rs < 0.413638-d-0.003)}' \
   || { echo "FAIL: the angled walls do not clear the hands and each other ($REST)"; exit 1; }
 grep -q 'var(--wall-shift) - var(--fs)\*\.01)' "$WEB/play/style.css" \
   || { echo "FAIL: the page's walls rest at a different slide from the app's"; exit 1; }
 grep -q 'rotate(-3deg);' "$WEB/play/style.css" \
   || { echo "FAIL: the page straightens the walls once they are pushed in"; exit 1; }
 
-# Every row on the felt carries its seat's class: that class is the only thing that
-# gives it a --turn, and the wall bar without one lay along the near edge under the hand.
-grep -q 'class="felt-wallbar p2"' "$WEB/play/learn.mjs" \
-  || { echo "FAIL: the page's wall bar has no seat, so it lies at the near edge"; exit 1; }
+# The turn lesson draws no wall of its own: a full row of backs inside the far seat's
+# hand read as a second hand dealt to West.
+grep -q 'felt-wallbar' "$WEB/play/learn.mjs" "$WEB/play/style.css" \
+  && { echo "FAIL: the turn lesson still draws a second row at the far seat"; exit 1; }
+grep -q 'tiles(2, count: wallStacks' "$SRC/Views/SchoolStage.swift" \
+  && { echo "FAIL: the app's turn lesson still draws a second row at the far seat"; exit 1; }
+
+# A felt played again starts over rather than alongside: every timer the stage already
+# has out is cleared, and the tap that plays it is hung once rather than once a play.
+grep -q 'el.__clock = \[\];' "$WEB/play/learn.mjs" \
+  || { echo "FAIL: a replayed felt runs the lesson twice at once"; exit 1; }
+grep -q 'if (!el.__tap) {' "$WEB/play/learn.mjs" \
+  || { echo "FAIL: the page hangs a fresh tap on the felt every time it plays"; exit 1; }
+
+# The counting goes round once, comes to rest where it started, on East, and goes out.
+grep -q 'for n in 0...4' "$SRC/Views/SchoolStage.swift" \
+  || { echo "FAIL: the app's counting ring never comes to rest on East"; exit 1; }
+grep -q "mode === 'round' && n >= 4" "$WEB/play/learn.mjs" \
+  || { echo "FAIL: the page's counting ring never comes to rest on East"; exit 1; }
+grep -q 'ringOut' "$SRC/Views/SchoolStage.swift" \
+  || { echo "FAIL: the app's ring does not go out once it has come round"; exit 1; }
+grep -q 'ring-out .felt-ring' "$WEB/play/style.css" \
+  || { echo "FAIL: the page's ring does not go out once it has come round"; exit 1; }
+# Its gap is what points at the seat, so it sits square on that seat's name: the gap's
+# middle is 334.8 degrees clockwise of three o'clock, the near seat's name is at 90.
+grep -q -- '\* -90 + 115.2' "$SRC/Views/SchoolStage.swift" \
+  || { echo "FAIL: the app's ring does not sit square on the seat it counts"; exit 1; }
+grep -q "(90 - 90 \* n)" "$WEB/play/learn.mjs" \
+  || { echo "FAIL: the page's ring does not sit square on the seat it counts"; exit 1; }
 
 # Thirteen is what a hand is, and the near seat's own hand lies face up, as in Play.
 grep -q 'static let hand = \[8, 11, 12, 13, 15, 16, 17, 19, 20, 21, 25, 31, 31\]' \
@@ -454,7 +483,7 @@ grep -q 'side \* 0\.07' "$SRC/Views/SchoolStage.swift" \
 # The counting goes the way play goes, and never snaps back round to East.
 grep -q 'p == max(runner, 0) % 4' "$SRC/Views/SchoolStage.swift" \
   || { echo "FAIL: the app's counting ring turns back on itself"; exit 1; }
-grep -q "setProperty('--spin', (135 - 90 \* n)" "$WEB/play/learn.mjs" \
+grep -q "setProperty('--spin', (90 - 90 \* n)" "$WEB/play/learn.mjs" \
   || { echo "FAIL: the page's counting ring turns back on itself"; exit 1; }
 
 # The end of a hand: one row read across the middle of the board, with the felt cleared

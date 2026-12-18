@@ -316,11 +316,22 @@ if grep -q "until everyone holds twelve" "$SRC/Content/Lessons.swift" \
   || grep -q "until everyone holds twelve" "$WEB/play/learn.mjs"; then
   echo "FAIL: the wall's old paragraphs are still read under the felt that replaced them"
   exit 1; fi
-# Sideways the glass is four hundred points tall: the square goes beside its line, not
-# over it, or the question and its answers are pushed off the bottom.
-if ! grep -q 'AnyLayout(wide ? AnyLayout(HStackLayout' "$SRC/Views/SchoolStage.swift"; then
-  echo "FAIL: sideways the felt is back above its line and the question is off the glass"
-  exit 1; fi
+# The table large and in the middle with its line under it, sideways as much as upright,
+# which is how Play plays sideways. Beside its line the square was cut to the height of a
+# sentence, with the rest of the width standing empty.
+if grep -q 'HStackLayout' "$SRC/Views/SchoolStage.swift"; then
+  echo "FAIL: sideways the felt is back beside its line instead of over it"; exit 1; fi
+if ! grep -q 'wide ? min(min(width, 520), max(170, height - 190)) : width' \
+     "$SRC/Views/SchoolStage.swift"; then
+  echo "FAIL: sideways the app's felt is not cut to the height left over"; exit 1; fi
+if ! grep -q 'display:flex;flex-direction:column;align-items:center' "$WEB/play/style.css"; then
+  echo "FAIL: the page's felt is back beside its line instead of over it"; exit 1; fi
+if ! grep -q -- '--fs:min(520px,92vw,calc(100vh - 244px))' "$WEB/play/style.css"; then
+  echo "FAIL: the page's square is back to a share of the glass"; exit 1; fi
+# Sideways the page has no room for the question under a table that size, so there the
+# lesson scrolls as the app's does. Without this the line and the dots are clipped.
+if ! grep -q '.learn-body:has(.felt-stage){overflow-y:auto' "$WEB/play/style.css"; then
+  echo "FAIL: sideways the page cannot reach the question under the felt"; exit 1; fi
 # The school's felt is Play's board: a bare square, because the wooden rail is in the
 # picture. A rounded corner and a black outline made it a different table from the one
 # the lesson teaches you to sit down at.

@@ -1426,7 +1426,13 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
    drawing of a table rather than as a table. The app draws these same beats in
    SwiftUI; this is the same board in CSS, so the two cannot drift apart. */
 .felt-stage{
-  --fs:min(360px,42vw,46vh);
+  /* The table large and in the middle with its line under it, as Play plays it: there
+     the board takes the height and the coach's line reads underneath. Set beside its
+     line instead, the square was cut to the height of a sentence with the rest of the
+     width standing empty. The height left over is what it is cut to -- the title above
+     and the line below, measured, not a share of the glass -- and capped, or a desktop
+     is all table. */
+  --fs:min(520px,92vw,calc(100vh - 244px));
   --gap:calc(var(--fs)*.008);
   /* Where each ring of tiles stands from the middle. The seats sit where Play's own
      arithmetic puts them; the wall stands inside them, between the players and the
@@ -1452,8 +1458,8 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
      hair for the dashed ring round the dead wall, divided by 9.8 plus a tile's aspect.
      It was nine tiles wide by eye, and all four corners ran over each other. */
   --wall-tile:var(--seat-tile);
-  display:flex;align-items:center;justify-content:center;gap:clamp(18px,3vw,30px);
-  flex-wrap:wrap;margin:.2em auto 1.1em;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  margin:.2em auto 1.1em;cursor:pointer;
 }
 /* Exactly the board Play lays out: a bare square, the picture over the lacquer green
    with no rounding and no outline, because the wooden rail is in the picture. */
@@ -1735,7 +1741,14 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
 
 /* The line that goes with the beat, and where you are in the sequence. Dots rather
    than a bar: there are six or eight beats, not a duration. */
-.felt-side{flex:1 1 15rem;max-width:22rem;min-width:11rem;text-align:left}
+/* Stacked, the column is the main axis, so a basis that gave the line its width beside
+   the felt would be that much empty height under it. The line takes the room it needs
+   and sits right under the table, with its dots right under it; the room for a second
+   line is held at the foot of the whole block, where it is no gap and still keeps the
+   question below from walking as the beats change. 2.8 is two lines of the line's own
+   1.4. */
+.felt-side{flex:0 0 auto;text-align:center;max-width:26rem;
+  min-height:calc(clamp(17px,2.4vh,22px)*2.8 + 11px)}
 .felt-say{
   margin:0;color:var(--say,#fff3e4);
   /* The size the rest of the school's prose is read at: this line is the whole of
@@ -1745,27 +1758,22 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
      change under them -- and no more than two, or they are stranded below a line.
      A line that needs only one of them drops to the foot of that room, so the room
      is a gap above the line and not between the line and its dots. */
-  min-height:2.8em;display:flex;align-items:flex-end;
+  display:flex;justify-content:center;
 }
-.felt-dots{display:flex;gap:5px;margin-top:.35em}
+.felt-dots{display:flex;justify-content:center;gap:5px;margin-top:.35em}
 .felt-dots i{width:5px;height:5px;border-radius:50%;background:#ffffff21;transition:background .3s ease}
 .felt-dots i.on{background:#f9d782}
+/* Upright on a phone the width is what runs out first. */
 @media(max-width:620px){
-  /* Stacked, the line sits right under the felt: the room held above it for a second
-     line is already a gap, and fourteen pixels on top read as the line belonging to
-     the question below rather than to the table above. */
-  .felt-stage{--fs:min(360px,86vw,42vh);flex-direction:column;gap:4px}
-  /* Stacked, the column is the main axis, so the fifteen-rem basis that gives the
-     line its width beside the felt became fifteen rems of empty height under it. */
-  .felt-side{flex:0 0 auto;text-align:center;max-width:26rem}
-  .felt-dots{justify-content:center}
-  /* Stacked, the line takes the room it needs and sits right under the table, with its
-     dots right under it; the room for a second line is held at the foot of the whole
-     block instead, where it is no gap and still keeps the question below from walking
-     as the beats change. 2.9 is two lines of the line's own 1.45. */
-  .felt-say{justify-content:center;min-height:0}
-  .felt-side{min-height:calc(clamp(17px,2.4vh,22px)*2.8 + 11px)}
-  .felt-say{min-height:2.9em}
+  .felt-stage{--fs:min(360px,86vw,42vh)}
+}
+/* Sideways on a phone the height is all there is, so the lesson scrolls here as the
+   app's does, and the question is not in the square's sum: by the time it is asked
+   the lesson may be scrolled to it. No bar -- the felt is the page. */
+@media(max-height:560px){
+  .felt-stage{--fs:min(520px,92vw,calc(100vh - 155px))}
+  .learn-body:has(.felt-stage){overflow-y:auto;scrollbar-width:none}
+  .learn-body:has(.felt-stage)::-webkit-scrollbar{display:none}
 }
 @media(prefers-reduced-motion:reduce){
   .felt-seat,.felt-hand,.felt-wall,.felt-name,

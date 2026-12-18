@@ -354,7 +354,7 @@ struct LearnView: View {
            paragraphs used to, and the question underneath is unchanged. */
         if let stage = lesson.stage {
             SchoolStage(kind: stage, width: inner, wide: screen.width > screen.height,
-                        played: $played)
+                        height: screen.height, played: $played)
                 .padding(.bottom, screen.width > screen.height ? 10 : 18)
                 .rises(1)
                 .id(state.step)

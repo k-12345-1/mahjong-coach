@@ -27,6 +27,8 @@ struct SchoolStage: View {
     let width: CGFloat
     /// the long way round, where there is no room to spare
     let wide: Bool
+    /// the glass's own height, which is what the square is cut to sideways
+    let height: CGFloat
     /// set once the beats have run through, which is when the question may be asked
     @Binding var played: Bool
 
@@ -99,22 +101,22 @@ struct SchoolStage: View {
        to fit under it, so the square is cut to what is left rather than the width. */
     private var side: CGFloat {
         /* Upright the felt takes the lesson's whole column, as the board takes the
-           glass in Play. Sideways there are four hundred points of height for a title,
-           the felt, a question and its answers, so there the square is cut to what is
-           left over rather than to the width. */
-        wide ? min(width * 0.40, 172) : width
+           glass in Play. Sideways it is cut to the height instead -- the room the title
+           and the line leave -- forty-five for the title, seventy for the line and its
+           dots, the rest the margins -- as Play cuts its board to what the coach's card
+           and the status row leave. The question is not in that sum: it is held back
+           until the beats have run, and by then a lesson may be scrolled. At a hundred
+           and fifty-five the line's second half ran off the foot of the glass. */
+        wide ? min(min(width, 520), max(170, height - 190)) : width
     }
 
     var body: some View {
-        /* Sideways the felt and its line stand side by side. Stacked they ran the
-           lesson off the bottom of the glass with three hundred points of lacquer
-           standing empty either side of the square -- the long way round has width
-           and no height, so the reading goes beside the picture and not under it. */
-        /* Stacked, the line sits right under the felt: the room held above it for a
-           second line is already a gap, and fourteen points on top of that read as the
-           line belonging to the question below rather than to the table above. */
-        AnyLayout(wide ? AnyLayout(HStackLayout(alignment: .center, spacing: 22))
-                       : AnyLayout(VStackLayout(spacing: 4))) {
+        /* The table large and in the middle with its line under it, sideways as much as
+           upright, which is how Play plays sideways: there the board takes the height
+           and the coach reads underneath. Set beside its line instead, the square was
+           cut to the height of a sentence -- a hundred and seventy points of table with
+           three hundred of lacquer standing either side of it. */
+        VStack(spacing: 4) {
             ZStack {
                 felt
                 switch kind {
@@ -125,7 +127,7 @@ struct SchoolStage: View {
             }
             .frame(width: side, height: side)
 
-            VStack(spacing: wide ? 14 : 5) {
+            VStack(spacing: 5) {
                 /* The line that goes with the beat. It is held at the height of the
                    longest of them so nothing walks up and down the glass as the beats
                    change under it. */
@@ -133,18 +135,15 @@ struct SchoolStage: View {
                     /* The size the rest of the school's prose is set at: this line is
                        the whole of what a felt lesson says, and it was the smallest
                        type on the glass. */
-                    .webType(MG.display(wide ? 19 : 21), lineHeight: wide ? 25 : 28,
-                             over: MG.uiDisplay(wide ? 19 : 21))
+                    .webType(MG.display(21), lineHeight: 28, over: MG.uiDisplay(21))
                     .foregroundStyle(Lacquer.say)
-                    .multilineTextAlignment(wide ? .leading : .center)
+                    .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    /* Stacked, the line takes the room it needs and sits right under
-                       the table, with its dots right under it; the room for a second
-                       line is held at the foot of the whole block instead, where it is
-                       no gap and still keeps what is below from walking. */
-                    .frame(width: wide ? min(width * 0.46, 360) : min(width, 340),
-                           height: wide ? 76 : nil,
-                           alignment: wide ? .leading : .center)
+                    /* The line takes the room it needs and sits right under the table,
+                       with its dots right under it; the room for a second line is held
+                       at the foot of the whole block instead, where it is no gap and
+                       still keeps what is below from walking. */
+                    .frame(width: min(width, max(side, 340)), alignment: .center)
                     .id(beat)
                     .transition(.opacity)
 
@@ -157,11 +156,9 @@ struct SchoolStage: View {
                             .frame(width: 5, height: 5)
                     }
                 }
-                .frame(maxWidth: wide ? .infinity : nil, alignment: .leading)
                 .accessibilityHidden(true)
             }
-            .frame(width: wide ? min(width * 0.46, 360) : nil,
-                   height: wide ? nil : 70, alignment: .top)
+            .frame(height: 70, alignment: .top)
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())

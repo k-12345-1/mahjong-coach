@@ -1432,7 +1432,7 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
      width standing empty. The height left over is what it is cut to -- the title above
      and the line below, measured, not a share of the glass -- and capped, or a desktop
      is all table. */
-  --fs:min(520px,92vw,calc(100vh - 244px));
+  --fs:min(470px,92vw,calc(100vh - 300px));
   --gap:calc(var(--fs)*.008);
   /* Where each ring of tiles stands from the middle. The seats sit where Play's own
      arithmetic puts them; the wall stands inside them, between the players and the
@@ -1765,6 +1765,13 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
 .felt-dots{display:flex;justify-content:center;gap:5px;margin-top:.35em}
 .felt-dots i{width:5px;height:5px;border-radius:50%;background:#ffffff21;transition:background .3s ease}
 .felt-dots i.on{background:#f9d782}
+/* The lesson sits below the middle of the page, not in it. The question that follows
+   the beats is already holding its room underneath while the table plays, so a block
+   centred on the whole of it hangs the table too high. The drop comes out of the
+   square -- fifty-six down, fifty-six off the height the square is cut to -- so the
+   question still has its room when it arrives. */
+.learn-inner:has(.felt-stage){padding-top:56px}
+
 /* Upright on a phone the width is what runs out first. */
 @media(max-width:620px){
   .felt-stage{--fs:min(360px,86vw,42vh)}

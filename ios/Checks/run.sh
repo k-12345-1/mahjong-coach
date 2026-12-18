@@ -326,8 +326,12 @@ if ! grep -q 'wide ? min(min(width, 520), max(170, height - 180)) : width' \
   echo "FAIL: sideways the app's felt is not cut to the height left over"; exit 1; fi
 if ! grep -q 'display:flex;flex-direction:column;align-items:center' "$WEB/play/style.css"; then
   echo "FAIL: the page's felt is back beside its line instead of over it"; exit 1; fi
-if ! grep -q -- '--fs:min(520px,92vw,calc(100vh - 244px))' "$WEB/play/style.css"; then
+if ! grep -q -- '--fs:min(470px,92vw,calc(100vh - 300px))' "$WEB/play/style.css"; then
   echo "FAIL: the page's square is back to a share of the glass"; exit 1; fi
+# The page's lesson sits below the middle, and the fifty-six it comes down by is the
+# same fifty-six taken off the square, so the question keeps its room underneath.
+if ! grep -q '.learn-inner:has(.felt-stage){padding-top:56px}' "$WEB/play/style.css"; then
+  echo "FAIL: the page's lesson is back at the top of the page"; exit 1; fi
 # Sideways every stack sits a little below the middle, or it reads as high under the bar
 # in the corner. One figure, and the felt lessons pay for it out of their square.
 if ! grep -q 'static let sideDrop' "$SRC/Views/Theme.swift" \

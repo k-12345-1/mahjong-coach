@@ -39,6 +39,45 @@ struct TableView: View {
        itself is not that -- nothing is up yet, and the table it is called over stays. */
     private var reading: Bool { (curtain ?? -1) >= 0 }
 
+    /* The review hangs under the board, so the screen has to be able to scroll once it
+       is open -- and must not when it is not, or the table drifts under a finger. */
+    @ViewBuilder
+    private func scrolls<Content: View>(w: CGFloat, h: CGFloat, alignment: Alignment,
+                                        @ViewBuilder _ content: () -> Content) -> some View {
+        let column = content()
+        if reviewOpen {
+            ScrollViewReader { reader in
+                ScrollView {
+                    column.frame(width: w)
+                }
+                .frame(width: w, height: h)
+                .onChange(of: reviewOpen) { _, now in
+                    if now { withAnimation(.easeOut(duration: 0.45)) { reader.scrollTo("review", anchor: .top) } }
+                }
+                .onAppear {
+                    withAnimation(.easeOut(duration: 0.45)) { reader.scrollTo("review", anchor: .top) }
+                }
+            }
+        } else {
+            column.frame(width: w, height: h, alignment: alignment)
+        }
+    }
+
+    @ViewBuilder
+    private func reviewPanel(width: CGFloat) -> some View {
+        if reviewOpen {
+            VStack(spacing: 0) {
+                /* what the scroll stops at: the review comes up to here, and the room
+                   above it is what keeps the heading clear of the controls floating at
+                   the top of the glass */
+                Color.clear.frame(height: 130).id("review")
+                ReviewSheet(inline: true, width: width, close: { reviewOpen = false })
+                    .frame(width: width)
+                    .padding(.bottom, 24)
+            }
+        }
+    }
+
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
@@ -119,7 +158,8 @@ struct TableView: View {
                    and gives up only the full width of the glass. */
                 let card = min(measure, max(side, 420))
                 let margin = edge
-                VStack(spacing: 0) {
+                scrolls(w: w, h: h, alignment: .center) {
+                  VStack(spacing: 0) {
                     board(side: side)
                     if table.coach {
                         coachLine(width: card, floor: coachH, centred: true)
@@ -146,14 +186,15 @@ struct TableView: View {
                             .padding(.top, max(gap,
                                 (h + floor - edge - side - quietBar) / 2))
                     }
-                }
+                    reviewPanel(width: card)
+                  }
                 /* The block stands in the middle of the glass. The row at the foot is held
                    at the height the buttons need whether or not any are in it, so the felt
                    never resizes when a claim is offered -- but the points it keeps back
                    were all left under the status, and the table sat high with the air
                    pooled beneath it. Centred, that spare falls evenly above and below. */
-                .padding(.top, margin)
-                .frame(width: w, height: h, alignment: .center)
+                  .padding(.top, margin)
+                }
             } else {
                 /* --under:173px; --lift:28px; --table-w:min(100%,900px,100dvh - 173 - 28 - 36) */
                 /* The felt takes all but a hairline of the width. It kept the writing
@@ -175,7 +216,8 @@ struct TableView: View {
                    what is over it is nothing. */
                 let under: CGFloat = 9 + 59 + 7 + 94
                 let above = max(28, (h - side - under) * 0.6)
-                VStack(spacing: 0) {
+                scrolls(w: w, h: h, alignment: .top) {
+                  VStack(spacing: 0) {
                     board(side: side)
                     /* Centred in its slot, as it is across the screen. Held to the top the
                        slot grows a spacer, and a spacer in a stack that is not itself given
@@ -184,9 +226,10 @@ struct TableView: View {
                        the status stranded on the bottom edge. */
                     coachLine(width: side, centred: true).padding(.top, 9)
                     actionBar(width: side).padding(.top, 7)
+                    reviewPanel(width: side)
+                  }
+                  .padding(.top, above)
                 }
-                .padding(.top, above)
-                .frame(width: w, height: h, alignment: .top)
             }
         }
         /* The curtain is hung over the whole window rather than over the board, so the
@@ -205,7 +248,6 @@ struct TableView: View {
            told about the felt means the same thing to it as to the board. */
         .coordinateSpace(name: "glass")
         .onPreferenceChange(FeltFrame.self) { felt = $0 }
-        .sheet(isPresented: $reviewOpen) { ReviewSheet() }
         /* The review used to be there to be asked for. Asked for, it was mostly not
            asked for: the hand that could teach you something is over and the next one is
            a tap away. It opens itself now, once the curtain has read the last hand out. */

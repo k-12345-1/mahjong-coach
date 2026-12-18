@@ -96,7 +96,7 @@ export function nextDeal({dealer,round,dealt,winner}){
 let handDecisions=[], completedHands=[];
 /* The folk-heuristic caveat is said once a match, not once a turn. */
 let saidDirection=false,saidMinimum=false;
-let coachOpen=false;
+let coachOpen=false,wasOpen=false;
 function draw(p){
   while(wall.length){
     const n=wall.pop();
@@ -582,25 +582,26 @@ function reviewContent(){
   const mine=result({...(you||{}),hands:scope.length,
     wins:scope.filter(h=>h.winner===0).length});
   const scopeText=match.winner===null?'This hand':'Across '+scope.length+' completed hands';
-  /* A fault is its tiles first and its sentence second: the tile that went out beside
-     the tile that should have, which is the whole of the lesson, read at a glance. */
+  /* A point of feedback is the hand it was about, then the sentence: the whole hand as
+     it stood, your throw ringed in red and the coach's in gold. One tile on its own
+     says nothing -- what has to be seen is what you were choosing from. */
   const shown=f=>'<li class="review-fault"><p class="review-head">'+f.label
     +'<span> · turn '+f.turn+'</span></p>'
-    +(f.tiles.length?'<div class="review-swap">'+f.tiles.map((t,i)=>
-        (i?'<span class="review-arrow" aria-hidden="true">→</span>':'')
-        +'<figure class="'+(i?'review-kept':'review-threw')+'">'+img(faces[t.tile])
-        +'<figcaption>'+t.caption+'<b>'+t.name+'</b></figcaption></figure>').join('')+'</div>':'')
-    +'<p class="review-told">'+f.told+(f.coach?' <span class="review-coach">'+f.coach+'</span>':'')+'</p></li>';
-  /* Worst first, three at the most. A player handed eleven faults goes away with none of
-     them; handed the one that cost the hand, they go away with that. */
+    +(f.tiles.length?'<div class="review-hand">'+f.tiles.map(t=>
+        '<span class="rt'+(t.mark?' rt-'+t.mark:'')+'">'+img(faces[t.tile])+'</span>').join('')
+      +'</div>':'')
+    +'<p class="review-told">'+f.said+'</p></li>';
+  /* Worst first, ten at the most: the hand's critical plays, not every turn of it. */
   const work=read.work.length
     ? '<ol class="review-faults">'+read.work.map(shown).join('')+'</ol>'
       +(read.pattern?'<p class="review-pattern">'+read.pattern+'</p>':'')
     : '<p class="review-told">Nothing went wrong worth a lesson: every throw was the one the coach would have made, or as good as.</p>';
+  const well=items=>'<ul class="review-faults review-well">'+items.map(x=>
+    '<li class="review-fault"><p class="review-told">'+x+'</p></li>').join('')+'</ul>';
   return '<p class="review-result">'+mine+'</p><p class="muted">'+scopeText+' · '+read.read
       +' decisions read · '+read.faults+' worth talking about</p>'
-    +'<h3>What to work on</h3>'+work
-    +'<h3>What went well</h3><ul class="review-well">'+read.well.map(x=>'<li>'+x+'</li>').join('')+'</ul>'
+    +'<h3>What to work on</h3><p class="muted review-key">Your throw is ringed in red, the coach\u2019s in gold.</p>'+work
+    +'<h3>What went well</h3>'+well(read.well)
     +(decisions.length?'<details><summary>Every discard and call</summary><ol>'
       +decisions.map(x=>'<li>'+x.text+'</li>').join('')+'</ol></details>':'');
 }
@@ -638,6 +639,8 @@ function discard(p,i){
       ceilingBefore:faanCeiling(hand,melds[0],seatOf),
       ceiling:(best.ranked.find(c=>c.tile===n)||{}).ceiling,
       minFaan:minFaan(), brokePair:hand.filter(t=>t===n).length>=2&&pays.has(n), laneSuit,
+      /* the hand as it stood, so the review can show what you were choosing from */
+      hand:hand.slice(), melded:melds[0].flat(),
     });
   }
   hand.splice(i,1);
@@ -718,6 +721,7 @@ function claim(i){
     +(dead?' It also put '+minFaan()+' faan out of reach: the hand could not be declared after that.':'');
   handDecisions.push({kind:'call',turn:rivers[0].length+1,tile:n,tileName:tileName(n),
     efficient:opt.name==='Win'||(!dead&&after!==null&&after<before),dead,
+    hand:hands[0].slice(),melded:melds[0].flat(),
     told:callText,text:callText});
   resolveClaim(p,n,opt);
 }
@@ -880,17 +884,16 @@ function paint(){
       ?'<button class="btn" data-practice="reset">Next hand</button>'
       :'<button class="btn" data-practice="new-match">Start new match</button>'):'')+
     /* no standing coach button: the bar is empty unless the hand asks something of you */
-    (phase==='ended'&&!counting?'<button class="btn ghost" data-practice="open-coach">Review</button>':'')+'</div></section>'+
-    '<dialog class="practice-coach" aria-labelledby="practice-coach-title"><button class="coach-close" type="button" data-practice="close-coach" aria-label="Close coach" autofocus>×</button><span class="eyebrow">Table coach</span><h2 id="practice-coach-title">'+(match.winner===null?'Hand review':'Match review')+'</h2>'+(coachOpen?reviewContent():'')+'<p class="muted">Practice rules · The coach measures standard hand shape and suggests fan paths. The practice table accepts shape-only wins. Improving copies count unseen tiles, including tiles opponents may hold.</p></dialog></div>';
+    (phase==='ended'&&!counting?'<button class="btn ghost" data-practice="open-coach">Review</button>':'')+'</div>'+
+    /* The review stands under the board rather than over it: the hand it is talking
+       about is the one you have just played, and reading it with the table covered up
+       was reading it blind. */
+    (coachOpen?'<section class="practice-coach practice-review" aria-labelledby="practice-coach-title"><button class="coach-close" type="button" data-practice="close-coach" aria-label="Close review">×</button><span class="eyebrow">Table coach</span><h2 id="practice-coach-title">'+(match.winner===null?'Hand review':'Match review')+'</h2>'+reviewContent()+'<p class="muted">Practice rules · The coach measures standard hand shape and suggests fan paths. The practice table accepts shape-only wins. Improving copies count unseen tiles, including tiles opponents may hold.</p></section>':'')+'</section></div>';
   beats++;
-  const dialog=root.querySelector('.practice-coach');
-  if(coachOpen&&dialog){
-    dialog.addEventListener('cancel',event=>{
-      event.preventDefault();
-      closeCoach();
-    });
-    dialog.showModal();
-  }
+  /* it opens itself under the board, so bring it up the screen far enough to be seen */
+  const review=root.querySelector('.practice-review');
+  if(coachOpen&&review&&!wasOpen)review.scrollIntoView({behavior:'smooth',block:'nearest'});
+  wasOpen=coachOpen;
 
   root.querySelectorAll('.practice-river').forEach((river,p)=>{
     const prior=priorRivers[p];
@@ -899,7 +902,7 @@ function paint(){
 }
 function closeCoach(){
   coachOpen=false;
-  root.querySelector('.practice-coach')?.close();
+  paint();
   root.querySelector('[data-practice="open-coach"]')?.focus();
 }
 function moveTile(from,to){
@@ -1026,6 +1029,7 @@ export function mountPractice(el){
            where the coach, looking at that tile, said to take it. */
         const told=claimAdvice();
         handDecisions.push({kind:'pass',turn:rivers[0].length+1,tile:n,tileName:tileName(n),
+          hand:hands[0].slice(),melded:melds[0].flat(),
           text:'Passed on '+tileName(n)+' without opening another set.',
           advised:told&&told.take?told.why:''});
         if(bot)resolveClaim(p,n,bot);else takeTurn((p+1)%4);}break;

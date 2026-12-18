@@ -62,13 +62,19 @@ enum Review {
         var brokePair = false
         /// the suit being collected, where this tile came out of it
         var laneSuit = ""
+        /// the hand as it stood, the thrown tile included, and what was already down
+        var hand: [Int] = []
+        var melded: [Int] = []
     }
 
-    /// a tile the fault is about, and what it was: thrown, wanted, called, passed
+    /// what a tile in the hand was at that moment, if it was anything
+    enum Mark { case plain, threw, coach, meld, called, passed }
+
+    /// one tile of the hand the fault is about
     struct Shown: Identifiable {
         let id = UUID()
         let tile: Int
-        let caption: String
+        var mark: Mark = .plain
         /* a tile's name is written in lower case everywhere else, but here it stands on
            its own under the tile rather than inside a sentence */
         var name: String {
@@ -83,18 +89,33 @@ enum Review {
         let label: String
         let turn: Int
         let cost: Int
-        /// the tiles, first the one that went out and then the one that should have
+        /// the hand as it stood, with the tiles that matter marked
         let tiles: [Shown]
-        /// what it cost, in one line
-        let told: String
-        /// and what the coach wanted instead, where that is a different tile
-        let coach: String
-        /// the three of them run together, for the plain list and the test
+        /// the whole of what there is to say about it
+        let said: String
+        /// the same, with the turn in front, for the plain list
         let line: String
     }
 
     private static func plural(_ n: Int, _ one: String, _ many: String) -> String {
         "\(n) \(n == 1 ? one : many)"
+    }
+
+    /* The hand as it stood at that moment, every tile of it, with the one that went out
+       ringed and the one the coach wanted ringed differently. A single tile out of
+       context teaches nothing: what you have to see is the hand you were choosing from. */
+    private static func row(_ hand: [Int], _ melded: [Int],
+                            threw: Int? = nil, coach: Int? = nil) -> [Shown] {
+        var out: [Shown] = []
+        var tookThrow = false, tookCoach = false
+        for tile in hand {
+            if !tookThrow, tile == threw { out.append(Shown(tile: tile, mark: .threw)); tookThrow = true }
+            else if !tookCoach, let coach, tile == coach {
+                out.append(Shown(tile: tile, mark: .coach)); tookCoach = true
+            } else { out.append(Shown(tile: tile)) }
+        }
+        out.append(contentsOf: melded.map { Shown(tile: $0, mark: .meld) })
+        return out
     }
 
     static func judge(_ d: Decision) -> Fault? {
@@ -108,36 +129,36 @@ enum Review {
                the throw that does it, and ranks with it: a hand that cannot be declared
                is the worst thing that can happen to one. */
             let kind: Kind = d.dead ? .dead : .call
+            var tiles = row(d.hand, d.melded)
+            if d.tile >= 0 { tiles.append(Shown(tile: d.tile, mark: .called)) }
             return Fault(kind: kind, label: kind.label, turn: d.turn,
                          cost: kind.rank * 1000 + (d.dead ? 999 : 100),
-                         tiles: d.tile < 0 ? [] : [Shown(tile: d.tile, caption: "You called it")],
-                         told: d.text, coach: "",
+                         tiles: tiles, said: d.text,
                          line: "Turn \(d.turn): " + d.text)
         /* A pass is only a mistake where the coach, asked at that moment, said to take it. */
         case .pass:
             guard !d.advised.isEmpty else { return nil }
-            let told = "It was worth taking: " + d.advised + "."
+            let said = "You passed \(Tiles.name(d.tile)). It was worth taking: " + d.advised + "."
+            var tiles = row(d.hand, d.melded)
+            if d.tile >= 0 { tiles.append(Shown(tile: d.tile, mark: .passed)) }
             return Fault(kind: .call, label: "Passed a set worth taking", turn: d.turn,
                          cost: Kind.call.rank * 1000 + 500,
-                         tiles: d.tile < 0 ? [] : [Shown(tile: d.tile, caption: "You passed")],
-                         told: told, coach: "",
-                         line: "Turn \(d.turn): you passed \(Tiles.name(d.tile)). " + told)
+                         tiles: tiles, said: said,
+                         line: "Turn \(d.turn): " + said)
         }
     }
 
     static func judge(_ t: Throw, turn: Int) -> Fault? {
-        /* The two tiles are the lesson: the one that went out, and the one that should
-           have. */
-        var tiles = [Shown(tile: t.tile, caption: "You threw")]
-        if t.tile != t.best { tiles.append(Shown(tile: t.best, caption: "The coach\u{2019}s throw")) }
+        let tiles = row(t.hand, t.melded, threw: t.tile, coach: t.tile == t.best ? nil : t.best)
         let coach = t.tile == t.best ? ""
             : "It wanted \(Tiles.name(t.best)): \(t.why)."
         func say(_ kind: Kind, _ weight: Int, _ told: String) -> Fault {
-            Fault(kind: kind, label: kind.label, turn: turn,
-                  cost: kind.rank * 1000 + min(999, weight),
-                  tiles: tiles, told: told, coach: coach,
-                  line: "Turn \(turn): you threw \(Tiles.name(t.tile)). " + told
-                      + (coach.isEmpty ? "" : " " + coach))
+            let said = "You threw \(Tiles.name(t.tile)). " + told
+                     + (coach.isEmpty ? "" : " " + coach)
+            return Fault(kind: kind, label: kind.label, turn: turn,
+                         cost: kind.rank * 1000 + min(999, weight),
+                         tiles: tiles, said: said,
+                         line: "Turn \(turn): " + said)
         }
 
         if t.minFaan > 0 && t.ceilingBefore >= t.minFaan && t.ceiling < t.minFaan {
@@ -196,9 +217,9 @@ enum Review {
     }
 
     /* The whole of a hand, or of a match, read back. `work` is what went wrong, worst
-       first and never more than three, because a list of eleven faults teaches nothing. */
+       first and never more than ten: the hand's critical plays, not every turn of it. */
     static func summary(_ decisions: [Decision], hands: Int = 1, wins: Int = 0,
-                        most: Int = 3) -> Reading {
+                        most: Int = 10) -> Reading {
         let mine = decisions.filter { $0.kind == .discard }
         let faults = decisions.compactMap(judge).sorted {
             $0.cost != $1.cost ? $0.cost > $1.cost : $0.turn < $1.turn
@@ -248,5 +269,8 @@ struct Decision {
     var dead = false
     /// why the coach wanted the passed tile taken, where it did
     var advised = ""
+    /// the hand as it stood when the call or pass was made, and what was already down
+    var hand: [Int] = []
+    var melded: [Int] = []
     var thrown: Review.Throw?
 }

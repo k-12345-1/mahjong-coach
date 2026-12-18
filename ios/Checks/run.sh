@@ -565,6 +565,14 @@ for kind in dead back value lane call narrow; do
   grep -q "^  $kind: " "$WEB/play/review.mjs" \
     || { echo "FAIL: the page does not name the $kind mistake the app does"; exit 1; }
 done
+grep -q "mark: .threw" "$SRC/Engine/Review.swift" \
+  && grep -q "mark: 'threw'" "$WEB/play/review.mjs" \
+  || { echo "FAIL: one side does not mark the thrown tile in the hand it shows"; exit 1; }
+
+grep -q 'most: Int = 10' "$SRC/Engine/Review.swift" \
+  && grep -q 'most = 10' "$WEB/play/review.mjs" \
+  || { echo "FAIL: the two sides cap the review's cards differently"; exit 1; }
+
 grep -q 'You did not win this one' "$SRC/Engine/Review.swift" \
   && grep -q 'You did not win this one' "$WEB/play/review.mjs" \
   || { echo "FAIL: one side reads the hand back to the player differently"; exit 1; }

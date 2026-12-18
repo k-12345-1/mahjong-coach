@@ -358,22 +358,31 @@ func thrown(tile: Int = 5, best: Int = 5, distance: Int = 2, bestDistance: Int =
     Review.Throw(tile: tile, best: best, why: "it costs the hand least",
                  distance: distance, bestDistance: bestDistance, copies: copies,
                  bestCopies: bestCopies, ceiling: ceiling, ceilingBefore: ceilingBefore,
-                 minFaan: minFaan, brokePair: brokePair, laneSuit: lane)
+                 minFaan: minFaan, brokePair: brokePair, laneSuit: lane,
+                 /* the hand it was chosen from, which is what the review shows */
+                 hand: [5, 5, 7, 31], melded: [9, 9, 9])
+}
+func marked(_ f: Review.Fault?, _ m: Review.Mark) -> [Review.Shown] {
+    (f?.tiles ?? []).filter { $0.mark == m }
 }
 check(Review.judge(thrown(), turn: 1) == nil, "the coach's own tile is not a mistake")
 let dead = Review.judge(thrown(tile: 31, best: 5, ceiling: 1), turn: 3)
 check(dead?.kind == .dead && dead?.line.contains("cannot be declared") == true,
       "a throw that drops the hand under the minimum is dead, and says so")
-/* the tiles are the lesson, so every fault has to carry them */
-check(dead?.tiles.count == 2 && dead?.tiles.first?.tile == 31 && dead?.tiles.last?.tile == 5,
-      "the tile that went out comes first, the coach's second")
-check(dead?.tiles.first?.caption == "You threw" && dead?.tiles.last?.caption.contains("coach") == true,
-      "and each is captioned for what it was")
-check(Review.judge(thrown(distance: 3), turn: 4)?.tiles.count == 1,
-      "a throw the coach agreed with shows one tile, not the same tile twice")
-check(Review.judge(Decision(kind: .pass, turn: 4, text: "Passed on 3 dots.", tile: 11,
-                            advised: "it leaves you ready"))?.tiles.first?.caption == "You passed",
-      "the tile that was passed is shown")
+/* the hand is the lesson -- one tile out of context teaches nothing */
+check(dead?.tiles.count == 7
+      && (dead?.tiles ?? []).map { String($0.tile) }.joined(separator: ",") == "5,5,7,31,9,9,9",
+      "the whole hand is shown, melds and all, in the order it stood in")
+check(marked(dead, .threw).count == 1 && marked(dead, .threw).first?.tile == 31,
+      "the tile that went out is marked, once")
+check(marked(dead, .coach).count == 1 && marked(dead, .coach).first?.tile == 5,
+      "and so is the one the coach wanted, once, though the hand held two of them")
+check(marked(dead, .meld).count == 3, "what was already down is marked as down")
+check(marked(Review.judge(thrown(distance: 3), turn: 4), .coach).isEmpty,
+      "a throw the coach agreed with marks no second tile")
+check(marked(Review.judge(Decision(kind: .pass, turn: 4, text: "Passed on 3 dots.", tile: 11,
+                                   advised: "it leaves you ready")), .passed).first?.tile == 11,
+      "the tile that was passed is marked, beside the hand it would have joined")
 check(Review.judge(thrown(ceiling: 1, minFaan: 0), turn: 3) == nil,
       "with no minimum in force there is no floor to lose")
 check(Review.judge(thrown(ceiling: 1, ceilingBefore: 1), turn: 3) == nil,
@@ -398,7 +407,11 @@ let hand: [Decision] = [
     Decision(kind: .pass, turn: 7, text: "Passed on 3 dots.", advised: "it leaves you ready"),
 ]
 let read = Review.summary(hand, hands: 1, wins: 0)
-check(read.work.count == 3, "three faults at the most")
+check(read.work.count == 4, "every fault worth a card is shown")
+/* ten at the most: the critical plays, not a transcript of the hand */
+check(Review.summary((1...14).map {
+          Decision(kind: .discard, turn: $0, text: "", thrown: thrown(best: 7, distance: 3))
+      }).work.count == 10, "ten at the most, however many went wrong")
 check(read.work.first?.kind == .dead, "the worst is first whenever it happened")
 check(read.pattern.contains("2 turns went the same way"), "the fault made twice is called a habit")
 check(read.faults == 4 && read.read == 6, "every decision is read, not only the faulty ones")

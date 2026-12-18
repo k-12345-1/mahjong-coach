@@ -10,7 +10,10 @@ const fine = {
   turn: 1, tile: 5, tileName: '6 characters', best: 5, bestName: '6 characters', why: 'it costs the hand least',
   distance: 2, bestDistance: 2, copies: 10, bestCopies: 10,
   ceiling: 7, ceilingBefore: 7, minFaan: 3,
+  /* the hand it was chosen from, which is what the review shows */
+  hand: [5, 5, 7, 31], melded: [9, 9, 9],
 };
+const mark = (f, m) => f.tiles.filter(t => t.mark === m);
 const bend = extra => ({ ...fine, ...extra });
 
 ok(judgeDiscard(fine) === null, 'the coach\u2019s own tile is not a mistake');
@@ -19,13 +22,16 @@ ok(judgeDiscard(fine) === null, 'the coach\u2019s own tile is not a mistake');
 const dead = judgeDiscard(bend({ ceiling: 1, tile: 31, tileName: 'red dragon', best: 5 }));
 ok(dead.kind === 'dead', 'a throw that drops the hand under the minimum is dead');
 ok(/cannot be declared/.test(dead.line), 'and says so in words');
-/* the tiles are the lesson, so every fault has to carry them */
-ok(dead.tiles.length === 2 && dead.tiles[0].tile === 31 && dead.tiles[1].tile === 5,
-   'the tile that went out comes first, the coach\u2019s second');
-ok(dead.tiles[0].caption === 'You threw' && /coach/.test(dead.tiles[1].caption),
-   'and each is captioned for what it was');
-ok(judgeDiscard(bend({ best: 5, distance: 3 })).tiles.length === 1,
-   'a throw the coach agreed with shows one tile, not the same tile twice');
+/* the hand is the lesson -- one tile out of context teaches nothing */
+ok(dead.tiles.length === 7 && dead.tiles.map(t => t.tile).join() === '5,5,7,31,9,9,9',
+   'the whole hand is shown, melds and all, in the order it stood in');
+ok(mark(dead, 'threw').length === 1 && mark(dead, 'threw')[0].tile === 31,
+   'the tile that went out is marked, once');
+ok(mark(dead, 'coach').length === 1 && mark(dead, 'coach')[0].tile === 5,
+   'and so is the one the coach wanted, once, though the hand held two of them');
+ok(mark(dead, 'meld').length === 3, 'what was already down is marked as down');
+ok(mark(judgeDiscard(bend({ best: 5, distance: 3 })), 'coach').length === 0,
+   'a throw the coach agreed with marks no second tile');
 ok(judgeDiscard(bend({ ceiling: 1, minFaan: 0 })) === null,
    'with no minimum in force there is no floor to lose');
 ok(judgeDiscard(bend({ ceiling: 1, ceilingBefore: 1 })) === null,
@@ -33,8 +39,8 @@ ok(judgeDiscard(bend({ ceiling: 1, ceilingBefore: 1 })) === null,
 
 const back = judgeDiscard(bend({ distance: 3, best: 7, bestName: '8 characters' }));
 ok(back.kind === 'back', 'a throw that leaves the hand further from ready steps back');
-ok(/It wanted 8 characters/.test(back.line) && back.tiles[1].name === '8 characters',
-   'the better tile is named, and shown');
+ok(/It wanted 8 characters/.test(back.line) && /You threw 6 characters/.test(back.said),
+   'the better tile is named, and the throw is read back without the turn');
 ok(dead.cost > back.cost, 'dead outranks a step back');
 
 const value = judgeDiscard(bend({ brokePair: true, tile: 32, tileName: 'green dragon' }));
@@ -54,8 +60,8 @@ ok(judgePass({ turn: 4, text: 'Passed on 3 dots.', advised: '' }) === null,
    'a pass the coach did not want is not a mistake');
 const passed = judgePass({ turn: 4, tile: 11, tileName: '3 dots', advised: 'it leaves you ready' });
 ok(passed.kind === 'call', 'a pass the coach wanted taken is');
-ok(passed.tiles.length === 1 && passed.tiles[0].tile === 11 && passed.tiles[0].caption === 'You passed',
-   'and the tile that was passed is shown');
+ok(mark(passed, 'passed').length === 1 && mark(passed, 'passed')[0].tile === 11,
+   'and the tile that was passed is marked, beside the hand it would have joined');
 
 /* a whole hand, read back */
 const hand = [
@@ -66,7 +72,10 @@ const hand = [
   { kind: 'call', turn: 5, text: 'Called Pung on 9 bamboo.', efficient: true },
 ].map(d => ({ kind: 'discard', ...d }));
 const read = summary(hand, { minFaan: 3, hands: 1, wins: 0 });
-ok(read.work.length === 3, 'three faults at the most');
+ok(read.work.length === 3, 'every fault worth a card is shown');
+/* ten at the most: the critical plays, not a transcript of the hand */
+ok(summary(Array.from({ length: 14 }, (_, i) => ({ kind: 'discard', ...bend({ turn: i + 1, laneSuit: 'dots' }) })),
+           { minFaan: 3 }).work.length === 10, 'ten at the most, however many went wrong');
 ok(read.work[0].kind === 'dead', 'the worst is first whenever it happened');
 ok(/2 turns went the same way/.test(read.pattern), 'the repeated fault is called a habit');
 ok(read.well.some(w => /discard/.test(w)), 'the throws that were right are counted too');

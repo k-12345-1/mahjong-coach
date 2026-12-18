@@ -344,6 +344,21 @@ footer{color:var(--muted)}
   text-transform:uppercase;color:#f9d782;
 }
 .review-head span{color:#e7bb86;letter-spacing:.06em}
+/* The hand as it stood, centred and whole on one line however long it is: the tiles
+   take an even share of the card and shrink rather than wrap. The tile that went out
+   stands up out of the row, as a thrown tile does on the felt. */
+.review-hand{display:flex;justify-content:center;gap:3px;margin:1em 0 .15em;flex-wrap:nowrap}
+.review-hand .rt{display:block;line-height:0;flex:1 1 auto;min-width:0;max-width:44px}
+.review-hand img{width:100%;height:auto;display:block;border-radius:11.5% / 8.8%}
+/* a ring alone is lost against the red of the card, so each marked tile carries a dark
+   halo outside it, and sits above its neighbours rather than under their edges */
+.rt-threw,.rt-coach,.rt-called,.rt-passed{position:relative;z-index:1}
+.rt-threw{transform:translateY(-7px)}
+.rt-threw img{box-shadow:0 0 0 2px #ff7a5e,0 0 0 5px rgba(43,6,3,.85)}
+.rt-coach img,.rt-called img,.rt-passed img{box-shadow:0 0 0 2px #f9d782,0 0 0 5px rgba(43,6,3,.85)}
+.rt-meld img{opacity:.55}
+.rt-called,.rt-passed{margin-left:14px}
+.review-key{margin:.1em 0 0;font-size:.85rem}
 .review-swap{display:flex;align-items:flex-end;gap:14px;margin:.7em 0 .1em;flex-wrap:wrap}
 .review-swap figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:5px}
 .review-swap img{width:64px;height:auto;display:block;border-radius:11.5% / 8.8%}
@@ -360,7 +375,8 @@ footer{color:var(--muted)}
 .review-arrow{align-self:center;color:#e7bb86;font-size:1.4rem;padding-bottom:1.3em}
 .review-told{margin:.55em 0 0;font-size:1.2rem;line-height:1.5;color:#fff1d7}
 .review-coach{color:#ffd9a8}
-.practice-coach ul.review-well{font-size:1.1rem;line-height:1.45}
+.review-faults.review-well{margin-top:.5em}
+.review-well li.review-fault{padding:11px 14px}
 .review-pattern{margin:.3em 0 0;color:#ffd9a8;font-size:1.1rem;line-height:1.5}
 /* how the hand went for you, and for nobody else */
 .review-result{font-size:1.25rem;line-height:1.4;color:#fff1d7;margin:0}
@@ -432,6 +448,12 @@ body[data-screen=play] #open-menu{
   width:min(480px,calc(100% - 32px));max-height:calc(100dvh - 40px);
   overflow:auto;padding:24px 28px;border:1px solid #edbd95;border-radius:12px;
   color:#fff3df;background:#780b05;box-shadow:0 18px 70px #240300a0;
+}
+/* The review is read with the board above it, not with the board covered: it stands
+   under the table at the table's own width, and is as long as it needs to be. */
+.practice-review{
+  position:relative;width:min(760px,100%);max-height:none;overflow:visible;
+  margin:16px auto 0;
 }
 .practice-coach::backdrop{background:#21060095}
 .practice-coach h2{margin:.25em 42px .4em 0;font:400 38px/1 var(--display-font)}

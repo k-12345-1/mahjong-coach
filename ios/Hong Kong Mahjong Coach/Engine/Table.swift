@@ -350,7 +350,9 @@ final class Table {
                                                  seatWind: seatW, roundWind: roundW),
                 minFaan: minFaan,
                 brokePair: hands[0].filter { $0 == tile }.count >= 2 && pays.contains(tile),
-                laneSuit: lane)))
+                laneSuit: lane,
+                /* the hand as it stood, so the review can show what you chose from */
+                hand: hands[0], melded: melds[0].flatMap { $0 })))
     }
 
     private func claimOptions(hand: [Int], meldCount: Int, tile: Int, isNext: Bool,
@@ -490,7 +492,8 @@ final class Table {
                 + (dead ? " It also put \(minFaan) faan out of reach: the hand could not be"
                         + " declared after that." : ""),
             efficient: option.name == "Win" || (!dead && (after.map { $0 < before } ?? false)),
-            tile: offer.tile, dead: dead))
+            tile: offer.tile, dead: dead,
+            hand: hands[0], melded: melds[0].flatMap { $0 }))
         resolveClaim(from: offer.from, tile: offer.tile, option: option)
     }
 
@@ -501,7 +504,8 @@ final class Table {
         let told = claimAdvice()
         decisions.append(Decision(kind: .pass, turn: rivers[0].count + 1,
             text: "Passed on \(Tiles.name(offer.tile)) without opening another set.",
-            tile: offer.tile, advised: told.take == nil ? "" : told.why))
+            tile: offer.tile, advised: told.take == nil ? "" : told.why,
+            hand: hands[0], melded: melds[0].flatMap { $0 }))
         self.offer = nil
         if let bot = offer.bot { resolveClaim(from: offer.from, tile: offer.tile, option: bot) }
         else { takeTurn((offer.from + 1) % 4) }

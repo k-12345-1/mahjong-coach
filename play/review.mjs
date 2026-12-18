@@ -30,6 +30,22 @@ export const KINDS = {
 
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 
+/* The hand as it stood at that moment, every tile of it, with the one that went out
+   ringed and the one the coach wanted ringed differently. A single tile out of context
+   teaches nothing: what you have to see is the hand you were choosing from. */
+function row(hand = [], melded = [], mark = {}) {
+  const out = [];
+  let threw = false, coached = false;
+  for (const tile of hand) {
+    if (!threw && tile === mark.threw) { out.push({ tile, mark: 'threw' }); threw = true; }
+    else if (!coached && mark.coach !== undefined && tile === mark.coach) {
+      out.push({ tile, mark: 'coach' }); coached = true;
+    } else out.push({ tile, mark: '' });
+  }
+  for (const tile of melded) out.push({ tile, mark: 'meld' });
+  return out;
+}
+
 /* One discard of yours, judged. Everything it needs was measured at the moment the tile
    left the hand -- afterwards the wall has moved on and the question cannot be asked
    again. Returns null for a throw with nothing to say about it. */
@@ -37,17 +53,18 @@ export function judgeDiscard(d) {
   const { turn = 0, tile, tileName, best, bestName, why = '',
           distance, bestDistance, copies, bestCopies,
           ceiling = 99, ceilingBefore = 99, minFaan = 0,
-          brokePair = false, laneSuit = '' } = d;
+          brokePair = false, laneSuit = '', hand = [], melded = [] } = d;
 
-  /* The two tiles are the lesson: the one that went out, and the one that should have. */
-  const tiles = [{ tile, name: tileName, caption: 'You threw' }];
-  if (tile !== best) tiles.push({ tile: best, name: bestName, caption: 'The coach’s throw' });
+  const tiles = row(hand, melded, { threw: tile, coach: tile === best ? undefined : best });
   const coach = tile === best ? '' : 'It wanted ' + bestName + ': ' + why + '.';
-  const say = (kind, weight, told) => ({
-    kind, label: KINDS[kind].label, turn, tile, best, tiles, told, coach,
-    cost: KINDS[kind].rank * 1000 + Math.min(999, Math.round(weight)),
-    line: 'Turn ' + turn + ': you threw ' + tileName + '. ' + told + (coach ? ' ' + coach : ''),
-  });
+  const say = (kind, weight, told) => {
+    const said = 'You threw ' + tileName + '. ' + told + (coach ? ' ' + coach : '');
+    return {
+      kind, label: KINDS[kind].label, turn, tile, best, tiles, said,
+      cost: KINDS[kind].rank * 1000 + Math.min(999, Math.round(weight)),
+      line: 'Turn ' + turn + ': ' + said,
+    };
+  };
 
   if (minFaan && ceilingBefore >= minFaan && ceiling < minFaan)
     return say('dead', 999, 'The last route to ' + minFaan
@@ -69,27 +86,30 @@ export function judgeDiscard(d) {
 /* A call is judged on the one thing a call cannot be taken back from: the set goes face
    up, and what it costs is counted in faan before it is counted in shape. */
 export function judgeCall(d) {
-  const { turn = 0, tile = -1, tileName = '', told = '', dead = false, efficient = false } = d;
+  const { turn = 0, tile = -1, told = '', dead = false, efficient = false,
+          hand = [], melded = [] } = d;
   if (efficient) return null;
   /* A call that puts the table's minimum out of reach is the same mistake as the throw
      that does it, and ranks with it: a hand that cannot be declared is the worst thing
      that can happen to one, and it should not sit under three narrow waits. */
   const kind = dead ? 'dead' : 'call';
-  return { kind, label: KINDS[kind].label, turn, tile, best: tile, coach: '',
-           tiles: tile >= 0 ? [{ tile, name: tileName, caption: 'You called it' }] : [],
-           told, cost: KINDS[kind].rank * 1000 + (dead ? 999 : 100),
+  const tiles = row(hand, melded);
+  if (tile >= 0) tiles.push({ tile, mark: 'called' });
+  return { kind, label: KINDS[kind].label, turn, tile, best: tile, tiles, said: told,
+           cost: KINDS[kind].rank * 1000 + (dead ? 999 : 100),
            line: 'Turn ' + turn + ': ' + told };
 }
 
 /* A pass is only a mistake where the coach, asked at that moment, said to take it. */
 export function judgePass(d) {
-  const { turn = 0, tile = -1, tileName = '', advised = '' } = d;
+  const { turn = 0, tile = -1, tileName = '', advised = '', hand = [], melded = [] } = d;
   if (!advised) return null;
-  const told = 'It was worth taking: ' + advised + '.';
-  return { kind: 'call', label: 'Passed a set worth taking', turn, tile, best: tile, coach: '',
-           tiles: tile >= 0 ? [{ tile, name: tileName, caption: 'You passed' }] : [],
-           told, cost: KINDS.call.rank * 1000 + 500,
-           line: 'Turn ' + turn + ': you passed ' + tileName + '. ' + told };
+  const said = 'You passed ' + tileName + '. It was worth taking: ' + advised + '.';
+  const tiles = row(hand, melded);
+  if (tile >= 0) tiles.push({ tile, mark: 'passed' });
+  return { kind: 'call', label: 'Passed a set worth taking', turn, tile, best: tile,
+           tiles, said, cost: KINDS.call.rank * 1000 + 500,
+           line: 'Turn ' + turn + ': ' + said };
 }
 
 /* The hand read back as it went for YOU. The table's own closing line names every
@@ -109,7 +129,7 @@ export function result({ won = false, faan = 0, had = '', away = 0, hands = 1, w
 /* The whole of a hand, or of a match, read back. `work` is what went wrong, worst
    first and never more than three, because a list of eleven faults teaches nothing. */
 export function summary(decisions, opts = {}) {
-  const { minFaan = 0, hands = 1, wins = 0, most = 3 } = opts;
+  const { minFaan = 0, hands = 1, wins = 0, most = 10 } = opts;
   const mine = decisions.filter(d => d.kind === 'discard');
   const faults = [
     ...mine.map(judgeDiscard),

@@ -171,7 +171,8 @@ struct RootView: View {
             }
             .frame(width: full.width, height: full.height)
             .overlay { if settingsOpen { SettingsCard { settingsOpen = false } } }
-            .overlay { if menuOpen { menu(width: full.width, height: full.height) } }
+            .overlay { if menuOpen { menu(width: full.width, height: full.height,
+                                          floor: geo.safeAreaInsets.bottom) } }
             /* Last, so it stands over all of it: the screen turns before the game opens. */
             .overlay { if opening { opener(size: full) } }
         }
@@ -320,7 +321,7 @@ struct RootView: View {
             .frame(height: size, alignment: .center)
     }
 
-    private func menu(width w: CGFloat, height h: CGFloat) -> some View {
+    private func menu(width w: CGFloat, height h: CGFloat, floor: CGFloat) -> some View {
         /* The menu's words are the page's title, and they should fill the screen they are
            on rather than sit in the corner of it. A flat cap off the height left a phone
            held sideways with small words and an empty half, because it did not know how
@@ -369,6 +370,11 @@ struct RootView: View {
             }
             /* Ranged left, as the page sets them. */
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            /* The words are centred in what the reader calls the screen, which stops
+               short of the home indicator: sideways that left a half-inch more red
+               under the last word than over the first. They are centred on the glass
+               the reader actually sees instead. */
+            .offset(y: floor / 2)
             /* Out to the same margin the corner bar stands on. This frame is already
                inside the safe area, so taking `edge` again on top held the words a
                thumb's width clear of the glass -- the very thing the bar came out of. */

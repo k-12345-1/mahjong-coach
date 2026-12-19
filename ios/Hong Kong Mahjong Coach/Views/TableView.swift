@@ -89,7 +89,10 @@ struct TableView: View {
                    whole thing: the stack came out taller than the glass, SwiftUI drew it
                    compressed, and the status line ended up printed across the foot of
                    the coach's card. Room for the longest case, every turn. */
-                let coachH = 16 + 2 * 21 * k
+                /* Sideways the card has the whole width of the glass, and the longest
+                   advice still turns a third line on a phone: the slot holds three, or
+                   what will not fit is drawn over the felt above and the status below. */
+                let coachH = 16 + 3 * 21 * k
                 let gap: CGFloat = 4
                 /* The air above the card and the air below it are measured to what the
                    reader sees -- the felt's painted edge above, the status's own ink
@@ -127,14 +130,13 @@ struct TableView: View {
                                       ? h - edge - foot - coachH - gapUp - gapDown - quietBar
                                       : h + floor - edge - quietBar - 2 * breath,
                                       w - 32))
-                /* The card and the row beneath stand on the felt's own measure, as the page
-                   has them, so the three read as one block and not a square with a banner
-                   slung under it. Where the felt is a square cut to a phone's short side it
-                   is too narrow to carry a sentence -- the advice would take five lines
-                   where the page takes one, and the slot holds two, so every line over
-                   would print across the status. There the card keeps a reading measure
-                   and gives up only the full width of the glass. */
-                let card = min(measure, max(side, 420))
+                /* The card takes the same width as the row beneath it. Cut to the felt's
+                   own measure it read as one block with the board, but sideways the felt
+                   is a square in a short height and the sentence ran to four and five
+                   lines in a slot that holds three -- printed over the felt above it and
+                   the status below. The width is there; the advice is the point of the
+                   screen, so it gets it. */
+                let card = measure
                 let margin = edge
                 column(w: w, h: h, alignment: .center) {
                   VStack(spacing: 0) {

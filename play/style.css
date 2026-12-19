@@ -47,6 +47,15 @@ footer{color:var(--muted)}
 #section-menu .menu-button{position:absolute;top:23px;right:5vw;font-size:27px}
 .menu-links{min-height:100%;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:10vh 9vw;gap:18px}
 .menu-links a,.menu-links button{font:clamp(45px,10vw,138px)/.9 var(--display-font);letter-spacing:0}
+/* The words take their size from the width, which says nothing about the height: a phone
+   held sideways is wide and short, and the fourth word was cut off the foot of the
+   screen. The height caps the size as well -- the four lines, the gaps between them and
+   the air above and below all come out of it -- and one line lower again where the
+   account's fifth link is there. */
+.menu-links a,.menu-links button{font-size:min(clamp(45px,10vw,138px),calc(21vh - 15px))}
+.menu-links:has(>:nth-child(5)) a,.menu-links:has(>:nth-child(5)) button{
+  font-size:min(clamp(45px,10vw,138px),calc(17vh - 16px))
+}
 .menu-links a,.menu-links button:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.07em}
 
 /* Signing in is the fifth thing in the menu, after the four screens, and pressing it
@@ -1437,6 +1446,14 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
   .learn-inner:has(.learn-row.hand){display:block}
   .learn-tray{min-height:clamp(40px,12vh,70px)}
   .stage{grid-column:1/-1;height:min(74vh,300px)}
+}
+/* The same screen on the play table. The table is capped by the height there, so the
+   coach's card, cut to the table's width, ran to six lines in a slot built for two and
+   went off the foot of the window -- while half the width sat empty either side. The
+   card and the row under it take the window's width instead, as they do in the app. */
+@media(max-height:580px) and (min-width:680px){
+  #app[data-section=play] .practice-tip-slot,
+  #app[data-section=play] .practice-actions{width:min(100% - 32px,900px)}
 }
 @media(max-height:460px){
   .learn-say{font-size:clamp(11px,2.9vh,14px);line-height:1.42}

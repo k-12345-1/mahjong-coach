@@ -138,13 +138,13 @@ enum Review {
         /* A pass is only a mistake where the coach, asked at that moment, said to take it. */
         case .pass:
             guard !d.advised.isEmpty else { return nil }
-            let said = "You passed \(Tiles.name(d.tile)). It was worth taking: " + d.advised + "."
+            let said = "Worth taking: " + d.advised + "."
             var tiles = row(d.hand, d.melded)
             if d.tile >= 0 { tiles.append(Shown(tile: d.tile, mark: .passed)) }
             return Fault(kind: .call, label: "Passed a set worth taking", turn: d.turn,
                          cost: Kind.call.rank * 1000 + 500,
                          tiles: tiles, said: said,
-                         line: "Turn \(d.turn): " + said)
+                         line: "Turn \(d.turn): you passed \(Tiles.name(d.tile)). " + said)
         }
     }
 
@@ -152,13 +152,13 @@ enum Review {
         let tiles = row(t.hand, t.melded, threw: t.tile, coach: t.tile == t.best ? nil : t.best)
         let coach = t.tile == t.best ? ""
             : "It wanted \(Tiles.name(t.best)): \(t.why)."
+        /* The tiles say which one went out and which was wanted; the words say why. */
         func say(_ kind: Kind, _ weight: Int, _ told: String) -> Fault {
-            let said = "You threw \(Tiles.name(t.tile)). " + told
-                     + (coach.isEmpty ? "" : " " + coach)
+            let said = told + (coach.isEmpty ? "" : " " + coach)
             return Fault(kind: kind, label: kind.label, turn: turn,
                          cost: kind.rank * 1000 + min(999, weight),
                          tiles: tiles, said: said,
-                         line: "Turn \(turn): " + said)
+                         line: "Turn \(turn): you threw \(Tiles.name(t.tile)). " + said)
         }
 
         if t.minFaan > 0 && t.ceilingBefore >= t.minFaan && t.ceiling < t.minFaan {
@@ -179,7 +179,7 @@ enum Review {
         if t.bestCopies - t.copies >= narrow {
             return say(.narrow, t.bestCopies - t.copies,
                        "It leaves " + plural(t.copies, "tile", "tiles")
-                       + " that would improve the hand, where \(Tiles.name(t.best))"
+                       + " that improve the hand, where the gold one"
                        + " would have left \(t.bestCopies).")
         }
         return nil
@@ -217,9 +217,9 @@ enum Review {
     }
 
     /* The whole of a hand, or of a match, read back. `work` is what went wrong, worst
-       first and never more than ten: the hand's critical plays, not every turn of it. */
+       first and never more than five: the hand's worst plays, not every turn of it. */
     static func summary(_ decisions: [Decision], hands: Int = 1, wins: Int = 0,
-                        most: Int = 10) -> Reading {
+                        most: Int = 5) -> Reading {
         let mine = decisions.filter { $0.kind == .discard }
         let faults = decisions.compactMap(judge).sorted {
             $0.cost != $1.cost ? $0.cost > $1.cost : $0.turn < $1.turn

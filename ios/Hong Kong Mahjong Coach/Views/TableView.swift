@@ -10,13 +10,17 @@ struct TableView: View {
        happens to use. Turn Larger Text up and the table gives ground to the advice. */
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var reviewOpen = false
-    /* Whether the table has turned itself face down. A hand ending is what turns it:
-       everything that is finished with -- what you were holding, the discards, the sets
-       and flowers on show -- goes over, and what is left is an even table of green. The
-       hands are read afterwards, one at a time, by the curtain lifting them. */
-    @State private var down = false
     /// how far the end-of-hand curtain has got: -1 the call, 0 up a seat, nil not up
     @State private var curtain: Int? = nil
+    /// which of that seat's faan is being pointed at
+    @State private var curtainWhy = 0
+    /* Which seat's line has been turned face up. The tiles come into the middle green
+       side up and are turned over once they are lying in a row, so the hand is seen to
+       be revealed rather than arriving already open. */
+    @State private var opened: Int? = nil
+    /// whose line is drawn away from its seat, and whether it has arrived in the middle
+    @State private var showing: Int? = nil
+    @State private var drawn = false
     /* Where the felt is sitting on the glass. The curtain is hung over the whole window
        rather than over the board, so it cannot see the board's square from where it is
        and has to be told, or a hand cannot be lifted off the place it was lying. */
@@ -26,56 +30,30 @@ struct TableView: View {
     @State private var washing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// the seat whose hand the curtain has off the table just now
-    private var lifted: Int? {
+    /// the seat whose hand the curtain is reading just now
+    private var lit: Int? {
         guard let curtain, curtain >= 0, curtain < table.finalScores.count else { return nil }
         return table.finalScores[curtain].seat
     }
-
-    /* Whether a hand is up off the felt. The lifted row is read across the middle of
-       the board, which is exactly where the seats either side are lying, so the felt is
-       cleared under it: a row crossing three columns of tile backs is a row nobody can
-       read, and no two tiles on this table are ever drawn one over the other. The call
-       itself is not that -- nothing is up yet, and the table it is called over stays. */
-    private var reading: Bool { (curtain ?? -1) >= 0 }
-
-    /* The review hangs under the board, so the screen has to be able to scroll once it
-       is open -- and must not when it is not, or the table drifts under a finger. */
-    @ViewBuilder
-    private func scrolls<Content: View>(w: CGFloat, h: CGFloat, alignment: Alignment,
-                                        @ViewBuilder _ content: () -> Content) -> some View {
-        let column = content()
-        if reviewOpen {
-            ScrollViewReader { reader in
-                ScrollView {
-                    column.frame(width: w)
-                }
-                .frame(width: w, height: h)
-                .onChange(of: reviewOpen) { _, now in
-                    if now { withAnimation(.easeOut(duration: 0.45)) { reader.scrollTo("review", anchor: .top) } }
-                }
-                .onAppear {
-                    withAnimation(.easeOut(duration: 0.45)) { reader.scrollTo("review", anchor: .top) }
-                }
-            }
-        } else {
-            column.frame(width: w, height: h, alignment: alignment)
-        }
+    /* The hand being read comes up into the middle of the felt, square and large
+       enough to read, and goes back to its seat when the reading moves on. The hand
+       on show is the one in the middle: that is the whole of what the curtain says. */
+    private var middling: Int? { lit }
+    /// where in that hand the faan being said was earned, so the tiles can be ringed
+    private var ringed: [Int] {
+        guard let curtain, curtain >= 0, curtain < table.finalScores.count else { return [] }
+        let wins = table.finalScores[curtain].wins
+        guard curtainWhy < wins.count else { return [] }
+        return wins[curtainWhy].at
     }
 
+    /* The review is a page of its own, as it is a tab of its own on the site: the
+       table stays as it was, standing behind it, and the review has the whole screen
+       to be read in. */
     @ViewBuilder
-    private func reviewPanel(width: CGFloat) -> some View {
-        if reviewOpen {
-            VStack(spacing: 0) {
-                /* what the scroll stops at: the review comes up to here, and the room
-                   above it is what keeps the heading clear of the controls floating at
-                   the top of the glass */
-                Color.clear.frame(height: 130).id("review")
-                ReviewSheet(inline: true, width: width, close: { reviewOpen = false })
-                    .frame(width: width)
-                    .padding(.bottom, 24)
-            }
-        }
+    private func column<Content: View>(w: CGFloat, h: CGFloat, alignment: Alignment,
+                                       @ViewBuilder _ content: () -> Content) -> some View {
+        content().frame(width: w, height: h, alignment: alignment)
     }
 
     var body: some View {
@@ -158,12 +136,13 @@ struct TableView: View {
                    and gives up only the full width of the glass. */
                 let card = min(measure, max(side, 420))
                 let margin = edge
-                scrolls(w: w, h: h, alignment: .center) {
+                column(w: w, h: h, alignment: .center) {
                   VStack(spacing: 0) {
                     board(side: side)
                     if table.coach {
                         coachLine(width: card, floor: coachH, centred: true)
                             .padding(.top, gapUp)
+                            .opacity(curtain == nil ? 1 : 0.25)
                         /* The row takes the writing measure, not the card's. The card is
                            cut to four hundred and twenty so the coach's sentence reads at
                            a proper width, and the status was handed the same, held to one
@@ -186,7 +165,6 @@ struct TableView: View {
                             .padding(.top, max(gap,
                                 (h + floor - edge - side - quietBar) / 2))
                     }
-                    reviewPanel(width: card)
                   }
                 /* The block stands in the middle of the glass. The row at the foot is held
                    at the height the buttons need whether or not any are in it, so the felt
@@ -216,7 +194,7 @@ struct TableView: View {
                    what is over it is nothing. */
                 let under: CGFloat = 9 + 59 + 7 + 94
                 let above = max(28, (h - side - under) * 0.6)
-                scrolls(w: w, h: h, alignment: .top) {
+                column(w: w, h: h, alignment: .top) {
                   VStack(spacing: 0) {
                     board(side: side)
                     /* Centred in its slot, as it is across the screen. Held to the top the
@@ -224,9 +202,11 @@ struct TableView: View {
                        a height takes every point the felt has not used -- which is what put
                        a hand's breadth of nothing between the coach and the status and left
                        the status stranded on the bottom edge. */
-                    coachLine(width: side, centred: true).padding(.top, 9)
-                    actionBar(width: side).padding(.top, 7)
-                    reviewPanel(width: side)
+                    coachLine(width: side, centred: true).padding(.top, 3)
+                        .opacity(curtain == nil ? 1 : 0.25)
+                    actionBar(width: side).padding(.top, 12)
+                        .opacity(curtain == nil ? 1 : 0.25)
+                        .disabled(curtain != nil)
                   }
                   .padding(.top, above)
                 }
@@ -235,11 +215,13 @@ struct TableView: View {
         /* The curtain is hung over the whole window rather than over the board, so the
            hand it lifts has the screen's width to be read at and no tap meant for it
            reaches the table underneath. */
+        .fullScreenCover(isPresented: $reviewOpen) { ReviewSheet() }
         .overlay {
             if curtain != nil {
                 GeometryReader { g in
                     Curtain(table: table, side: min(g.size.width, g.size.height),
-                            glass: g.size, felt: felt, step: $curtain)
+                            glass: g.size, felt: felt, stack: middleStack(),
+                            step: $curtain, why: $curtainWhy)
                         .frame(width: g.size.width, height: g.size.height)
                 }
             }
@@ -248,24 +230,41 @@ struct TableView: View {
            told about the felt means the same thing to it as to the board. */
         .coordinateSpace(name: "glass")
         .onPreferenceChange(FeltFrame.self) { felt = $0 }
-        /* The review used to be there to be asked for. Asked for, it was mostly not
-           asked for: the hand that could teach you something is over and the next one is
-           a tap away. It opens itself now, once the curtain has read the last hand out. */
-        .onChange(of: curtain) { was, now in
-            if now == nil, was != nil, table.phase == .ended, table.coach { reviewOpen = true }
+        /* The review is asked for: the curtain reads the hands out over the table, and
+           the review opens when the Review button is pressed and not before. */
+        /* A hand is picked up off its own seat, carried into the middle, and only once
+           it is lying there is it turned over; when the reading moves on it goes back
+           over and is carried out to its seat again before the next one comes in. */
+        .onChange(of: middling) { _, now in
+            Task { @MainActor in
+                withAnimation(.easeOut(duration: 0.3)) { opened = nil }
+                if showing != nil {
+                    withAnimation(.easeOut(duration: 0.44)) { drawn = false }
+                    try? await Task.sleep(for: .milliseconds(460))
+                }
+                guard middling == now else { return }
+                drawn = false
+                showing = now
+                guard now != nil else { return }
+                try? await Task.sleep(for: .milliseconds(50))
+                guard middling == now else { return }
+                withAnimation(.easeOut(duration: 0.5)) { drawn = true }
+                try? await Task.sleep(for: .milliseconds(540))
+                guard middling == now else { return }
+                withAnimation(.easeOut(duration: 0.34)) { opened = now }
+            }
         }
         .onChange(of: table.phase) { _, now in
             if now == .ended { Haptics.thud() }
-            down = now == .ended
-            if now != .ended { curtain = nil }
+            if now != .ended { curtain = nil; curtainWhy = 0; opened = nil; showing = nil }
         }
-        /* What the table does to close a hand out, as the page does it: the hands go
-           over where they lie, the felt darkens and the win is called once over the
-           whole board, and only then does each hand come up in turn to be read. */
+        /* What the table does to close a hand out, as the page does it: nothing moves,
+           the felt darkens, the win is called once over the whole board, and only then
+           is each hand turned over where it lies and read. */
         .task(id: table.phase) {
             guard table.phase == .ended, !table.finalScores.isEmpty else { return }
-            /// the hands are still going over; the call waits for the last of them
-            try? await Task.sleep(for: .milliseconds(1400))
+            /// a beat to see the table as it finished, before the dark comes down
+            try? await Task.sleep(for: .milliseconds(700))
             guard table.phase == .ended else { return }
             let called = table.finalScores.first?.won == true
             withAnimation(.easeOut(duration: 0.4)) { curtain = called ? -1 : 0 }
@@ -292,21 +291,31 @@ struct TableView: View {
 
             compass(side: S)
 
+            /* The felt goes dark at the end of a hand so that the hand being read is
+               the one thing lit. It is laid over the baize and under the tiles, which
+               stay exactly where they were: what is not being read is dimmed where it
+               lies rather than cleared away. */
+            if curtain != nil {
+                Rectangle()
+                    .fill(.black.opacity(0.58))
+                    .frame(width: S, height: S)
+                    .transition(.opacity)
+            }
+
             ForEach(0..<4, id: \.self) { p in
                 river(p, side: S, tile: tile, gap: gap)
             }
-            .opacity(washing || reading ? 0 : 1)
-            .animation(.easeOut(duration: 0.4), value: reading)
+            .opacity(washing ? 0 : (curtain == nil ? 1 : 0.38))
+            .animation(.easeOut(duration: 0.4), value: curtain)
             ForEach(0..<4, id: \.self) { p in
-                /* The curtain draws the hand it has hold of itself, starting from this
-                   very spot, so the board must not also be drawing it: the two would
-                   stand one on the other and the hand would read as having both left
-                   its seat and stayed on it. */
-                seat(p, side: S, tile: tile, gap: gap).opacity(lifted == p ? 0 : 1)
+                seat(p, side: S, tile: tile, gap: gap)
+                    .opacity(showing == p ? 0 : (lit == nil ? 1 : (lit == p ? 1 : 0.34)))
             }
             /// what is being watched while the tiles are mixed is the tiles, not the rows
-            .opacity(washing || reading ? 0 : 1)
-            .animation(.easeOut(duration: 0.4), value: reading)
+            .opacity(washing ? 0 : 1)
+            .animation(.easeOut(duration: 0.4), value: lit)
+            /* The hand being read, on its way in from its own seat and back out to it. */
+            if let p = showing { middleLine(p, side: S, tile: tile, gap: gap) }
 
             if washing { Wash(side: S, tile: tile) }
 
@@ -388,10 +397,13 @@ struct TableView: View {
         return HStack(spacing: gap) {
             ForEach(0..<4, id: \.self) { slot in
                 if let n = shown[slot] {
-                    Turn(tile: n, width: tile, over: !down,
-                         ring: table.lastDiscard?.seat == p && !down
+                    /* While a hand is being read the table is green but for that hand:
+                       the discards go back over too, so nothing else is showing. */
+                    Turn(tile: n, width: tile, over: curtain == nil,
+                         ring: table.lastDiscard?.seat == p
                             && table.rivers[p].count - 1 == slotIndex(p, slot) ? .solid : .none)
-                        .animation(.easeOut(duration: 0.4).delay(Double(slot) * 0.05), value: down)
+                        .animation(.easeOut(duration: 0.4).delay(Double(slot) * 0.05),
+                                   value: table.rivers[p].count)
                 }
                 else { Color.clear.frame(width: tile, height: tile * Felt.aspect) }
             }
@@ -417,6 +429,10 @@ struct TableView: View {
             table.playerDiscard(at: table.choice)
             Haptics.tap()
         }
+        /* The felt is drawn at one scale: when the hands come down to fit the board,
+           what has been thrown comes down with them, or the discards read as a bigger
+           set of tiles than the hands they came out of. */
+        .scaleEffect(table.tableFit(side: S))
         .rotationEffect(.degrees(Double(p) * -90))
         .position(centre)
     }
@@ -457,24 +473,126 @@ struct TableView: View {
            there is no room: the hand already sits a seat's width from the edge, and a
            second row beyond that hung off the felt onto the rail. Inside, the hand keeps
            the place the clearance above was worked out for. */
-        return VStack(spacing: S * Felt.rowGap) {
+        /* While this hand is being read, the tiles the faan being said was counted on
+           are ringed in gold where they lie. The hand is laid out as what is open over
+           what is held, and the faan are numbered over the two together, so each row
+           takes the marks that fall inside it. */
+        let marks = lit == p ? ringed : []
+        let held = table.hands[p].count
+        return seatRows(p, open: open, marks: marks, held: held, side: S, tile: tile, gap: gap)
+            .scaleEffect(fit)
+            .rotationEffect(.degrees(Double(p) * -90))
+            .position(centre)
+    }
+
+    /* The hand being read: what was held and what was showing, in the order the faan
+       are numbered in, drawn as one line. It is mounted on its own seat, the size and
+       the way round it was lying there, and carried into the middle of the board --
+       and carried back out to its seat when the reading moves on. */
+    @ViewBuilder
+    private func middleLine(_ p: Int, side S: CGFloat, tile: CGFloat, gap: CGFloat) -> some View {
+        let all = table.hands[p] + table.faceUp(p)
+        let fit = table.tableFit(side: S)
+        /// where that seat's hand itself lies, which is where the line comes from
+        let d = S * Felt.inset + tile * Felt.aspect / 2
+        let home: CGPoint = switch p {
+        case 0: CGPoint(x: S / 2, y: S - d)
+        case 1: CGPoint(x: S - d, y: S / 2)
+        case 2: CGPoint(x: S / 2, y: d)
+        default: CGPoint(x: d, y: S / 2)
+        }
+        /* Drawn up close: a hand being read is one row of tiles to look at, so the
+           pitch between them is half what it is at a seat and every point saved goes
+           into the size of the tile. */
+        let shut = gap * 0.22
+        HStack(spacing: shut) {
+            ForEach(Array(all.enumerated()), id: \.offset) { _, n in
+                Turn(tile: n, width: tile, over: opened == p)
+            }
+        }
+        .overlay { faanRing(lit == p ? ringed : [], of: all.count, tile: tile, gap: shut, tight: true) }
+        .scaleEffect(fit * (drawn ? lineScale(side: S, tile: tile, gap: gap) : 1))
+        .rotationEffect(.degrees(drawn ? 0 : Double(p) * -90))
+        .position(drawn ? CGPoint(x: S / 2, y: S / 2) : home)
+        .zIndex(4)
+    }
+
+    /* Half the height of the hand lying in the middle, so that what is said about it
+       can stand clear of it. A seat with sets or flowers showing is two rows deep. */
+    private func middleStack() -> CGFloat {
+        guard middling != nil, felt.width > 0 else { return 0 }
+        let S = felt.width
+        let tile = S * Felt.tile, gap = S * Felt.gap
+        let k = table.tableFit(side: S) * lineScale(side: S, tile: tile, gap: gap)
+        /// one line, however much of it was held and however much was showing
+        return tile * Felt.aspect * k / 2
+    }
+
+    /* A seat at rest: what is showing in a row towards the middle of the felt, the hand
+       under it. The two are not one row, because the hand is what keeps its place. */
+    @ViewBuilder
+    private func seatRows(_ p: Int, open: [Int], marks: [Int], held: Int,
+                          side S: CGFloat, tile: CGFloat, gap: CGFloat) -> some View {
+        VStack(spacing: S * Felt.rowGap) {
             if !open.isEmpty {
                 HStack(spacing: gap) {
+                    /* Sets and flowers lie face up all hand, but under the curtain they
+                       belong to a hand like any other: green until it is read. */
                     ForEach(Array(open.enumerated()), id: \.offset) { i, n in
-                        Turn(tile: n, width: tile, over: !down)
-                            .animation(.easeOut(duration: 0.4).delay(Double(i) * 0.05), value: down)
+                        Turn(tile: n, width: tile, over: curtain == nil)
                     }
                 }
+                .overlay { faanRing(marks.filter { $0 >= held }.map { $0 - held },
+                                    of: open.count, tile: tile, gap: gap) }
             }
-            hand(p, tile: tile, gap: gap)
-                /* What the seat has taken, against the rail where the felt is empty, so
-                   the hands coming over are read together with what they have won. It
-                   is an overlay and not another row: a row would push every hand half a
-                   tile towards the middle the moment a hand ended. */
+            /* Once the hand is over your own tiles are no longer controls: drawn as
+               buttons nobody can press, they go grey, and the hand being read out is
+               the one hand you cannot see. */
+            Group {
+                if p == 0 && table.phase == .ended {
+                    HStack(spacing: gap) {
+                        ForEach(Array(table.hands[0].enumerated()), id: \.offset) { _, n in
+                            Turn(tile: n, width: tile, over: curtain == nil)
+                        }
+                    }
+                } else {
+                    hand(p, tile: tile, gap: gap)
+                }
+            }
+            .overlay { faanRing(marks.filter { $0 < held }, of: held, tile: tile, gap: gap) }
         }
-        .scaleEffect(fit)
-        .rotationEffect(.degrees(Double(p) * -90))
-        .position(centre)
+    }
+
+    /* One tile size for every hand read in the middle, set by the longest of the four
+       so that the widest line is the width of the table and none of the others is a
+       different size from it. */
+    private func lineScale(side S: CGFloat, tile: CGFloat, gap: CGFloat) -> CGFloat {
+        let n = CGFloat((0..<4).map { table.hands[$0].count + table.faceUp($0).count }.max() ?? 14)
+        let wide = n * tile + (n - 1) * gap * 0.22
+        guard wide > 0, S > 0 else { return 1 }
+        /* The row is the width of the felt, less what the gold ring stands outside it:
+           every point left over is in the tiles, which is the whole point of laying the
+           hand out in one line. */
+        return min(2.4, S * 0.985 / (wide * table.tableFit(side: S)))
+    }
+
+    /* One ring round the run of tiles a faan was counted on, drawn over the row where
+       it lies. A row is centred on its seat, so a tile's place in it is known from its
+       index: this is the box from the first marked tile to the last. */
+    @ViewBuilder
+    private func faanRing(_ idx: [Int], of n: Int, tile: CGFloat, gap: CGFloat,
+                          tight: Bool = false) -> some View {
+        if n > 0, let lo = idx.min(), let hi = idx.max(), hi < n {
+            let pad = max(2, tile * (tight ? 0.06 : 0.13))
+            let x = (CGFloat(lo + hi) / 2 - CGFloat(n - 1) / 2) * (tile + gap)
+            RoundedRectangle(cornerRadius: tile * 0.3)
+                .strokeBorder(Lacquer.gold, lineWidth: max(1.5, tile * 0.06))
+                .frame(width: CGFloat(hi - lo + 1) * tile + CGFloat(hi - lo) * gap + pad * 2,
+                       height: tile * Felt.aspect + pad * 2)
+                .shadow(color: Lacquer.gold.opacity(0.5), radius: tile * 0.22)
+                .offset(x: x)
+                .allowsHitTesting(false)
+        }
     }
 
     @ViewBuilder private func hand(_ p: Int, tile: CGFloat, gap: CGFloat) -> some View {
@@ -499,16 +617,13 @@ struct TableView: View {
                         /* picked up: it lifts and takes a solid ring. Just drawn: the same
                            ring and the NEW tab over it. The coach's pick is dashed, so at a
                            glance it is never read as either of those. */
-                        Turn(tile: n, width: tile, over: !down,
+                        Turn(tile: n, width: tile, over: true,
                              lifted: table.choice == i,
                              ring: table.choice == i || i == table.newTileIndex ? .solid
                                  : (n == pick ? .dashed : .none))
-                            /// a tile every twentieth of a second, the speed a hand goes over
-                            .animation(.easeOut(duration: 0.4).delay(Double(i) * 0.05),
-                                       value: down)
+
                             .overlay(alignment: .top) {
-                                /// and nothing is newly drawn once the table is face down
-                                if i == table.newTileIndex && table.choice != i && !down {
+                                if i == table.newTileIndex && table.choice != i {
                                     Text("NEW")
                                         /* One word on one line, standing clear above the
                                            tile. Sized off the tile and held to its width,
@@ -542,9 +657,14 @@ struct TableView: View {
             }
         } else {
             HStack(spacing: gap) {
-                ForEach(Array(table.hands[p]), id: \.self) { _ in
-                    /// a seat across the table never shows its hand on the felt
-                    TileView(tile: nil, width: tile)
+                /* A seat across the table shows nothing while the hand is live, and at
+                   the end only while the curtain is reading it: one hand is face up at a
+                   time, turned over where it lies and turned back when the reading moves
+                   on, so what is open is always what is being talked about. */
+                ForEach(Array(table.hands[p].enumerated()), id: \.offset) { i, n in
+                    Turn(tile: n, width: tile, over: lit == p)
+                        .animation(.easeOut(duration: 0.34).delay(Double(i) * 0.04),
+                                   value: lit)
                 }
             }
         }
@@ -596,7 +716,11 @@ struct TableView: View {
            felt and left all the slack beneath it -- so one line of advice sat right
            under the board with a hand's breadth of nothing between it and the status.
            Centred, the air falls either side of it. */
-        .frame(minHeight: floor, alignment: centred ? .center : .top)
+        /* With nothing to say -- the hand over, or the coach switched off -- the slot
+           holds no room at all: the board does not move at the end of a hand, so an
+           empty card's worth of air between the felt and the buttons is just a gap. */
+        .frame(minHeight: table.coachLine() == nil ? 0 : floor,
+               alignment: centred ? .center : .top)
     }
 
     @ViewBuilder private func actionBar(width: CGFloat, tight: Bool = false) -> some View {
@@ -612,7 +736,7 @@ struct TableView: View {
             }
             .frame(width: width, height: hasPills ? 40 : 24)
         } else {
-            VStack(spacing: 8) {
+            VStack(spacing: 14) {
                 pills
                 status.frame(width: width)
             }

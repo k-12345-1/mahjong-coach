@@ -417,7 +417,9 @@ function finish(message,winner){
   /* It used to be there to be asked for. Asked for, it was mostly not asked for: the
      hand that could teach you something is over and the next one is a click away. It
      opens itself now, once the table has finished counting, and closes on a key. */
-  const counted=()=>{counting=false;coachOpen=coach;paint();};
+  /* The review no longer opens itself: it lives in a tab, and a tab only opens on a
+     click. The way to it is the button that comes up under the table. */
+  const counted=()=>{counting=false;paint();};
   try{endCurtain(root,rows).then(counted,err=>{console.error('curtain failed',err);counted();});}
   catch(err){console.error('curtain failed',err);counting=false;}
 }
@@ -576,12 +578,6 @@ function reviewContent(){
   const decisions=scope.flatMap(hand=>hand.decisions);
   const read=summary(decisions,{minFaan:minFaan(),hands:scope.length,
     wins:scope.filter(h=>h.winner===0).length});
-  /* How it went for you, and nothing about how it went for anyone else: the table's
-     closing line already reads the other three out. */
-  const you=scope.length?scope[scope.length-1].you:null;
-  const mine=result({...(you||{}),hands:scope.length,
-    wins:scope.filter(h=>h.winner===0).length});
-  const scopeText=match.winner===null?'This hand':'Across '+scope.length+' completed hands';
   /* A point of feedback is the hand it was about, then the sentence: the whole hand as
      it stood, your throw ringed in red and the coach's in gold. One tile on its own
      says nothing -- what has to be seen is what you were choosing from. */
@@ -591,19 +587,17 @@ function reviewContent(){
         '<span class="rt'+(t.mark?' rt-'+t.mark:'')+'">'+img(faces[t.tile])+'</span>').join('')
       +'</div>':'')
     +'<p class="review-told">'+f.said+'</p></li>';
-  /* Worst first, ten at the most: the hand's critical plays, not every turn of it. */
+  /* Worst first, five at the most: the hand's critical plays, not every turn of it. */
   const work=read.work.length
     ? '<ol class="review-faults">'+read.work.map(shown).join('')+'</ol>'
       +(read.pattern?'<p class="review-pattern">'+read.pattern+'</p>':'')
     : '<p class="review-told">Nothing went wrong worth a lesson: every throw was the one the coach would have made, or as good as.</p>';
   const well=items=>'<ul class="review-faults review-well">'+items.map(x=>
     '<li class="review-fault"><p class="review-told">'+x+'</p></li>').join('')+'</ul>';
-  return '<p class="review-result">'+mine+'</p><p class="muted">'+scopeText+' · '+read.read
-      +' decisions read · '+read.faults+' worth talking about</p>'
-    +'<h3>What to work on</h3><p class="muted review-key">Your throw is ringed in red, the coach\u2019s in gold.</p>'+work
-    +'<h3>What went well</h3>'+well(read.well)
-    +(decisions.length?'<details><summary>Every discard and call</summary><ol>'
-      +decisions.map(x=>'<li>'+x.text+'</li>').join('')+'</ol></details>':'');
+  /* Nothing between the title and the lessons: how the hand went has just been read
+     out over the table, and the review is for the plays. */
+  return '<h3>What to work on</h3><p class="muted review-key">Your throw is ringed in red, the coach\u2019s in gold.</p>'+work
+    +'<h3>What went well</h3>'+well(read.well);
 }
 function claimDistance(opt){
   if(!opt.use||opt.name==='Kong')return null;
@@ -751,6 +745,12 @@ function seatHTML(p){
 /* One line under the table, and the whole of what the coach says: there is no panel to
    open any more. It is there only while the coach is on -- when it is not your move there
    is nothing to advise, though the line stays put so the controls below it do not jump. */
+function statusLine(){
+  return '<span class="practice-status" aria-live="polite">'
+    +(claimNotice?claimNotice+' ':lastDiscard&&lastDiscard.p!==0
+      ?winds[windOf(lastDiscard.p)]+' discarded '+tileName(lastDiscard.n)+'. ':'')
+    +status+' \u00b7 '+winds[match.round]+' round \u00b7 '+wall.length+' in wall</span>';
+}
 function coachTip(){
   if(!coach||counting||phase==='ended')return '';
   const mark='<p class="practice-tip"><span class="practice-tip-mark">Coach</span>'
@@ -875,7 +875,12 @@ function paint(){
       '<svg class="practice-rose" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1" stroke-linejoin="round"><circle cx="24" cy="24" r="14.4"/><circle cx="24" cy="24" r="12.6"/><path d="M32.91 15.09L29.58 23.51L24.49 18.42Z M32.91 32.91L24.49 29.58L29.58 24.49Z M15.09 32.91L18.42 24.49L23.51 29.58Z M15.09 15.09L23.51 18.42L18.42 23.51Z"/><path d="M24.00 2.50L28.03 20.11L19.97 20.11Z M45.50 24.00L27.89 28.03L27.89 19.97Z M24.00 45.50L19.97 27.89L28.03 27.89Z M2.50 24.00L20.11 19.97L20.11 28.03Z"/><circle cx="24" cy="24" r="4.3" fill="none"/></svg>'+
 
     '</div></div><div class="practice-tip-slot">'+coachTip()+'</div>'+
-    '<div class="actions practice-actions"><span class="practice-status" aria-live="polite">'+(claimNotice?claimNotice+' ':lastDiscard&&lastDiscard.p!==0?winds[windOf(lastDiscard.p)]+' discarded '+tileName(lastDiscard.n)+'. ':'')+status+' · '+winds[match.round]+' round · '+wall.length+' in wall</span>'+(phase==='offer'?offer.options.map((o,i)=>'<button class="btn" data-practice="claim" data-i="'+i+'">'+o.name+'</button>').join('')+'<button class="btn ghost" data-practice="pass">Pass</button>':'')+
+    /* When the hand is over the two controls come first and the line of score and
+       wall goes under them: the way on should sit against the table, not below a
+       sentence about a hand that has finished. */
+    '<div class="actions practice-actions'+(phase==='ended'&&!counting?' at-end':'')+'">'
+    +(phase==='ended'&&!counting?'':statusLine())
+    +(phase==='offer'?offer.options.map((o,i)=>'<button class="btn" data-practice="claim" data-i="'+i+'">'+o.name+'</button>').join('')+'<button class="btn ghost" data-practice="pass">Pass</button>':'')+
     (phase==='player'&&canSelfDraw&&winsWith(0,hands[0],true)?'<button class="btn" data-practice="win">Win</button>':'')+
     /* A hand that has ended always offers the way on. Wins to match defaults to one, so the
        first win -- anyone's -- takes the match, and the only control that started another
@@ -884,11 +889,12 @@ function paint(){
       ?'<button class="btn" data-practice="reset">Next hand</button>'
       :'<button class="btn" data-practice="new-match">Start new match</button>'):'')+
     /* no standing coach button: the bar is empty unless the hand asks something of you */
-    (phase==='ended'&&!counting?'<button class="btn ghost" data-practice="open-coach">Review</button>':'')+'</div>'+
+    (phase==='ended'&&!counting?'<button class="btn ghost" data-practice="open-coach">Review</button>':'')
+    +(phase==='ended'&&!counting?statusLine():'')+'</div>'+
     /* The review stands under the board rather than over it: the hand it is talking
        about is the one you have just played, and reading it with the table covered up
        was reading it blind. */
-    (coachOpen?'<section class="practice-coach practice-review" aria-labelledby="practice-coach-title"><button class="coach-close" type="button" data-practice="close-coach" aria-label="Close review">×</button><span class="eyebrow">Table coach</span><h2 id="practice-coach-title">'+(match.winner===null?'Hand review':'Match review')+'</h2>'+reviewContent()+'<p class="muted">Practice rules · The coach measures standard hand shape and suggests fan paths. The practice table accepts shape-only wins. Improving copies count unseen tiles, including tiles opponents may hold.</p></section>':'')+'</section></div>';
+    (coachOpen?'<section class="practice-coach practice-review" aria-labelledby="practice-coach-title"><button class="coach-close" type="button" data-practice="close-coach" aria-label="Close review">×</button><span class="eyebrow">Table coach</span><h2 id="practice-coach-title">'+(match.winner===null?'Hand review':'Match review')+'</h2>'+reviewContent()+'<p class="review-out"><button class="btn" type="button" data-practice="close-coach">Done</button></p></section>':'')+'</section></div>';
   beats++;
   /* it opens itself under the board, so bring it up the screen far enough to be seen */
   const review=root.querySelector('.practice-review');
@@ -899,6 +905,29 @@ function paint(){
     const prior=priorRivers[p];
     if(prior)river.scrollTop=river.childElementCount>prior.count?river.scrollHeight:prior.top;
   });
+}
+/* The review reads as a page of its own, in its own tab, with the table left standing
+   as it was: a hand is read over, not glanced at, and the board behind it is the thing
+   being talked about. A browser only opens a tab on a click, so it is opened from the
+   button and never by the table itself; where a blocker stops it, the panel under the
+   board is still there to fall back on. */
+function openReview(){
+  const tab=window.open('','mahjong-review');
+  if(!tab){coachOpen=true;paint();return;}
+  const title=match.winner===null?'Hand review':'Match review';
+  tab.document.open();
+  tab.document.write('<!doctype html><html lang="en"><head><meta charset="utf-8">'
+    +'<base href="'+location.href.split('#')[0]+'">'
+    +'<meta name="viewport" content="width=device-width,initial-scale=1">'
+    +'<meta name="theme-color" content="#780b05"><title>'+title+' · Mahjong Coach</title>'
+    +'<link rel="icon" href="../icon.png" type="image/png">'
+    +'<link rel="stylesheet" href="style.css"></head>'
+    +'<body class="review-page"><main class="practice-coach practice-review">'
+    +'<span class="eyebrow">Table coach</span><h2>'+title+'</h2>'+reviewContent()
+    +'<p class="review-out"><button class="btn" type="button" onclick="window.close()">Done</button></p>'
+    +'</main></body></html>');
+  tab.document.close();
+  tab.focus();
 }
 function closeCoach(){
   coachOpen=false;
@@ -1034,7 +1063,7 @@ export function mountPractice(el){
           advised:told&&told.take?told.why:''});
         if(bot)resolveClaim(p,n,bot);else takeTurn((p+1)%4);}break;
       case 'win': if(phase==='player'&&canSelfDraw&&winsWith(0,hands[0],true))finish('You win by self-draw.',0);break;
-      case 'open-coach': coachOpen=true;paint();break;
+      case 'open-coach': openReview();break;
       case 'close-coach': closeCoach();break;
       /* The tiles are washed first, the way they are at a table, and the hand is dealt
          when that is done. The press is taken once: a second one lands on nothing. */

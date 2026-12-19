@@ -326,7 +326,19 @@ footer{color:var(--muted)}
 .practice-match-settings select{background:#fff2da;color:#292314;border:1px solid #b99d78;border-radius:4px;padding:.35em .5em;font:inherit}
 .practice-match p{margin:6px 0 0}
 
-.practice-coach h3{margin:.9em 0 .3em;font-size:1.15rem;color:#fff1d7}
+/* What to work on, What went well: the two headings the review is built out of, at a
+   size that reads as a heading rather than as another line of the text under it. */
+.practice-coach h3{margin:1.1em 0 .35em;font-size:2.1rem;line-height:1.15;color:#fff1d7}
+/* The way out, in the middle of the foot and the size of a thing meant to be pressed. */
+.review-out{margin:1.6em 0 .4em;text-align:center}
+.review-out .btn{
+  font:1.15rem var(--mono-font);letter-spacing:.07em;text-transform:uppercase;
+  padding:15px 40px;border-radius:999px;background:#fff4e1;color:#641b12;border-color:#fff4e1;
+}
+/* No scroll bars anywhere on the table or in the review: what cannot be shown is
+   reached by dragging, not by a grey bar drawn over the felt. */
+body[data-screen=play] *,.review-page *{scrollbar-width:none}
+body[data-screen=play] ::-webkit-scrollbar,.review-page ::-webkit-scrollbar{width:0;height:0}
 .practice-coach ul,.practice-coach ol{padding-inline-start:1.25em;font-size:.87rem}
 .practice-coach li{margin:.45em 0}
 .practice-coach summary{cursor:pointer;color:#f9d782}
@@ -340,7 +352,7 @@ footer{color:var(--muted)}
   background:rgba(255,241,215,.06);border:1px solid rgba(249,215,130,.22);
 }
 .review-head{
-  margin:0;font:600 .92rem/1.3 var(--mono-font);letter-spacing:.08em;
+  margin:0;font:600 1rem/1.3 var(--mono-font);letter-spacing:.08em;
   text-transform:uppercase;color:#f9d782;
 }
 .review-head span{color:#e7bb86;letter-spacing:.06em}
@@ -348,7 +360,7 @@ footer{color:var(--muted)}
    take an even share of the card and shrink rather than wrap. The tile that went out
    stands up out of the row, as a thrown tile does on the felt. */
 .review-hand{display:flex;justify-content:center;gap:3px;margin:1em 0 .15em;flex-wrap:nowrap}
-.review-hand .rt{display:block;line-height:0;flex:1 1 auto;min-width:0;max-width:44px}
+.review-hand .rt{display:block;line-height:0;flex:1 1 auto;min-width:0;max-width:52px}
 .review-hand img{width:100%;height:auto;display:block;border-radius:11.5% / 8.8%}
 /* a ring alone is lost against the red of the card, so each marked tile carries a dark
    halo outside it, and sits above its neighbours rather than under their edges */
@@ -358,7 +370,7 @@ footer{color:var(--muted)}
 .rt-coach img,.rt-called img,.rt-passed img{box-shadow:0 0 0 2px #f9d782,0 0 0 5px rgba(43,6,3,.85)}
 .rt-meld img{opacity:.55}
 .rt-called,.rt-passed{margin-left:14px}
-.review-key{margin:.1em 0 0;font-size:.85rem}
+.review-key{margin:.1em 0 0;font-size:1rem}
 .review-swap{display:flex;align-items:flex-end;gap:14px;margin:.7em 0 .1em;flex-wrap:wrap}
 .review-swap figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:5px}
 .review-swap img{width:64px;height:auto;display:block;border-radius:11.5% / 8.8%}
@@ -373,13 +385,13 @@ footer{color:var(--muted)}
    own under the tile rather than inside a sentence */
 .review-swap figcaption b::first-letter{text-transform:uppercase}
 .review-arrow{align-self:center;color:#e7bb86;font-size:1.4rem;padding-bottom:1.3em}
-.review-told{margin:.55em 0 0;font-size:1.2rem;line-height:1.5;color:#fff1d7}
+.review-told{margin:.55em 0 0;font-size:1.45rem;line-height:1.45;color:#fff1d7}
 .review-coach{color:#ffd9a8}
 .review-faults.review-well{margin-top:.5em}
 .review-well li.review-fault{padding:11px 14px}
-.review-pattern{margin:.3em 0 0;color:#ffd9a8;font-size:1.1rem;line-height:1.5}
+.review-pattern{margin:.3em 0 0;color:#ffd9a8;font-size:1.3rem;line-height:1.45}
 /* how the hand went for you, and for nobody else */
-.review-result{font-size:1.25rem;line-height:1.4;color:#fff1d7;margin:0}
+.review-result{font-size:1.5rem;line-height:1.35;color:#fff1d7;margin:0}
 .practice-coach details ol{max-height:18rem;overflow:auto}
 
 /* Play uses the lacquer backdrop as an uninterrupted stage for the board. */
@@ -426,6 +438,10 @@ body[data-screen=play] #open-menu{
   padding:11px 0 0;
   border-top:1px solid #ffe0cb55;
 }
+/* The hand is over: the way on belongs against the edge of the table, with the line
+   of score and wall under it rather than between it and the felt. */
+.practice-actions.at-end{margin-top:0;padding-top:0;border-top:none;justify-content:center}
+.practice-actions.at-end .practice-status{order:2;flex:0 0 100%;text-align:center;margin-top:10px}
 .practice-actions .practice-status{
   font-size:13px;letter-spacing:.02em;
 }
@@ -449,8 +465,14 @@ body[data-screen=play] #open-menu{
   overflow:auto;padding:24px 28px;border:1px solid #edbd95;border-radius:12px;
   color:#fff3df;background:#780b05;box-shadow:0 18px 70px #240300a0;
 }
-/* The review is read with the board above it, not with the board covered: it stands
-   under the table at the table's own width, and is as long as it needs to be. */
+/* A page of its own, in its own tab: the review is read over, so it gets the width of
+   a page to be read at and the lacquer behind it that the rest of the site has. */
+.review-page{
+  margin:0;min-height:100dvh;background:#9c0904;
+  padding:clamp(16px,4vw,48px) clamp(12px,4vw,40px);
+}
+.review-page .practice-review{margin:0 auto;box-shadow:0 18px 70px #24030060}
+/* Where a blocker stops the tab, the same panel still stands under the board. */
 .practice-review{
   position:relative;width:min(760px,100%);max-height:none;overflow:visible;
   margin:16px auto 0;
@@ -1334,7 +1356,7 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
 .practice-board.curtained .practice-river img{visibility:hidden}
 .curtain{position:absolute;inset:0;z-index:6;pointer-events:none}
 .curtain-tile{
-  position:absolute;transform-origin:50% 50%;will-change:transform;
+  position:absolute;z-index:2;transform-origin:50% 50%;will-change:transform;
   border-radius:11.5% / 8.8%;filter:drop-shadow(0 2px 3px #06170ca0);
 }
 /* The table and everything face down on it, put in shadow: the dim sits ABOVE the
@@ -1345,13 +1367,8 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
   opacity:0;transition:opacity .9s ease;
 }
 .curtain-dim.in{opacity:1}
-/* A hand lifted off the felt is read across the middle of the board, which is where
-   the seats either side are lying. The rest of the table is put away while one hand is
-   up rather than crossed by it: no two tiles are ever drawn one over the other. The
-   transition has to win over the inline one each tile is given as it is moved. */
-.curtain:has(.curtain-tile.up) .curtain-tile:not(.up){
-  opacity:0;transition:opacity .35s ease !important;
-}
+/* Nothing is lifted and nothing is hidden: the hand being read simply comes out from
+   under the dark where it lies, and goes back under it when the reading moves on. */
 /* The call, over the darkened table, before any hand is lifted. One word in the face
    the rest of the site says things in, at the size of a heading rather than a title,
    and it simply arrives: no gold, no shadow under it, nothing swelling into place. */
@@ -1365,8 +1382,12 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
   color:#f9d782;letter-spacing:-.025em;
 }
 
-/* a hand lifted off the table, and the tiles that earned a faan lit while it is said */
-.curtain-tile.up{z-index:4;filter:drop-shadow(0 max(1.4cqw,9px) max(1.8cqw,12px) #02100926) drop-shadow(0 max(.4cqw,3px) max(.5cqw,4px) #0210094d)}
+/* the hand being read, lit above the darkened table it is still lying on */
+.curtain-tile.up{
+  z-index:4;
+  filter:drop-shadow(0 max(1.4cqw,9px) max(1.8cqw,12px) #02100926)
+         drop-shadow(0 max(.4cqw,3px) max(.5cqw,4px) #0210094d);
+}
 /* one ring around the span of tiles a faan is counted on */
 .curtain-ring{
   position:absolute;z-index:5;pointer-events:none;
@@ -1388,7 +1409,7 @@ body.settings-open .practice-match-settings{display:grid;gap:12px}
   font:max(1.9cqw,12px)/1.3 var(--display-font);color:#e8dac2;
 }
 .curtain-tap{
-  position:absolute;left:6%;right:6%;z-index:5;text-align:center;
+  position:absolute;left:6%;right:6%;top:49%;z-index:5;text-align:center;
   font:max(1.35cqw,9.5px)/1.3 var(--mono-font);letter-spacing:.16em;
   text-transform:uppercase;color:#f3e4cd8c;
   opacity:0;transition:opacity .34s ease;

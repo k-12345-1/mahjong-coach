@@ -126,11 +126,37 @@ if ! grep -q 'r.mark' "$SRC/Views/Curtain.swift" \
   echo "FAIL: a lifted hand no longer says whose wind it is or what it was worth"; exit 1; fi
 echo "a hand is closed out as the page closes it"
 
-# A hand ends with the table face down -- your hand, the discards and everything on show
-# turn over, and the green is what is left. The counts that used to stand beside each
-# seat are gone: the curtain says whose hand it is and what it was worth.
-if ! grep -q 'over: !down' "$SRC/Views/TableView.swift"; then
-  echo "FAIL: the table no longer turns itself face down at the end of a hand"; exit 1; fi
+# A hand ends with nothing moving: every tile stays where it was laid, the felt goes
+# dark, and one hand at a time is turned face up where it lies, the winner first.
+if ! grep -q 'Turn(tile: n, width: tile, over: opened == p)' "$SRC/Views/TableView.swift"; then
+  echo "FAIL: the app no longer turns the line over after it has formed"; exit 1; fi
+# It is carried there off its own seat and carried back, rather than appearing.
+if ! grep -q 'func middleLine' "$SRC/Views/TableView.swift" \
+   || ! grep -q 'drawn ? CGPoint(x: S / 2, y: S / 2) : home' "$SRC/Views/TableView.swift"; then
+  echo "FAIL: the hand no longer travels between its seat and the middle"; exit 1; fi
+# One tile size on the felt, and one tile size for every line read in the middle.
+if ! grep -q 'scaleEffect(table.tableFit(side: S))' "$SRC/Views/TableView.swift"; then
+  echo "FAIL: the discards no longer shrink with the hands"; exit 1; fi
+if ! grep -q 'func lineScale' "$SRC/Views/TableView.swift" \
+   || ! grep -q 'const longest = Math.max' "$WEB/play/curtain.mjs"; then
+  echo "FAIL: one side sizes each line by its own length"; exit 1; fi
+# The review is asked for, and carries no small print.
+if [ "$(grep -c 'reviewOpen = true' "$SRC/Views/TableView.swift")" != "1" ]; then
+  echo "FAIL: the review opens by itself again"; exit 1; fi
+if grep -q 'The coach measures' "$SRC/Views/Sheets.swift" \
+   || grep -q 'The coach measures' "$WEB/play/practice.mjs"; then
+  echo "FAIL: the practice small print is back in the review"; exit 1; fi
+if ! grep -q 'await turn(tiles, false);' "$WEB/play/curtain.mjs"; then
+  echo "FAIL: the page leaves a hand face up after it has been read"; exit 1; fi
+# The hand being read comes away from its seat into the middle of the board.
+if ! grep -q 'private var middling' "$SRC/Views/TableView.swift" \
+   || ! grep -q 'bring(tiles);' "$WEB/play/curtain.mjs"; then
+  echo "FAIL: one side no longer brings the hand being read into the middle"; exit 1; fi
+if ! grep -q 'curtain-tile' "$WEB/play/curtain.mjs" || grep -q 'const lift' "$WEB/play/curtain.mjs"; then
+  echo "FAIL: the page still lifts a hand off the table instead of reading it in place"; exit 1; fi
+if ! grep -q 'func faanRing' "$SRC/Views/TableView.swift" \
+   || ! grep -q 'curtain-ring' "$WEB/play/curtain.mjs"; then
+  echo "FAIL: one side does not ring the tiles a faan was counted on"; exit 1; fi
 if grep -q 'match.wins\[p\]' "$SRC/Views/TableView.swift"; then
   echo "FAIL: the win counts are back beside the hands"; exit 1; fi
 echo "the table goes green side up when a hand ends"
@@ -151,13 +177,13 @@ if ! grep -q 'var opening = true' "$SRC/Views/RootView.swift" \
   echo "FAIL: the name is no longer held down behind the opening frame"; exit 1; fi
 echo "the name rises as the opening frame goes"
 
-# A hand is lifted off its seat and put back on it: it turns green where it stands, then
-# goes home, and only then is the next one raised. One flag for each or the row fades
-# out before anybody sees it come over.
-if ! grep -q 'var home = true' "$SRC/Views/Curtain.swift" \
-   || ! grep -q 'func onTable' "$SRC/Views/Curtain.swift" \
-   || ! grep -q 'func turning' "$SRC/Views/Curtain.swift"; then
-  echo "FAIL: a hand is no longer put back on its own seat"; exit 1; fi
+# A hand is read where it lies, a faan at a time: a tap moves to the next reason and
+# only then to the next seat, on both sides.
+if ! grep -q 'func advance' "$SRC/Views/Curtain.swift" \
+   || ! grep -q 'Binding var why' "$SRC/Views/Curtain.swift"; then
+  echo "FAIL: the app no longer steps through a hand's faan one at a time"; exit 1; fi
+if ! grep -q 'for (const why of reasons)' "$WEB/play/curtain.mjs"; then
+  echo "FAIL: the page no longer steps through a hand's faan one at a time"; exit 1; fi
 echo "a hand is lifted off its seat and put back on it"
 
 # And it comes off the real place it was lying, not off a guess: the board tells the
@@ -183,9 +209,11 @@ echo "every tile on the felt is the one size"
 if ! grep -q 'let full = row.reduce(0)' "$SRC/Views/LearnView.swift"; then
   echo "FAIL: a row of the set is hung off its middle again, so the set sits off centre"; exit 1; fi
 echo "every row of the set of 144 stands in the middle of the stage"
+# Nothing is lifted off the felt: the hand being read is the one on the table, lit,
+# and the others are dimmed where they lie.
 if ! grep -q 'FeltFrame.self' "$SRC/Views/TableView.swift" \
-   || ! grep -q 'lifted == p ? 0 : 1' "$SRC/Views/TableView.swift"; then
-  echo "FAIL: a lifted hand is drawn twice, or comes off nowhere"; exit 1; fi
+   || ! grep -q 'lit == p ? 1 : 0.34' "$SRC/Views/TableView.swift"; then
+  echo "FAIL: the hand being read is not the one lit on the table"; exit 1; fi
 echo "a hand comes off the place on the felt it was lying"
 
 # The tiles are mixed on the table between hands, the way they are at a table, and the
@@ -546,14 +574,11 @@ grep -q 'p == max(runner, 0) % 4' "$SRC/Views/SchoolStage.swift" \
 grep -q "setProperty('--spin', (90 - 90 \* n)" "$WEB/play/learn.mjs" \
   || { echo "FAIL: the page's counting ring turns back on itself"; exit 1; }
 
-# The end of a hand: one row read across the middle of the board, with the felt cleared
-# under it. A row crossing three columns of tile backs is a row nobody can read.
-grep -q 'opacity(washing || reading ? 0 : 1)' "$SRC/Views/TableView.swift" \
-  || { echo "FAIL: the app's lifted hand is drawn over the tiles still on the felt"; exit 1; }
-grep -q 'private var reading: Bool' "$SRC/Views/TableView.swift" \
-  || { echo "FAIL: the app's table does not know when a hand is up off it"; exit 1; }
-grep -q '\.curtain:has(\.curtain-tile\.up) \.curtain-tile:not(\.up)' "$WEB/play/style.css" \
-  || { echo "FAIL: the page's lifted hand is drawn over the tiles still on the felt"; exit 1; }
+# The end of a hand: the felt darkens and the hand being read is lit where it lies.
+grep -q 'private var lit: Int?' "$SRC/Views/TableView.swift" \
+  || { echo "FAIL: the app's table does not know which hand is being read"; exit 1; }
+grep -q '\.curtain-tile.up{' "$WEB/play/style.css" \
+  || { echo "FAIL: the page does not light the hand being read"; exit 1; }
 # And it is read on the board, not in the middle of a window the board does not fill.
 grep -q 'felt.midX - glass.width / 2' "$SRC/Views/Curtain.swift" \
   || { echo "FAIL: the curtain is hung on the glass rather than on the table"; exit 1; }
@@ -569,8 +594,8 @@ grep -q "mark: .threw" "$SRC/Engine/Review.swift" \
   && grep -q "mark: 'threw'" "$WEB/play/review.mjs" \
   || { echo "FAIL: one side does not mark the thrown tile in the hand it shows"; exit 1; }
 
-grep -q 'most: Int = 10' "$SRC/Engine/Review.swift" \
-  && grep -q 'most = 10' "$WEB/play/review.mjs" \
+grep -q 'most: Int = 5' "$SRC/Engine/Review.swift" \
+  && grep -q 'most = 5' "$WEB/play/review.mjs" \
   || { echo "FAIL: the two sides cap the review's cards differently"; exit 1; }
 
 grep -q 'You did not win this one' "$SRC/Engine/Review.swift" \
@@ -579,10 +604,11 @@ grep -q 'You did not win this one' "$SRC/Engine/Review.swift" \
 grep -q 'static let narrow = 4' "$SRC/Engine/Review.swift" \
   && grep -q 'export const NARROW = 4' "$WEB/play/review.mjs" \
   || { echo "FAIL: a narrowed wait starts at a different number on each side"; exit 1; }
-# And it is shown, not waited for: the review opens itself once the hand is counted out.
-grep -q 'table.phase == .ended, table.coach { reviewOpen = true }' "$SRC/Views/TableView.swift" \
-  || { echo "FAIL: the app keeps its review behind the button again"; exit 1; }
-grep -q 'coachOpen=coach;paint();' "$WEB/play/practice.mjs" \
-  || { echo "FAIL: the page keeps its review behind the button again"; exit 1; }
+# The review is a page of its own: a tab on the site, a full screen in the app. The
+# site can only open a tab from a click, so there the Review button is the way in.
+grep -q 'fullScreenCover(isPresented: $reviewOpen)' "$SRC/Views/TableView.swift" \
+  || { echo "FAIL: the app no longer opens the review as a page of its own"; exit 1; }
+grep -q "window.open('','mahjong-review')" "$WEB/play/practice.mjs" \
+  || { echo "FAIL: the page no longer opens the review in a tab of its own"; exit 1; }
 
 echo "a die is smaller than a tile, the angled walls clear each other, and a lifted hand is read over bare felt"

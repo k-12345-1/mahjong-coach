@@ -130,6 +130,9 @@ enum Felt {
             let (fixed, drawn) = reach(open: far, side: S)
             f = min(f, (H - fixed - S * gap) / (mine + drawn))
         }
-        return min(1, f)
+        /* A floor on it: a table where every seat has melds down can ask the tiles to
+           come down further than a tile can be read at, and a row that cannot be read
+           is worse than one that runs a little close to its neighbour. */
+        return min(1, max(0.62, f))
     }
 }

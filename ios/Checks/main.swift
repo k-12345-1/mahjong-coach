@@ -408,10 +408,10 @@ let hand: [Decision] = [
 ]
 let read = Review.summary(hand, hands: 1, wins: 0)
 check(read.work.count == 4, "every fault worth a card is shown")
-/* ten at the most: the critical plays, not a transcript of the hand */
+/* five at the most: the critical plays, not a transcript of the hand */
 check(Review.summary((1...14).map {
           Decision(kind: .discard, turn: $0, text: "", thrown: thrown(best: 7, distance: 3))
-      }).work.count == 10, "ten at the most, however many went wrong")
+      }).work.count == 5, "five at the most, however many went wrong")
 check(read.work.first?.kind == .dead, "the worst is first whenever it happened")
 check(read.pattern.contains("2 turns went the same way"), "the fault made twice is called a habit")
 check(read.faults == 4 && read.read == 6, "every decision is read, not only the faulty ones")

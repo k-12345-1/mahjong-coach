@@ -39,8 +39,9 @@ ok(judgeDiscard(bend({ ceiling: 1, ceilingBefore: 1 })) === null,
 
 const back = judgeDiscard(bend({ distance: 3, best: 7, bestName: '8 characters' }));
 ok(back.kind === 'back', 'a throw that leaves the hand further from ready steps back');
-ok(/It wanted 8 characters/.test(back.line) && /You threw 6 characters/.test(back.said),
-   'the better tile is named, and the throw is read back without the turn');
+ok(/It wanted 8 characters/.test(back.said) && !/You threw/.test(back.said)
+   && /Turn 1: you threw 6 characters/.test(back.line),
+   'the card says why and lets the tiles say which; the record still names the throw');
 ok(dead.cost > back.cost, 'dead outranks a step back');
 
 const value = judgeDiscard(bend({ brokePair: true, tile: 32, tileName: 'green dragon' }));
@@ -73,9 +74,9 @@ const hand = [
 ].map(d => ({ kind: 'discard', ...d }));
 const read = summary(hand, { minFaan: 3, hands: 1, wins: 0 });
 ok(read.work.length === 3, 'every fault worth a card is shown');
-/* ten at the most: the critical plays, not a transcript of the hand */
+/* five at the most: the critical plays, not a transcript of the hand */
 ok(summary(Array.from({ length: 14 }, (_, i) => ({ kind: 'discard', ...bend({ turn: i + 1, laneSuit: 'dots' }) })),
-           { minFaan: 3 }).work.length === 10, 'ten at the most, however many went wrong');
+           { minFaan: 3 }).work.length === 5, 'five at the most, however many went wrong');
 ok(read.work[0].kind === 'dead', 'the worst is first whenever it happened');
 ok(/2 turns went the same way/.test(read.pattern), 'the repeated fault is called a habit');
 ok(read.well.some(w => /discard/.test(w)), 'the throws that were right are counted too');

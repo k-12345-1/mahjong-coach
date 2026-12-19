@@ -128,53 +128,48 @@ struct SettingsCard: View {
 struct ReviewSheet: View {
     @Environment(Table.self) private var table
     @Environment(\.dismiss) private var dismiss
-    var inline = false
-    var width: CGFloat = 0
-    var close: (() -> Void)?
-
+    /* A page of its own over the table, as the site opens the review in a tab of its
+       own: the hand stands where it was left, and the review has the whole screen. */
     var body: some View {
-        if inline { panel.frame(maxWidth: width > 0 ? width : .infinity, alignment: .leading) }
-        else {
+        GeometryReader { g in
             ZStack {
                 Color.clear.lacquerGround()
-                ScrollView { panel }
+                ScrollView { panel(width: g.size.width) }
+                    .scrollIndicators(.hidden)
             }
         }
     }
 
-    private var panel: some View {
+    private func panel(width: CGFloat) -> some View {
         let reading = table.review()
         return VStack(alignment: .leading, spacing: 16) {
             /* No control up here: the table's own sound, settings and menu float at the
                top right of the glass, and anything the review puts there sits under
                them. The way out is at the foot, where the reading ends. */
             Text(table.match.winner == nil ? "Hand review" : "Match review")
-                .webType(MG.display(23), lineHeight: 24.15, over: MG.uiDisplay(23))
-                .tracking(-0.69)
+                .webType(MG.display(29), lineHeight: 30.5, over: MG.uiDisplay(29))
+                .tracking(-0.87)
                 .foregroundStyle(Lacquer.cream)
 
-            /* Your result, and nobody else's: the curtain has just read the
-               other three seats out tile by tile, and a review is of your play. */
-            Text(table.yourResult())
-                .webType(MG.display(17), lineHeight: 24, over: MG.uiDisplay(17))
-                .foregroundStyle(Lacquer.cream)
-                .fixedSize(horizontal: false, vertical: true)
+            /* Nothing between the title and the lessons: how the hand went has just
+               been read out over the table, and the review is for the plays. */
 
-            /* Worst first, ten at the most, and each one is the hand it was about:
+            /* Worst first, five at the most, and each one is the hand it was about:
                a single tile out of context teaches nothing. */
             VStack(alignment: .leading, spacing: 12) {
-                Text("What to work on").eyebrow().foregroundStyle(Lacquer.gold)
+                Text("What to work on").eyebrow(size: 17, tracking: 0.14)
+                    .foregroundStyle(Lacquer.gold)
                 Text("Your throw is ringed in red, the coach\u{2019}s in gold.")
-                    .webType(MG.display(13), lineHeight: 18.72, over: MG.uiDisplay(13))
+                    .webType(MG.display(15), lineHeight: 21, over: MG.uiDisplay(15))
                     .foregroundStyle(Lacquer.warm)
                 if reading.work.isEmpty {
                     note("Nothing went wrong worth a lesson: every throw was the one"
                        + " the coach would have made, or as good as.")
                 }
-                ForEach(reading.work) { faultCard($0) }
+                ForEach(reading.work) { faultCard($0, width: width) }
                 if !reading.pattern.isEmpty {
                     Text(reading.pattern)
-                        .webType(MG.display(17), lineHeight: 25, over: MG.uiDisplay(17))
+                        .webType(MG.display(20), lineHeight: 28, over: MG.uiDisplay(20))
                         .foregroundStyle(Lacquer.warm)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -183,68 +178,33 @@ struct ReviewSheet: View {
             /* What went well is a point of feedback like the others, and wears the
                same card -- there are simply no tiles to put in it. */
             VStack(alignment: .leading, spacing: 12) {
-                Text("What went well").eyebrow().foregroundStyle(Lacquer.gold)
+                Text("What went well").eyebrow(size: 17, tracking: 0.14)
+                    .foregroundStyle(Lacquer.gold)
                 ForEach(reading.well, id: \.self) { note($0) }
             }
 
-            let every = table.reviewLines()
-            if !every.isEmpty {
-                /* The turn-by-turn list is still here for anyone who wants it,
-                   folded away so it is not the first thing read. */
-                DisclosureGroup {
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(every, id: \.self) { line($0) }
-                    }
-                    .padding(.top, 6)
-                } label: {
-                    Text("Every discard and call").eyebrow().foregroundStyle(Lacquer.gold)
-                }
-                .tint(Lacquer.gold)
-            }
-            Text("The coach measures standard hand shape and suggests faan paths. Improving copies count unseen tiles, including tiles opponents may hold.")
-                .webType(MG.display(13), lineHeight: 18.72, over: MG.uiDisplay(13))
-                .foregroundStyle(Lacquer.warm)
-
-            if inline, let close {
-                Button("Close review") { close() }
-                    .font(MG.mono(11))
-                    .tracking(11 * 0.07)
-                    .textCase(.uppercase)
-                    .padding(.vertical, 9)
-                    .padding(.horizontal, 13)
-                    .frame(minHeight: 38)
-                    .background(Lacquer.cream, in: Capsule())
-                    .foregroundStyle(Lacquer.deep)
-                    .padding(.top, 6)
-            }
-            if !inline {
-                Button("Done") { dismiss() }
-                    .font(MG.mono(11))
-                    .tracking(11 * 0.07)
-                    .textCase(.uppercase)
-                    .padding(.vertical, 9)
-                    .padding(.horizontal, 13)
-                    .frame(minHeight: 38)
-                    .background(Lacquer.cream, in: Capsule())
-                    .foregroundStyle(Lacquer.deep)
-                    .padding(.top, 6)
-            }
+            /* No turn-by-turn list and no small print. What a review is for is the
+               handful of plays worth correcting, with the tiles to look at. */
+            Button("Done") { dismiss() }
+                .font(MG.mono(15))
+                .tracking(15 * 0.07)
+                .textCase(.uppercase)
+                .padding(.vertical, 15)
+                .padding(.horizontal, 34)
+                .frame(minHeight: 54)
+                .background(Lacquer.cream, in: Capsule())
+                .foregroundStyle(Lacquer.deep)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.top, 10)
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func line(_ text: String) -> some View {
-        Text("· " + text)
-            .webType(MG.display(16), lineHeight: 23, over: MG.uiDisplay(16))
-            .foregroundStyle(Lacquer.say)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
     /// a point of feedback with no tiles to show: the same card, the sentence alone
     private func note(_ text: String) -> some View {
         Text(text)
-            .webType(MG.display(16), lineHeight: 23, over: MG.uiDisplay(16))
+            .webType(MG.display(19), lineHeight: 26, over: MG.uiDisplay(19))
             .foregroundStyle(Lacquer.cream)
             .fixedSize(horizontal: false, vertical: true)
             .padding(13)
@@ -260,10 +220,10 @@ struct ReviewSheet: View {
        comes to. The hand is centred and whole, the tile that went out ringed in red and
        the one the coach wanted in gold -- the same two colours the table itself uses. */
     @ViewBuilder
-    private func faultCard(_ f: Review.Fault) -> some View {
+    private func faultCard(_ f: Review.Fault, width: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 6) {
-                Text(f.label).font(MG.mono(13)).tracking(13 * 0.08)
+                Text(f.label).font(MG.mono(14)).tracking(14 * 0.08)
                     .textCase(.uppercase).foregroundStyle(Lacquer.gold)
                 Text("· turn \(f.turn)").font(MG.mono(13)).tracking(13 * 0.06)
                     .textCase(.uppercase).foregroundStyle(Lacquer.warm)
@@ -273,7 +233,7 @@ struct ReviewSheet: View {
                    the tiles take an even share of it, down to a floor where they would
                    stop being readable and wrap instead. */
                 let span = max(260, (width > 0 ? width : 360) - 66)
-                let wide = min(40, (span - CGFloat(f.tiles.count - 1) * 3)
+                let wide = min(52, (span - CGFloat(f.tiles.count - 1) * 3)
                                    / CGFloat(max(1, f.tiles.count)))
                 HStack(spacing: 3) {
                     ForEach(f.tiles) { shown in
@@ -305,7 +265,7 @@ struct ReviewSheet: View {
                 .padding(.top, 7)
             }
             Text(f.said)
-                .webType(MG.display(18), lineHeight: 26, over: MG.uiDisplay(18))
+                .webType(MG.display(21), lineHeight: 29, over: MG.uiDisplay(21))
                 .foregroundStyle(Lacquer.cream)
                 .fixedSize(horizontal: false, vertical: true)
         }

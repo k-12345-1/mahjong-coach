@@ -58,11 +58,12 @@ export function judgeDiscard(d) {
   const tiles = row(hand, melded, { threw: tile, coach: tile === best ? undefined : best });
   const coach = tile === best ? '' : 'It wanted ' + bestName + ': ' + why + '.';
   const say = (kind, weight, told) => {
-    const said = 'You threw ' + tileName + '. ' + told + (coach ? ' ' + coach : '');
+    /* The tiles say which one went out and which was wanted; the words say why. */
+    const said = told + (coach ? ' ' + coach : '');
     return {
       kind, label: KINDS[kind].label, turn, tile, best, tiles, said,
       cost: KINDS[kind].rank * 1000 + Math.min(999, Math.round(weight)),
-      line: 'Turn ' + turn + ': ' + said,
+      line: 'Turn ' + turn + ': you threw ' + tileName + '. ' + said,
     };
   };
 
@@ -78,8 +79,8 @@ export function judgeDiscard(d) {
     return say('lane', 200, 'It came out of the ' + laneSuit + ' you were collecting.');
   if (bestCopies - copies >= NARROW)
     return say('narrow', bestCopies - copies,
-      'It leaves ' + plural(copies, 'tile', 'tiles') + ' that would improve the hand, where '
-      + bestName + ' would have left ' + bestCopies + '.');
+      'It leaves ' + plural(copies, 'tile', 'tiles') + ' that improve the hand, where the gold one'
+      + ' would have left ' + bestCopies + '.');
   return null;
 }
 
@@ -104,12 +105,12 @@ export function judgeCall(d) {
 export function judgePass(d) {
   const { turn = 0, tile = -1, tileName = '', advised = '', hand = [], melded = [] } = d;
   if (!advised) return null;
-  const said = 'You passed ' + tileName + '. It was worth taking: ' + advised + '.';
+  const said = 'Worth taking: ' + advised + '.';
   const tiles = row(hand, melded);
   if (tile >= 0) tiles.push({ tile, mark: 'passed' });
   return { kind: 'call', label: 'Passed a set worth taking', turn, tile, best: tile,
            tiles, said, cost: KINDS.call.rank * 1000 + 500,
-           line: 'Turn ' + turn + ': ' + said };
+           line: 'Turn ' + turn + ': you passed ' + tileName + '. ' + said };
 }
 
 /* The hand read back as it went for YOU. The table's own closing line names every
@@ -129,7 +130,7 @@ export function result({ won = false, faan = 0, had = '', away = 0, hands = 1, w
 /* The whole of a hand, or of a match, read back. `work` is what went wrong, worst
    first and never more than three, because a list of eleven faults teaches nothing. */
 export function summary(decisions, opts = {}) {
-  const { minFaan = 0, hands = 1, wins = 0, most = 10 } = opts;
+  const { minFaan = 0, hands = 1, wins = 0, most = 5 } = opts;
   const mine = decisions.filter(d => d.kind === 'discard');
   const faults = [
     ...mine.map(judgeDiscard),
